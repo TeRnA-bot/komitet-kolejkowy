@@ -1,10 +1,13 @@
 class_name EveningSummaryController
 extends Control
-## Faza WIECZÓR – rozliczenie dnia w piwnicy Komitetu.
-## Raport z misji i wydarzeń, relacje 5 członków, wymiana barterowa towarów
-## oraz rozwój osiedla (ulepszenia), a potem przejście do kolejnego dnia kampanii.
+## Faza WIECZÓR v0.2 – oficjalny papierowy raport administracji osiedlowej.
+## Wyświetla podsumowanie dnia, pieczątkę urzędową, XP/poziomy członków, zapowiedź
+## kolejnego dnia, autosave, wymianę barterową oraz rozwój osiedla.
 
 @onready var top_bar: TopStatusBar = $TopStatusBar
+@onready var report_panel: PanelContainer = $MainArea/LeftCol/ReportPanel
+@onready var stamp_panel: PanelContainer = $MainArea/LeftCol/ReportPanel/VBox/HeaderRow/StampPanel
+@onready var stamp_lbl: Label = $MainArea/LeftCol/ReportPanel/VBox/HeaderRow/StampPanel/StampLbl
 @onready var summary_text: RichTextLabel = $MainArea/LeftCol/ReportPanel/VBox/SummaryText
 @onready var members_box: HBoxContainer = $MainArea/LeftCol/MembersPanel/VBox/MembersBox
 
@@ -14,6 +17,7 @@ extends Control
 @onready var offers_list: VBoxContainer = $MainArea/RightCol/ManagePanel/VBox/Scroll/OffersList
 
 @onready var status_lbl: Label = $BottomBar/HBox/StatusLbl
+@onready var save_btn: Button = $BottomBar/HBox/SaveBtn
 @onready var next_day_btn: Button = $BottomBar/HBox/NextDayBtn
 
 var _active_tab := &"barter"
@@ -26,72 +30,92 @@ func _ready() -> void:
 		GameState.build_evening_summary()
 	GameState.begin_phase(&"evening")
 
+	report_panel.add_theme_stylebox_override("panel", ThemeBuilder.make_paper_form())
+	ThemeBuilder.style_stamp_panel(stamp_panel)
 	ThemeBuilder.style_primary_action_button(next_day_btn)
+
 	barter_tab_btn.pressed.connect(func() -> void: _switch_tab(&"barter"))
 	upgrade_tab_btn.pressed.connect(func() -> void: _switch_tab(&"upgrades"))
+	save_btn.pressed.connect(_on_quick_save)
 	next_day_btn.pressed.connect(func() -> void: GameManager.start_next_day())
 
 	_refresh()
 
 
 func _switch_tab(tab: StringName) -> void:
+	AudioManager.play_click()
 	_active_tab = tab
 	_refresh_right_panel()
+
+
+func _on_quick_save() -> void:
+	AudioManager.play_stamp()
+	var res := SaveSystem.save_to_slot("slot_1")
+	status_lbl.text = res.get("message", "") + " (Autosave również aktualny.)"
 
 
 func _refresh() -> void:
 	var report := GameState.evening_report
 	var day_num: int = int(report.get("day", GameState.campaign.day_number))
-	top_bar.set_phase_title("DZIEŃ %d · WIECZÓR" % day_num)
+	top_bar.set_phase_title("DZ.%d · 19:50 · WIECZÓR" % day_num)
 	top_bar.refresh()
-	next_day_btn.text = "ROZPOCZNIJ DZIEŃ %d >>" % (day_num + 1)
+	stamp_lbl.text = "ZATWIERDZONO · DZ.%d" % day_num
 
-	# Raport dnia
+	if GameState.campaign.should_show_chapter_1_summary():
+		next_day_btn.text = "PODSUMOWANIE ROZDZIAŁU I >>"
+	else:
+		next_day_btn.text = "ROZPOCZNIJ DZIEŃ %d >>" % (day_num + 1)
+
+	# Papierowy raport administracji osiedlowej (ciemny tusz maszynowy na kremowym tle!)
 	var lines: Array[String] = []
 	var ch: Dictionary = report.get("chapter_info", GameState.campaign.get_chapter_info())
-	lines.append("[color=#e8ca4a][b]Podsumowanie Dnia %d — Rozdział %s: %s[/b][/color]" % [
-		day_num, ch.get("roman", "I"), ch.get("title", "")
+	lines.append("[color=#1c1e1c][b]RAPORT: %s (ROZDZIAŁ %s)[/b][/color]" % [
+		String(report.get("day_title", "Dzień %d" % day_num)).to_upper(), ch.get("roman", "I")
 	])
 
 	var log_entries: Array = report.get("log", [])
 	if log_entries.is_empty():
-		lines.append("[color=#b5bfd1]• Dziś nie podjęto żadnych działań na osiedlu.[/color]")
+		lines.append("[color=#4a4d4a]• Dziś nie wpisano żadnych zrealizowanych zadań.[/color]")
 	else:
 		for item in log_entries:
 			var ok := bool(item.get("victory", true))
-			var col := "#63b849" if ok else "#e06258"
+			var col := "#2b5e24" if ok else "#8c261f"
 			lines.append("[color=%s]• [b]%s:[/b] %s[/color]" % [col, item.get("title", ""), item.get("summary", "")])
 
 	for note in report.get("notes", []):
-		lines.append("[color=#e07a35]• %s[/color]" % note)
+		lines.append("[color=#8c261f]• UWAGA: %s[/color]" % note)
 
 	lines.append("")
-	lines.append("[b]Zaufanie mieszkańców:[/b] %d/100 (%s)" % [
-		GameState.relationships.resident_trust, GameState.relationships.get_trust_tier_name()
-	])
-	lines.append("[b]Konkurencyjny Komitet (Blok 16):[/b] %d/100 — %s" % [
-		GameState.relationships.rival_influence, GameState.relationships.get_rival_status_text()
-	])
-	lines.append("[b]Podejrzenia:[/b] %d/100 (%s)" % [
+	lines.append("[color=#1c1e1c][b]Zaufanie:[/b] %d/100 (%s)  |  [b]Podejrzenia:[/b] %d/100 (%s)[/color]" % [
+		GameState.relationships.resident_trust, GameState.relationships.get_trust_tier_name(),
 		roundi(GameState.suspicion), SuspicionSystem.tier_name(GameState.get_suspicion_tier())
 	])
+	lines.append("[color=#1c1e1c][b]Blok 16 (Rywal):[/b] %d/100 — %s[/color]" % [
+		GameState.relationships.rival_influence, GameState.relationships.get_rival_status_text()
+	])
+	lines.append("[color=#3a4630][b]Zapowiedź na jutro:[/b] %s  [i](Autosave ✓)[/i][/color]" % report.get("tomorrow_preview", ""))
 	summary_text.text = "\n".join(lines)
 
-	# Karty relacji 5 członków
+	# Karty 5 członków z poziomem XP i zaufaniem
 	for child in members_box.get_children():
+		members_box.remove_child(child)
 		child.queue_free()
 	for m in GameState.members:
 		var box := VBoxContainer.new()
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var pic := TextureRect.new()
-		pic.custom_minimum_size = Vector2(28, 28)
+		pic.custom_minimum_size = Vector2(26, 26)
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pic.texture = load(m.portrait_path) as Texture2D
 		box.add_child(pic)
 		var lbl := Label.new()
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.add_theme_font_size_override("font_size", 7)
-		lbl.text = "%s\n%d%%" % [m.short_name, GameState.relationships.get_member_trust(m.id)]
+		lbl.text = "%s\nP.%d · %d%%" % [
+			m.short_name,
+			GameState.progression.get_level(m.id),
+			GameState.relationships.get_member_trust(m.id),
+		]
 		box.add_child(lbl)
 		members_box.add_child(box)
 
@@ -103,24 +127,25 @@ func _refresh_right_panel() -> void:
 		offers_list.remove_child(child)
 		child.queue_free()
 
-	barter_tab_btn.add_theme_color_override("font_color", Palette.NEON_YELLOW if _active_tab == &"barter" else Palette.CREAM)
-	upgrade_tab_btn.add_theme_color_override("font_color", Palette.NEON_YELLOW if _active_tab == &"upgrades" else Palette.CREAM)
+	barter_tab_btn.add_theme_color_override("font_color", Palette.AMBER_LAMP if _active_tab == &"barter" else Palette.CREAM)
+	upgrade_tab_btn.add_theme_color_override("font_color", Palette.AMBER_LAMP if _active_tab == &"upgrades" else Palette.CREAM)
 
 	if _active_tab == &"barter":
 		var cousin_bonus := GameState.relationships.get_member_trust(&"cousin") >= 65
-		right_hint_lbl.text = "Wymiana barterowa bez gotówki." + (" ★ Bonus Kuzyna aktywny (+1 szt.)!" if cousin_bonus else " Podnieś zaufanie Kuzyna do 65%, aby zyskać lepszy przelicznik.")
+		right_hint_lbl.text = "Wymiana towarów bez gotówki." + (" ★ Bonus Kuzyna (+1 szt.)!" if cousin_bonus else " Zaufanie Kuzyna ≥65% daje +1 szt.")
 		for offer in GameState.resources.get_barter_offers(cousin_bonus):
 			var btn := Button.new()
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			btn.add_theme_font_size_override("font_size", 8)
 			var give_str := _format_dict(offer["give"])
 			var rec_str := _format_dict(offer["receive"])
-			btn.text = "%s  →  %s  (+%d Podejrzeń)\n%s" % [give_str, rec_str, int(offer["suspicion"]), offer["title"]]
+			var susp_cost: int = maxi(0, int(offer["suspicion"]) - (2 if GameState.progression.get_level(&"cousin") >= 2 else 0))
+			btn.text = "%s  →  %s  (+%d Podejrzeń)\n%s" % [give_str, rec_str, susp_cost, offer["title"]]
 			btn.disabled = not GameState.resources.has_enough(offer["give"])
 			btn.pressed.connect(_on_barter_pressed.bind(offer))
 			offers_list.add_child(btn)
 	else:
-		right_hint_lbl.text = "Trwałe ulepszenia piwnicy, warsztatu i osiedla na kolejne dni kampanii."
+		right_hint_lbl.text = "Trwałe inwestycje w piwnicę, warsztat i infrastrukturę osiedla."
 		for u in GameState.upgrades:
 			var owned := GameState.has_upgrade(u.id)
 			var btn := Button.new()
@@ -128,7 +153,7 @@ func _refresh_right_panel() -> void:
 			btn.add_theme_font_size_override("font_size", 8)
 			var costs := _upgrade_cost_text(u)
 			if owned:
-				btn.text = "✓ %s (ZREALIZOWANO)\n%s" % [u.title, u.effect_summary]
+				btn.text = "✓ %s (ZATWIERDZONE)\n%s" % [u.title, u.effect_summary]
 				btn.disabled = true
 			else:
 				btn.text = "%s  [%s]\n%s" % [u.title, costs, u.effect_summary]
@@ -139,12 +164,14 @@ func _refresh_right_panel() -> void:
 
 
 func _on_barter_pressed(offer: Dictionary) -> void:
+	AudioManager.play_click()
 	var res := GameState.execute_barter(offer)
 	status_lbl.text = res.get("message", "")
 	_refresh()
 
 
 func _on_upgrade_pressed(u: UpgradeData) -> void:
+	AudioManager.play_stamp()
 	var res := GameState.buy_upgrade(u)
 	status_lbl.text = res.get("message", "")
 	_refresh()

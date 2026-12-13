@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/TopStatusBar.gd" id="1_top"]
 [ext_resource type="Script" path="res://scripts/ui/SegmentedBar.gd" id="2_seg"]
@@ -8,6 +8,7 @@
 [ext_resource type="Texture2D" path="res://assets/icons/flour.png" id="6_flour"]
 [ext_resource type="Texture2D" path="res://assets/icons/parts.png" id="7_parts"]
 [ext_resource type="Texture2D" path="res://assets/icons/materials.png" id="8_mat"]
+[ext_resource type="Texture2D" path="res://assets/icons/weather_cloudy.png" id="9_w"]
 
 [node name="TopStatusBar" type="PanelContainer"]
 anchors_preset = 10
@@ -18,64 +19,64 @@ script = ExtResource("1_top")
 
 [node name="HBox" type="HBoxContainer" parent="."]
 layout_mode = 2
-theme_override_constants/separation = 7
+theme_override_constants/separation = 6
 
 [node name="TrustBox" type="HBoxContainer" parent="HBox"]
 layout_mode = 2
 tooltip_text = "Zaufanie mieszkańców osiedla (0–100)"
-theme_override_constants/separation = 3
+theme_override_constants/separation = 2
 
 [node name="Icon" type="TextureRect" parent="HBox/TrustBox"]
-custom_minimum_size = Vector2(14, 14)
+custom_minimum_size = Vector2(13, 13)
 layout_mode = 2
 texture = ExtResource("3_trust")
 stretch_mode = 5
 
 [node name="TrustBar" type="Control" parent="HBox/TrustBox"]
-custom_minimum_size = Vector2(54, 10)
+custom_minimum_size = Vector2(44, 10)
 layout_mode = 2
 size_flags_vertical = 4
 script = ExtResource("2_seg")
-segments = 10
+segments = 8
 
 [node name="TrustVal" type="Label" parent="HBox/TrustBox"]
-custom_minimum_size = Vector2(20, 0)
+custom_minimum_size = Vector2(16, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.517647, 0.85098, 0.486275, 1)
-theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.556863, 0.788235, 0.486275, 1)
+theme_override_font_sizes/font_size = 8
 text = "50"
 
 [node name="SuspBox" type="HBoxContainer" parent="HBox"]
 layout_mode = 2
-tooltip_text = "Podejrzenia (0–100). Wysokie zwiększają ryzyko kontroli MO i administracji."
-theme_override_constants/separation = 3
+tooltip_text = "Podejrzenia (0–100)."
+theme_override_constants/separation = 2
 
 [node name="Icon" type="TextureRect" parent="HBox/SuspBox"]
-custom_minimum_size = Vector2(14, 14)
+custom_minimum_size = Vector2(13, 13)
 layout_mode = 2
 texture = ExtResource("4_susp")
 stretch_mode = 5
 
 [node name="SuspBar" type="Control" parent="HBox/SuspBox"]
-custom_minimum_size = Vector2(54, 10)
+custom_minimum_size = Vector2(44, 10)
 layout_mode = 2
 size_flags_vertical = 4
 script = ExtResource("2_seg")
-segments = 10
+segments = 8
 
 [node name="SuspVal" type="Label" parent="HBox/SuspBox"]
-custom_minimum_size = Vector2(20, 0)
+custom_minimum_size = Vector2(16, 0)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
-theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
+theme_override_font_sizes/font_size = 8
 text = "15"
 
 [node name="ResBox" type="HBoxContainer" parent="HBox"]
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
 
 [node name="MeatIcon" type="TextureRect" parent="HBox/ResBox"]
-custom_minimum_size = Vector2(14, 14)
+custom_minimum_size = Vector2(13, 13)
 layout_mode = 2
 tooltip_text = "Szynka / zapasy mięsne"
 texture = ExtResource("5_meat")
@@ -83,48 +84,60 @@ stretch_mode = 5
 
 [node name="MeatLbl" type="Label" parent="HBox/ResBox"]
 layout_mode = 2
-tooltip_text = "Szynka / zapasy mięsne"
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 8
 text = "2"
 
 [node name="FlourIcon" type="TextureRect" parent="HBox/ResBox"]
-custom_minimum_size = Vector2(14, 14)
+custom_minimum_size = Vector2(13, 13)
 layout_mode = 2
-tooltip_text = "Mąka i kawa (artykuły spożywcze)"
+tooltip_text = "Mąka i kawa"
 texture = ExtResource("6_flour")
 stretch_mode = 5
 
 [node name="FlourLbl" type="Label" parent="HBox/ResBox"]
 layout_mode = 2
-tooltip_text = "Mąka i kawa (artykuły spożywcze)"
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 8
 text = "2"
 
 [node name="PartsIcon" type="TextureRect" parent="HBox/ResBox"]
-custom_minimum_size = Vector2(14, 14)
+custom_minimum_size = Vector2(13, 13)
 layout_mode = 2
-tooltip_text = "Części zamienne (bezpieczniki, przekaźniki)"
+tooltip_text = "Części zamienne"
 texture = ExtResource("7_parts")
 stretch_mode = 5
 
 [node name="PartsLbl" type="Label" parent="HBox/ResBox"]
 layout_mode = 2
-tooltip_text = "Części zamienne (bezpieczniki, przekaźniki)"
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 8
 text = "3"
 
 [node name="MatIcon" type="TextureRect" parent="HBox/ResBox"]
-custom_minimum_size = Vector2(14, 14)
+custom_minimum_size = Vector2(13, 13)
 layout_mode = 2
-tooltip_text = "Materiały budowlane i remontowe"
+tooltip_text = "Materiały budowlane"
 texture = ExtResource("8_mat")
 stretch_mode = 5
 
 [node name="MatLbl" type="Label" parent="HBox/ResBox"]
 layout_mode = 2
-tooltip_text = "Materiały budowlane i remontowe"
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 8
 text = "3"
+
+[node name="WeatherBox" type="HBoxContainer" parent="HBox"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="WeatherIcon" type="TextureRect" parent="HBox/WeatherBox"]
+custom_minimum_size = Vector2(13, 13)
+layout_mode = 2
+texture = ExtResource("9_w")
+stretch_mode = 5
+
+[node name="WeatherLbl" type="Label" parent="HBox/WeatherBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.811765, 0.776471, 0.678431, 1)
+theme_override_font_sizes/font_size = 8
+text = "Pochmurno"
 
 [node name="Spacer" type="Control" parent="HBox"]
 layout_mode = 2
@@ -135,9 +148,9 @@ layout_mode = 2
 
 [node name="PhaseLbl" type="Label" parent="HBox/PhasePill"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
+theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
 theme_override_font_sizes/font_size = 8
-text = "DZIEŃ 1 · RANO"
+text = "DZ.1 · 07:30 · RANO"
 
 [node name="MenuBtn" type="Button" parent="HBox"]
 layout_mode = 2

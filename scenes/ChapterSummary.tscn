@@ -1,0 +1,101 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/controllers/ChapterSummaryController.gd" id="1_ctrl"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/bg_cellar_hq.png" id="2_bg"]
+
+[node name="ChapterSummary" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ctrl")
+
+[node name="Background" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0666667, 0.0745098, 0.0705882, 0.68)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="FormPanel" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(490, 290)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Center/FormPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HeaderRow" type="HBoxContainer" parent="Center/FormPanel/VBox"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Center/FormPanel/VBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.109804, 0.117647, 0.109804, 1)
+theme_override_font_sizes/font_size = 11
+text = "ROZDZIAŁ I UKOŃCZONY — TU SIĘ MIESZKA, TU SIĘ KOMBINUJE"
+
+[node name="StampPanel" type="PanelContainer" parent="Center/FormPanel/VBox/HeaderRow"]
+layout_mode = 2
+
+[node name="StampLbl" type="Label" parent="Center/FormPanel/VBox/HeaderRow/StampPanel"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.658824, 0.180392, 0.14902, 1)
+theme_override_font_sizes/font_size = 8
+text = "ZATWIERDZONO"
+
+[node name="RankLbl" type="Label" parent="Center/FormPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.619608, 0.196078, 0.164706, 1)
+theme_override_font_sizes/font_size = 10
+text = "OCENA KOMITETU"
+horizontal_alignment = 1
+
+[node name="BodyLbl" type="RichTextLabel" parent="Center/FormPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/default_color = Color(0.109804, 0.117647, 0.109804, 1)
+theme_override_font_sizes/normal_font_size = 8
+theme_override_font_sizes/bold_font_size = 8
+bbcode_enabled = true
+
+[node name="Buttons" type="HBoxContainer" parent="Center/FormPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ContinueBtn" type="Button" parent="Center/FormPanel/VBox/Buttons"]
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Przejdź do Rozdziału II (Dzień 8) >>"
+
+[node name="NewBtn" type="Button" parent="Center/FormPanel/VBox/Buttons"]
+layout_mode = 2
+text = "Nowa kampania"
+
+[node name="MenuBtn" type="Button" parent="Center/FormPanel/VBox/Buttons"]
+layout_mode = 2
+text = "Menu główne"

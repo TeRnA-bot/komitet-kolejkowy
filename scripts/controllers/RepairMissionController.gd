@@ -89,6 +89,7 @@ const SCENARIOS := {
 @onready var hint_lbl: Label = $MainArea/LeftCol/StatusPanel/VBox/HintLbl
 @onready var log_lbl: RichTextLabel = $MainArea/LeftCol/StatusPanel/VBox/LogLbl
 
+@onready var panel_board: PanelContainer = $MainArea/RightCol/PanelBoard
 @onready var modules_box: VBoxContainer = $MainArea/RightCol/PanelBoard/VBox/ModulesBox
 @onready var tools_box: HBoxContainer = $BottomBar/HBox/ToolsBox
 @onready var selected_tool_lbl: Label = $BottomBar/HBox/SelectedToolLbl
@@ -126,6 +127,7 @@ func _ready() -> void:
 				specialist_id = &"uncle"
 	scenario = SCENARIOS.get(scenario_id, SCENARIOS[&"elevator"])
 
+	panel_board.add_theme_stylebox_override("panel", ThemeBuilder.make_industrial_panel())
 	ThemeBuilder.style_primary_action_button(result_btn)
 	back_btn.pressed.connect(_on_back_pressed)
 	cousin_hack_btn.pressed.connect(_on_cousin_hack_pressed)
@@ -204,9 +206,13 @@ func _select_specialist(member_id: StringName) -> void:
 
 func _apply_specialist(member_id: StringName) -> void:
 	specialist_id = member_id
-	max_attempts = 3 + GameState.get_repair_extra_attempts()
+	var weather_pen := int(GameState.weather.get_info().get("repair_extra_risk", 0)) if GameState.campaign_mode else 0
+	max_attempts = 3 + GameState.get_repair_extra_attempts() - weather_pen
 	if specialist_id == &"uncle":
 		max_attempts += 1
+		if GameState.progression.get_level(&"uncle") >= 2:
+			max_attempts += 1
+	max_attempts = maxi(2, max_attempts)
 	attempts_left = max_attempts
 
 
@@ -226,7 +232,11 @@ func _get_part_cost() -> int:
 
 
 func _get_material_cost() -> int:
-	return 0 if specialist_id == &"neighbor" else 1
+	if specialist_id == &"neighbor":
+		return 0
+	if specialist_id == &"uncle" and GameState.progression.get_level(&"uncle") >= 2:
+		return 0
+	return 1
 
 
 func _on_cousin_hack_pressed() -> void:
@@ -317,12 +327,16 @@ func _finish_mission(victory: bool) -> void:
 		details["suspicion_delta"] = 8.0
 
 	var res := GameState.complete_active_mission(victory, summary, details)
+	AudioManager.play_stamp()
 	result_overlay.visible = true
 	result_title.text = "NAPRAWA UDANA!" if victory else "AWARIA — ZWARCIE!"
 	result_title.add_theme_color_override("font_color", Palette.PATIENCE_HIGH if victory else Palette.PATIENCE_LOW)
 	var extra_text := ""
 	if res.get("goods_note", "") != "":
-		extra_text = "\nZdobyto: %s" % res["goods_note"]
+		extra_text += "\nZdobyto: %s" % res["goods_note"]
+	var xp_list: Array = res.get("xp_notes", [])
+	if not xp_list.is_empty():
+		extra_text += "\nDoświadczenie: %s" % ", ".join(xp_list)
 	result_body.text = "%s\n\nZaufanie mieszkańców: %+d (obecnie %d/100)\nWpływy Bloku 16: %+d%s" % [
 		summary,
 		int(res.get("trust_delta", 0)),

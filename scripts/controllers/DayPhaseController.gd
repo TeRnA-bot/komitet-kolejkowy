@@ -124,17 +124,18 @@ func _process(delta: float) -> void:
 
 	time_left = maxf(0.0, time_left - delta)
 
-	# Obsługa pauzy kasy podczas przerwy technicznej
+	# Obsługa pauzy kasy podczas przerwy technicznej + wpływ pogody z kampanii
 	var on_break := day_events.is_serving_paused()
 	serve_timer.paused = on_break
 	background.set_shop_on_break(on_break)
-	background.set_raining(day_events.is_raining())
+	background.set_raining(day_events.is_raining() or (GameState.campaign_mode and GameState.weather.is_rainy()))
 	zone_overlay.serve_paused = on_break
 	if serve_timer.wait_time > 0.0:
 		zone_overlay.serve_progress = 1.0 - (serve_timer.time_left / serve_timer.wait_time)
 
-	# Upływ czasu i Cierpliwość jednostek
-	var drain := level.patience_drain_per_sec * day_events.get_drain_multiplier()
+	# Upływ czasu i Cierpliwość jednostek (z modyfikatorem pogody!)
+	var weather_mult := GameState.weather.get_queue_drain_multiplier() if GameState.campaign_mode else 1.0
+	var drain := level.patience_drain_per_sec * day_events.get_drain_multiplier() * weather_mult
 	var regen := level.reserve_regen_per_sec
 	for unit in units:
 		unit.advance_time(delta, drain, regen)
@@ -191,6 +192,12 @@ func _spawn_roster() -> void:
 		instance.reserve_index = i
 		instance.resigned.connect(_on_unit_resigned)
 		actors_node.add_child(instance)
+		# Bonus z rozwoju postaci (Babcia Poz. 2+: +20 Cierpliwości!)
+		if GameState.campaign_mode and instance.data != null and instance.data.id == &"grandma":
+			if GameState.progression.get_level(&"grandma") >= 2:
+				instance.data = instance.data.duplicate()
+				instance.data.max_patience += 20.0
+				instance.patience = instance.data.max_patience
 		units.append(instance)
 
 
@@ -428,7 +435,8 @@ func withdraw_unit(unit: Unit, leave_stool: bool = false) -> bool:
 			log_event("Brak wolnych stołków!", &"warn")
 			return false
 		var stool := Stool.new()
-		stool.setup(STOOL_DURATION)
+		var stool_dur := 45.0 if (GameState.campaign_mode and GameState.progression.get_level(&"neighbor") >= 2) else STOOL_DURATION
+		stool.setup(stool_dur)
 		stool.position = unit.position
 		stool.expired.connect(_on_stool_expired)
 		actors_node.add_child(stool)
@@ -517,13 +525,14 @@ func perform_list_jump(cousin: Unit, target: Unit) -> bool:
 	var ahead := queue.get_at(idx - 1)
 	if ahead == null or not queue.swap_members(target, ahead):
 		return false
-	GameState.add_suspicion(LIST_SUSPICION_COST, "Lista społeczna")
+	var list_susp := 4.0 if (GameState.campaign_mode and GameState.progression.get_level(&"cousin") >= 2) else LIST_SUSPICION_COST
+	GameState.add_suspicion(list_susp, "Lista społeczna")
 	target.heat += LIST_HEAT_GAIN
 	cousin.heat += 10.0
 	target.flash(Palette.NEON_YELLOW)
 	FloatingText.spawn(effects_node, target.position + Vector2(0, -22), "LISTA! #%d" % idx, Palette.NEON_YELLOW)
 	log_event("%s macha listą społeczną! %s wskakuje na miejsce #%d (+%d Podejrzeń)."
-			% [cousin.display_name, target.display_name, idx, int(LIST_SUSPICION_COST)], &"good")
+			% [cousin.display_name, target.display_name, idx, int(list_susp)], &"good")
 	hint_once(&"list_risk", "Lista społeczna podnosi Podejrzenia i ryzyko przesuniętej osoby (czerwone kropki nad paskiem).")
 	return true
 
@@ -551,7 +560,8 @@ func perform_cellar_delivery(kid: Unit, target: Unit) -> bool:
 		if is_instance_valid(target) and target.state == Unit.State.QUEUED and not finished:
 			kid.position = target.position + Vector2(0, -14)
 			var before := target.patience
-			target.change_patience(KID_DELIVERY_HEAL)
+			var heal_amt := 40.0 if (GameState.campaign_mode and GameState.progression.get_level(&"kid") >= 2) else KID_DELIVERY_HEAL
+			target.change_patience(heal_amt)
 			var gained := roundi(target.patience - before)
 			target.flash(Palette.PATIENCE_HIGH)
 			FloatingText.spawn(effects_node, target.position + Vector2(0, -22), "+%d PIWNICĄ!" % gained, Palette.PATIENCE_HIGH)

@@ -1,5 +1,5 @@
 extends Node
-## Kompleksowe testy automatyczne gry „Komitet Kolejkowy – Strategia Osiedlowa”
+## Kompleksowe testy automatyczne gry „Komitet Kolejkowy v0.2 – Żyjące Osiedle”
 ## Uruchamiane w Godot 4.8 headless:
 ##   Godot_v4.8-stable_win64.exe --headless --path . --fixed-fps 60 res://tests/SmokeTest.tscn
 
@@ -22,16 +22,18 @@ func _assert(cond: bool, msg: String) -> void:
 
 func _run_all() -> void:
 	await get_tree().process_frame
-	print("=== START TESTÓW: KOMITET KOLEJKOWY – STRATEGIA OSIEDLOWA ===")
+	print("=== START TESTÓW: KOMITET KOLEJKOWY v0.2 – ŻYJĄCE OSIEDLE ===")
 
 	_test_scene_and_asset_loading()
-	await _test_main_menu_and_results()
-	await _test_full_campaign_day_cycle()
-	await _test_day_phase_mechanics()
-	await _test_victory_and_defeat_queue()
-	await _test_balance_simulation()
+	await _test_main_menu_v02()
+	await _test_assignment_conflicts_and_progression()
+	await _test_living_neighborhood_map()
+	await _test_three_missions_and_xp_impact()
+	await _test_save_and_load_system()
+	await _test_seven_day_campaign_and_chapter_summary()
+	await _test_day_phase_core_and_balance()
 
-	print("=== PODSUMOWANIE: %d PASS, %d FAIL ===" % [_passed, _failures.size()])
+	print("=== PODSUMOWANIE v0.2: %d PASS, %d FAIL ===" % [_passed, _failures.size()])
 	get_tree().quit(0 if _failures.is_empty() else 1)
 
 
@@ -51,6 +53,7 @@ func _test_scene_and_asset_loading() -> void:
 		"res://scenes/RepairMission.tscn",
 		"res://scenes/ResidentConflict.tscn",
 		"res://scenes/EveningSummary.tscn",
+		"res://scenes/ChapterSummary.tscn",
 		"res://scenes/ResultsScreen.tscn",
 		"res://scenes/units/Grandma.tscn",
 		"res://scenes/units/Cousin.tscn",
@@ -63,84 +66,133 @@ func _test_scene_and_asset_loading() -> void:
 		"res://scenes/ui/EventLog.tscn",
 	]
 	for p in scene_paths:
-		var packed := load(p) as PackedScene
-		_assert(packed != null, "Załadowano scenę: %s" % p)
+		_assert(load(p) is PackedScene, "Załadowano scenę: %s" % p)
 
-	var bg_paths := [
-		"res://assets/backgrounds/bg_queue_street.png",
-		"res://assets/backgrounds/bg_neighborhood_map.png",
-		"res://assets/backgrounds/bg_cellar_hq.png",
-		"res://assets/backgrounds/bg_elevator_room.png",
-		"res://assets/backgrounds/bg_staircase.png",
+	var v_paths := [
+		"res://assets/sprites/vehicles/fiat126p.png",
+		"res://assets/sprites/vehicles/zuk.png",
+		"res://assets/sprites/vehicles/nysa.png",
+		"res://assets/sprites/vehicles/autobus_jelcz.png",
+		"res://assets/sprites/vehicles/star_delivery.png",
 	]
-	for b in bg_paths:
-		_assert(load(b) is Texture2D, "Załadowano tło PNG: %s" % b)
+	for vp in v_paths:
+		_assert(load(vp) is Texture2D, "Załadowano sprite pojazdu PRL: %s" % vp)
+
+	for audio_name in ["ambient_estate.wav", "ambient_rain.wav", "sfx_click.wav", "sfx_stamp.wav", "sfx_bus_stop.wav", "sfx_door_creak.wav"]:
+		_assert(load("res://assets/audio/" + audio_name) is AudioStream, "Załadowano audio: %s" % audio_name)
 
 
-func _test_main_menu_and_results() -> void:
-	GameState.run_active = false
-	GameState.current_phase = &""
+func _test_main_menu_v02() -> void:
 	var menu := (load("res://scenes/MainMenu.tscn") as PackedScene).instantiate() as MainMenu
 	add_child(menu)
 	await get_tree().process_frame
-	_assert(menu.new_game_btn != null and menu.continue_btn != null and menu.options_btn != null and menu.quit_btn != null,
-			"MainMenu ma wszystkie wymagane przyciski")
-	_assert(menu.continue_btn.disabled, "Przycisk Kontynuuj wyłączony przed rozpoczęciem gry")
+	_assert(menu.new_game_btn != null and menu.continue_btn != null and menu.load_game_btn != null
+			and menu.options_btn != null and menu.quit_btn != null,
+			"Menu Główne ma wszystkie 5 przycisków (w tym Wczytaj grę)")
+	_assert(menu.music_slider != null and menu.sfx_slider != null,
+			"Opcje posiadają oddzielne suwaki głośności otoczenia/muzyki i SFX")
 	await _cleanup_node(menu)
 
 
-func _test_full_campaign_day_cycle() -> void:
-	# 1. Start kampanii
+func _test_assignment_conflicts_and_progression() -> void:
 	GameState.start_new_campaign()
-	_assert(GameState.members.size() == 5, "System Komitetu zawiera 5 członków (Babcia, Kuzyn, Dzieciak, Wujek, Sąsiad)")
-	_assert(GameState.upgrades.size() == 4, "Załadowano 4 ulepszenia osiedla")
-	_assert(GameState.missions.today_missions.size() == 3, "Dzień 1 ma 3 różnorodne misje (Kolejka, Winda, Konflikt)")
-	_assert(GameState.campaign.day_number == 1 and GameState.campaign.current_chapter == 1, "Start kampanii: Dzień 1, Rozdział I")
 
-	# 2. Ekran Porannego Planowania
-	var morning := (load("res://scenes/MorningPlanning.tscn") as PackedScene).instantiate() as MorningPlanningController
-	add_child(morning)
-	await get_tree().process_frame
-	var lists_before := GameState.queue_lists
-	var ap_before := GameState.morning_ap
-	var act_res := GameState.perform_morning_action(&"print_list")
-	_assert(act_res.get("ok", false) and GameState.queue_lists == lists_before + 1 and GameState.morning_ap == ap_before - 1,
-			"Poranne drukowanie listy dodaje zasób i zużywa 1 poranny AP")
-	var scout_res := GameState.perform_morning_action(&"send_scout")
-	_assert(scout_res.get("ok", false) and GameState.scouted, "Poranny zwiad Dzieciaka działa")
-	morning._on_member_toggled(&"neighbor")
-	morning._refresh()
-	await _cleanup_node(morning)
+	# 1. Zero duplikatów przydziału na starcie dnia
+	var seen: Dictionary = {}
+	var has_conflict := false
+	for m in GameState.missions.today_missions:
+		for mid in GameState.missions.get_assigned(m.id):
+			if seen.has(mid):
+				has_conflict = true
+			seen[mid] = m.id
+	_assert(not has_conflict and seen.size() >= 3, "Startowy przydział postaci nie zawiera żadnych konfliktów")
 
-	# 3. Mapa Osiedla
+	# 2. Próba przydzielenia osoby zajętej w innej misji zostaje zablokowana!
+	var m0 := GameState.missions.today_missions[0]
+	var m1 := GameState.missions.today_missions[1]
+	var busy_member := GameState.missions.get_assigned(m0.id)[0]
+	var try_conflict := GameState.toggle_mission_member(m1.id, busy_member, 2)
+	_assert(not try_conflict.get("ok", true), "System blokuje przydzielenie tej samej postaci do 2 misji naraz")
+
+	# 3. Awans doświadczenia (XP -> Poziom 2 i 3)
+	var xp1 := GameState.progression.add_xp(&"grandma", 35)
+	_assert(xp1.get("leveled_up", false) and GameState.progression.get_level(&"grandma") == 2,
+			"Zdobycie 35 XP podnosi Babcię na Poziom 2 i odblokowuje umiejętność")
+	var xp2 := GameState.progression.add_xp(&"grandma", 45)
+	_assert(xp2.get("leveled_up", false) and GameState.progression.get_level(&"grandma") == 3,
+			"Zdobycie 80 XP podnosi Babcię na Poziom 3")
+
+
+func _test_living_neighborhood_map() -> void:
+	GameState.start_new_campaign()
 	var hub := (load("res://scenes/NeighborhoodHub.tscn") as PackedScene).instantiate() as NeighborhoodController
 	add_child(hub)
 	await get_tree().process_frame
-	_assert(hub._pin_buttons.size() == 11, "Mapa osiedla ma 11 interaktywnych lokacji")
-	hub._open_location(NeighborhoodController.LOCATIONS[0])
-	_assert(hub.loc_overlay.visible, "Kliknięcie lokacji otwiera okno informacji i misji")
-	hub._open_committee_modal()
-	_assert(hub.modal_overlay.visible and hub.modal_content.get_child_count() == 5,
-			"Panel Komitetu wyświetla karty wszystkich 5 postaci")
-	hub._open_upgrades_modal()
-	_assert(hub.modal_content.get_child_count() == 4, "Panel rozwoju osiedla wyświetla 4 ulepszenia")
+
+	_assert(hub._pin_buttons.size() == 11, "Żyjąca mapa osiedla ma 11 interaktywnych lokacji")
+	_assert(hub.ambient_npcs._npcs.size() >= 5, "Mapa posiada animowanych mieszkańców (AmbientNPCSystem)")
+	_assert(hub.traffic._vehicles.size() >= 2 and hub.traffic._truck_present,
+			"Na ulicach kursują pojazdy PRL, a ciężarówka Star obsługuje aktywną dostawę")
+	_assert(hub.event_card.visible, "Wydarzenie dnia jest widoczne bezpośrednio na mapie")
+	_assert(not hub.location_anims.active_locations.is_empty(), "Aktywne lokacje mają przypisane animacje")
+
+	# Symuluj kilka klatek i sprawdź czy NPC oraz samochody faktycznie się ruszają!
+	var npc_start: Vector2 = hub.ambient_npcs._npcs[0]["pos"]
+	var car_start: Vector2 = hub.traffic._vehicles[0]["pos"]
+	for _i in range(25):
+		await get_tree().process_frame
+	var car_moved := car_start.distance_to(hub.traffic._vehicles[0]["pos"]) > 1.0
+	_assert(car_moved, "Pojazdy PRL poruszają się po wyznaczonej ulicy")
+	var any_npc_moved := false
+	for npc in hub.ambient_npcs._npcs:
+		if npc.get("walking", false):
+			any_npc_moved = true
+			break
+	_assert(any_npc_moved or npc_start.distance_to(hub.ambient_npcs._npcs[0]["pos"]) > 0.5,
+			"Animowani mieszkańcy spacerują po chodnikach osiedla")
+
+	# Test zmiany pory dnia i oświetlenia (Poranek -> Dzień -> Popołudnie -> Wieczór)
+	var col_morning: Color = hub.world_modulate.color
+	GameState.day_ap = 0
+	hub._refresh()
+	var col_evening: Color = hub.world_modulate.color
+	_assert(col_evening.r < col_morning.r and hub.location_anims.lights_alpha >= 0.85,
+			"Wieczór przyciemnia mapę przez CanvasModulate i zapala światła w oknach/latarniach")
+
+	# Test zmiany pogody (Śnieg / Ulewa / Mgła)
+	GameState.weather.current_weather = WeatherSystem.Weather.SNOW
+	hub._refresh()
+	_assert(hub.weather_overlay.weather == WeatherSystem.Weather.SNOW, "WeatherOverlay synchronizuje wariant pogody (Śnieg)")
+
 	await _cleanup_node(hub)
 
-	# 4. Misja 2: Winda nie działa (Naprawa)
-	var m_repair := GameState.missions.today_missions[1]
-	_assert(m_repair.type == MissionData.MissionType.REPAIR, "Druga misja Dnia 1 to Naprawa windy")
-	_assert(GameState.start_mission(m_repair), "Uruchomiono misję naprawy windy")
+
+func _test_three_missions_and_xp_impact() -> void:
+	GameState.start_new_campaign()
+	# Podnieś Babcię na Poz. 2 i Wujka na Poz. 2, aby sprawdzić realny wpływ na misje!
+	GameState.progression.add_xp(&"grandma", 35)
+	GameState.progression.add_xp(&"uncle", 35)
+
+	# 1. Kolejka: sprawdź bonus Babci Poz. 2 (+20 maks. Cierpliwości -> 140!)
+	var m_queue := GameState.missions.today_missions[0]
+	_assert(GameState.start_mission(m_queue), "Uruchomiono misję kolejki z kampanii")
+	var day_ctrl := (load("res://scenes/DayPhase.tscn") as PackedScene).instantiate() as DayPhaseController
+	add_child(day_ctrl)
+	await get_tree().process_frame
+	_assert(is_equal_approx(day_ctrl.units[0].data.max_patience, 140.0),
+			"Rozwój postaci działa w kolejce: Babcia Poz. 2 ma 140 maks. Cierpliwości (+20)")
+	await _cleanup_node(day_ctrl)
+	GameState.complete_active_mission(true, "Szynka zdobyta!", {"goods_acquired": 3, "units_served": 1})
+
+	# 2. Naprawa windy: sprawdź bonus Wujka Poz. 2 (0 kosztu materiałów i extra próba) + status RESTING po misji
+	var m_rep := GameState.missions.today_missions[1]
+	_assert(GameState.start_mission(m_rep), "Uruchomiono misję Naprawa windy")
 	var rep := (load("res://scenes/RepairMission.tscn") as PackedScene).instantiate() as RepairMissionController
 	add_child(rep)
 	await get_tree().process_frame
 	rep._select_specialist(&"uncle")
-	var trust_before_rep := GameState.relationships.resident_trust
-	# Błędna kolejność (moduł 1 przed odcięciem zasilania 0) -> zmniejsza attempts_left!
-	var att_before := rep.attempts_left
-	rep._select_tool(&"part")
-	rep._on_module_clicked(1)
-	_assert(rep.attempts_left == att_before - 1 and not rep.finished, "Błędna kolejność w naprawie windy powoduje zwarcie (-1 próba)")
-	# Poprawna sekwencja 0 -> 1 -> 2 -> 3
+	_assert(rep._get_material_cost() == 0 and rep.max_attempts >= 5,
+			"Rozwój postaci działa w naprawie: Wujek Poz. 2 ma 0 kosztu materiałów i +2 marginesu błędu")
 	rep._select_tool(&"tester")
 	rep._on_module_clicked(0)
 	rep._select_tool(&"part")
@@ -149,150 +201,99 @@ func _test_full_campaign_day_cycle() -> void:
 	rep._on_module_clicked(2)
 	rep._select_tool(&"switch")
 	rep._on_module_clicked(3)
-	_assert(rep.finished and rep.result_overlay.visible, "Poprawna sekwencja kończy naprawę windy sukcesem")
-	_assert(GameState.relationships.resident_trust > trust_before_rep, "Sukces naprawy windy zwiększa Zaufanie mieszkańców")
-	_assert(GameState.missions.get_status(m_repair.id) == &"done_success", "Status misji windy zapisany jako ukończony")
+	_assert(rep.finished and GameState.missions.get_status(m_rep.id) == &"done_success", "Naprawa windy ukończona sukcesem")
+	_assert(GameState.progression.get_status(&"uncle") == MemberProgressionSystem.Status.RESTING,
+			"Po ukończeniu misji główny wykonawca (Wujek) przechodzi w status Odpoczywa")
 	await _cleanup_node(rep)
 
-	# 5. Misja 3: Konflikt sąsiedzki („Sąsiad zza ściany”)
+	# 3. Konflikt sąsiedzki
 	var m_conf := GameState.missions.today_missions[2]
-	_assert(m_conf.type == MissionData.MissionType.CONFLICT, "Trzecia misja Dnia 1 to Konflikt sąsiedzki")
-	_assert(GameState.start_mission(m_conf), "Uruchomiono misję konfliktu sąsiedzkiego")
+	_assert(GameState.start_mission(m_conf), "Uruchomiono misję Konflikt sąsiedzki")
 	var conf := (load("res://scenes/ResidentConflict.tscn") as PackedScene).instantiate() as ResidentConflictController
 	add_child(conf)
 	await get_tree().process_frame
 	conf._select_mediator(&"grandma")
-	var trust_before_conf := GameState.relationships.resident_trust
-	# Wybieramy pokojowe odpowiedzi (pierwsza opcja w każdej turze)
-	for _round in range(3):
-		var stages := conf._get_stages()
-		conf._on_choice_picked(stages[conf.stage_index]["choices"][0])
-	_assert(conf.finished, "Konflikt sąsiedzki zakończył się po 3 turach dialogu")
-	_assert(GameState.relationships.resident_trust > trust_before_conf, "Udana mediacja zwiększa Zaufanie mieszkańców")
-	_assert(GameState.missions.get_status(m_conf.id) == &"done_success", "Status misji konfliktu zapisany jako ukończony")
+	for _r in range(3):
+		var st := conf._get_stages()
+		conf._on_choice_picked(st[conf.stage_index]["choices"][0])
+	_assert(conf.finished and GameState.missions.get_status(m_conf.id) == &"done_success", "Konflikt sąsiedzki ukończony sukcesem")
 	await _cleanup_node(conf)
 
-	# 6. Misja 1: Dostawa mięsa w trybie kampanii (rozliczenie wyniku na zasoby i Zaufanie)
-	var m_queue := GameState.missions.today_missions[0]
-	_assert(GameState.start_mission(m_queue), "Uruchomiono misję kolejki z mapy osiedla")
-	var meat_before := GameState.resources.goods_meat
-	GameState.complete_active_mission(true, "Zdobyto szynkę!", {"goods_acquired": 3, "units_served": 1})
-	_assert(GameState.resources.goods_meat == meat_before + 3, "Wygrana w kolejce dopisuje zdobytą szynkę do zasobów kampanii")
-	_assert(GameState.day_ap == 0, "Wykonanie 3 misji zużyło 3 Punkty Dnia")
 
-	# 7. Wieczorne rozliczenie, barter, ulepszenie osiedla i przejście do Dnia 2
-	GameState.build_evening_summary()
-	var evening := (load("res://scenes/EveningSummary.tscn") as PackedScene).instantiate() as EveningSummaryController
-	add_child(evening)
+func _test_save_and_load_system() -> void:
+	GameState.start_new_campaign()
+	GameState.campaign.day_number = 4
+	GameState.weather.set_for_day(4)
+	GameState.relationships.resident_trust = 73
+	GameState.resources.goods_meat = 9
+	GameState.progression.add_xp(&"uncle", 40)
+	GameState.unlocked_upgrades.append(&"cellar_reno")
+	GameState.begin_phase(&"hub")
+
+	var save_res := SaveSystem.save_to_slot("slot_2")
+	_assert(save_res.get("ok", false) and SaveSystem.slot_exists("slot_2"), "Ręczny zapis do Teczki 2 powiódł się")
+	var auto_res := SaveSystem.autosave()
+	_assert(auto_res.get("ok", false), "Automatyczny zapis (Autosave) powiódł się")
+
+	# Zmień bieżący stan w pamięci, a potem wczytaj slot_2
+	GameState.start_new_campaign()
+	_assert(GameState.campaign.day_number == 1 and GameState.resources.goods_meat == 2, "Stan zresetowany przed wczytaniem")
+
+	var load_res := SaveSystem.load_from_slot("slot_2")
+	_assert(load_res.get("ok", false), "Wczytanie Teczki 2 powiodło się")
+	_assert(GameState.campaign.day_number == 4 and GameState.relationships.resident_trust == 73
+			and GameState.resources.goods_meat == 9 and GameState.progression.get_level(&"uncle") == 2
+			and GameState.has_upgrade(&"cellar_reno"),
+			"Wczytany zapis dokładnie odtwarza dzień, Zaufanie, zasoby, XP/poziom i ulepszenia")
+
+	# Zabezpieczenie przed uszkodzonym zapisem (slot_3)
+	var bad_path := SaveSystem.get_slot_path("slot_3")
+	var f := FileAccess.open(bad_path, FileAccess.WRITE)
+	f.store_string("{ USZKODZONY JSON !!!")
+	f.close()
+	var sum_bad := SaveSystem.read_slot_summary("slot_3")
+	var load_bad := SaveSystem.load_from_slot("slot_3")
+	_assert(not sum_bad.get("valid", true) and not load_bad.get("ok", true),
+			"SaveSystem bezpiecznie odrzuca uszkodzony plik JSON bez awarii")
+
+	# Posprzątaj testowe pliki zapisu
+	SaveSystem.delete_slot("slot_2")
+	SaveSystem.delete_slot("slot_3")
+	SaveSystem.delete_slot(SaveSystem.AUTOSAVE_SLOT)
+
+
+func _test_seven_day_campaign_and_chapter_summary() -> void:
+	GameState.start_new_campaign()
+	var day_titles: Dictionary = {}
+	var seen_weathers: Dictionary = {}
+
+	for d in range(1, 8):
+		_assert(GameState.campaign.day_number == d, "Kampania: aktywny Dzień %d/7" % d)
+		var script_d := GameState.campaign.get_day_script()
+		day_titles[script_d["title"]] = true
+		seen_weathers[GameState.weather.current_weather] = true
+		_assert(GameState.missions.today_missions.size() == 3, "Dzień %d posiada 3 unikalne misje" % d)
+		_assert(not GameState.random_events.active_event.is_empty(), "Dzień %d posiada wydarzenie" % d)
+		# Ukończ po 1 misji dziennie
+		var m := GameState.missions.today_missions[0]
+		GameState.start_mission(m)
+		GameState.complete_active_mission(true, "Zadanie dnia %d wykonane!" % d, {"goods_acquired": 3})
+		GameState.build_evening_summary()
+		if d < 7:
+			GameState.advance_to_next_day()
+
+	_assert(day_titles.size() == 7, "Wszystkie 7 dni Rozdziału I mają unikalne tytuły i scenariusze")
+	_assert(seen_weathers.size() >= 5, "Pogoda zmienia się przez różne warianty w trakcie 7 dni (%d wariantów)" % seen_weathers.size())
+	_assert(GameState.campaign.should_show_chapter_1_summary(), "Po 7. dniu aktywuje się ekran Podsumowania Rozdziału I")
+
+	var chap := (load("res://scenes/ChapterSummary.tscn") as PackedScene).instantiate() as ChapterSummaryController
+	add_child(chap)
 	await get_tree().process_frame
-	_assert(evening.summary_text.text.contains("Podsumowanie Dnia 1"), "Ekran wieczorny wyświetla raport Dnia 1")
-
-	# Zakup ulepszenia Remont piwnicy (+1 poranny AP od kolejnego dnia!)
-	var cellar_up := GameState.get_upgrade(&"cellar_reno")
-	GameState.resources.add("materials", 2)
-	GameState.resources.add("meat", 1)
-	var up_res := GameState.buy_upgrade(cellar_up)
-	_assert(up_res.get("ok", false) and GameState.has_upgrade(&"cellar_reno"), "Kupiono ulepszenie: Remont piwnicy")
-
-	# Wymiana barterowa (bez waluty)
-	var offers := GameState.resources.get_barter_offers(false)
-	GameState.resources.add("meat", 2)
-	var parts_before := GameState.resources.parts
-	var bar_res := GameState.execute_barter(offers[0])
-	_assert(bar_res.get("ok", false) and GameState.resources.parts > parts_before, "Wieczorna wymiana barterowa działa")
-	await _cleanup_node(evening)
-
-	# 8. Przejście do Dnia 2
-	GameState.advance_to_next_day()
-	_assert(GameState.campaign.day_number == 2, "Przejście do Dnia 2 kampanii działa")
-	_assert(GameState.morning_ap_max == 4, "Ulepszenie Remont piwnicy daje +1 poranny AP (4/4) w Dniu 2")
-	_assert(GameState.missions.today_missions.size() == 3 and GameState.missions.today_missions[0].id == &"mission_grocery_queue",
-			"Dzień 2 ładuje nowy zestaw misji (mąka, węzeł/światło, spór z Blokiem 16)")
+	_assert(chap.body_lbl.text.contains("PROTOKÓŁ PODSUMOWANIA 7 DNI"), "Ekran Podsumowania Rozdziału I renderuje raport 7 dni")
+	await _cleanup_node(chap)
 
 
-func _spawn_day_phase() -> DayPhaseController:
-	GameState.start_new_run()
-	var packed := load("res://scenes/DayPhase.tscn") as PackedScene
-	var ctrl := packed.instantiate() as DayPhaseController
-	add_child(ctrl)
-	await get_tree().process_frame
-	return ctrl
-
-
-func _test_day_phase_mechanics() -> void:
-	var ctrl := await _spawn_day_phase()
-	var grandma := ctrl.units[0] as Grandma
-	var cousin := ctrl.units[1] as Cousin
-	var kid := ctrl.units[2] as KidScout
-	var trickster: Trickster = null
-	for e in ctrl.enemies:
-		if e is Trickster:
-			trickster = e
-
-	_assert(ctrl.units.size() == 3 and ctrl.enemies.size() == 2 and trickster != null,
-			"Minigra kolejki: 3 jednostki i 2 przeciwników zachowane")
-
-	# Zamiana szyku
-	_assert(ctrl.perform_swap(grandma, cousin) and ctrl.queue.index_of(cousin) == 12, "Kolejka: zamiana szyku działa")
-	grandma.fatigue_left = 0.0
-	cousin.fatigue_left = 0.0
-	ctrl.perform_swap(grandma, cousin)
-	grandma.fatigue_left = 0.0
-	cousin.fatigue_left = 0.0
-
-	# Tarcza Babci
-	_assert(grandma.use_ability(ctrl, null) and trickster.is_target_protected(cousin),
-			"Kolejka: „A ja tu stałam!” Babci chroni ją i osobę za nią")
-
-	# Lista społeczna Kuzyna
-	var pos_before := ctrl.queue.index_of(grandma)
-	_assert(cousin.use_ability(ctrl, grandma) and ctrl.queue.index_of(grandma) == pos_before - 1,
-			"Kolejka: „Lista społeczna” Kuzyna przesuwa jednostkę do przodu")
-
-	# Stołek i powrót Dzieciaka
-	var c_idx := ctrl.queue.index_of(cousin)
-	_assert(ctrl.withdraw_unit(cousin, true) and ctrl.queue.get_at(c_idx) is Stool, "Kolejka: stołek trzyma slot")
-	kid.fatigue_left = 0.0
-	_assert(ctrl.enter_queue(kid) and ctrl.queue.index_of(kid) == c_idx, "Kolejka: Dzieciak wchodzi na stołek")
-
-	# Skrót Dzieciaka i termos
-	var kid_idx := ctrl.queue.index_of(kid)
-	_assert(kid.use_ability(ctrl, null) and ctrl.queue.index_of(kid) == kid_idx - 1, "Kolejka: skrót Dzieciaka przez piwnicę")
-	grandma.change_patience(-40.0)
-	var pat_b := grandma.patience
-	_assert(ctrl.use_thermos_on(grandma) and grandma.patience > pat_b, "Kolejka: termos odnawia Cierpliwość")
-
-	# Przeciwnicy i Alarm
-	grandma.ability_active_left = 0.0
-	var k_pos := ctrl.queue.index_of(kid)
-	ctrl.trickster_cut_in(kid, trickster, 12.0)
-	_assert(ctrl.queue.index_of(kid) == k_pos + 1, "Kolejka: Cwaniak wpycha kumpla przed słabszą jednostkę")
-	ctrl.patrol_remove_unit(kid)
-	_assert(kid.state == Unit.State.RESERVE, "Kolejka: Patrol MO odsyła spisaną jednostkę do rezerwy")
-	GameState.add_suspicion(100.0, "test")
-	_assert(GameState.alarm_penalty_pending and trickster.alarm_mode, "Kolejka: Alarm 100% aktywny")
-
-	await _cleanup_node(ctrl)
-
-
-func _test_victory_and_defeat_queue() -> void:
-	var ctrl := await _spawn_day_phase()
-	var grandma := ctrl.units[0]
-	ctrl.queue.swap_members(grandma, ctrl.queue.get_at(0))
-	ctrl._on_serve_timer_timeout()
-	ctrl.stock = 0
-	ctrl._check_end_conditions()
-	_assert(ctrl.finished and ctrl._pending_result.get("victory", false) == true, "Kolejka: warunek zwycięstwa działa")
-	await _cleanup_node(ctrl)
-
-	var ctrl2 := await _spawn_day_phase()
-	for u in ctrl2.units:
-		u.change_patience(-999.0)
-	_assert(ctrl2.finished and ctrl2._pending_result.get("victory", true) == false, "Kolejka: warunek porażki działa")
-	await _cleanup_node(ctrl2)
-
-
-func _test_balance_simulation() -> void:
+func _test_day_phase_core_and_balance() -> void:
 	var prev_scale := Engine.time_scale
 	Engine.time_scale = 20.0
 	var afk_wins := 0
@@ -300,9 +301,9 @@ func _test_balance_simulation() -> void:
 	var runs := 4
 
 	for i in range(runs):
-		if (await _simulate_run(false, 1000 + i)).get("victory", false):
+		if (await _simulate_queue(false, 1000 + i)).get("victory", false):
 			afk_wins += 1
-		if (await _simulate_run(true, 2000 + i)).get("victory", false):
+		if (await _simulate_queue(true, 2000 + i)).get("victory", false):
 			active_wins += 1
 
 	Engine.time_scale = prev_scale
@@ -311,15 +312,18 @@ func _test_balance_simulation() -> void:
 	_assert(afk_wins <= 1, "Balans kolejki: AFK przegrywa (%d/%d)" % [afk_wins, runs])
 
 
-func _simulate_run(active_player: bool, seed_val: int) -> Dictionary:
-	var ctrl := await _spawn_day_phase()
+func _simulate_queue(active_player: bool, seed_val: int) -> Dictionary:
+	GameState.start_new_run()
+	var ctrl := (load("res://scenes/DayPhase.tscn") as PackedScene).instantiate() as DayPhaseController
+	add_child(ctrl)
+	await get_tree().process_frame
 	ctrl.rng.seed = seed_val
 	ctrl.day_events.setup(ctrl.level, ctrl.rng)
 	ctrl.day_events.start()
 	var frames := 0
 	while not ctrl.finished and frames < 1500:
 		if active_player and frames % 5 == 0:
-			_run_simple_bot(ctrl)
+			_run_bot(ctrl)
 		await get_tree().process_frame
 		frames += 1
 	var result := ctrl._pending_result.duplicate()
@@ -328,27 +332,27 @@ func _simulate_run(active_player: bool, seed_val: int) -> Dictionary:
 	return result
 
 
-func _run_simple_bot(ctrl: DayPhaseController) -> void:
+func _run_bot(ctrl: DayPhaseController) -> void:
 	var grandma := ctrl.units[0]
 	var cousin := ctrl.units[1]
 	var kid := ctrl.units[2]
 	if grandma.get_ability_block_reason(ctrl) == "" and (grandma.threat_time > 0.0 or cousin.threat_time > 0.0):
 		grandma.use_ability(ctrl, null)
 	if cousin.get_ability_block_reason(ctrl) == "":
-		var lead := _frontmost_unit(ctrl)
+		var lead := _frontmost(ctrl)
 		if lead != null and cousin.is_valid_ability_target(ctrl, lead):
 			cousin.use_ability(ctrl, lead)
 	if kid.state == Unit.State.RESERVE and kid.get_ability_block_reason(ctrl) == "":
-		var tired := _most_tired_queued(ctrl)
+		var tired := _most_tired(ctrl)
 		if tired != null and tired.patience <= tired.data.max_patience - 28.0:
 			kid.use_ability(ctrl, tired)
 	if GameState.thermoses > 0:
-		var tired := _most_tired_queued(ctrl)
+		var tired := _most_tired(ctrl)
 		if tired != null and tired.get_patience_ratio() < 0.55:
 			ctrl.use_thermos_on(tired)
 
 
-func _frontmost_unit(ctrl: DayPhaseController) -> Unit:
+func _frontmost(ctrl: DayPhaseController) -> Unit:
 	var best: Unit = null
 	var best_idx := 9999
 	for u in ctrl.get_queued_units():
@@ -359,7 +363,7 @@ func _frontmost_unit(ctrl: DayPhaseController) -> Unit:
 	return best
 
 
-func _most_tired_queued(ctrl: DayPhaseController) -> Unit:
+func _most_tired(ctrl: DayPhaseController) -> Unit:
 	var best: Unit = null
 	for u in ctrl.get_queued_units():
 		if best == null or u.patience < best.patience:

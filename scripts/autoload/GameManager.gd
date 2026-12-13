@@ -1,6 +1,6 @@
 extends Node
-## Autoload: zarządza przejściami między wszystkimi ekranami Strategii Osiedlowej
-## i globalnym motywem graficznym.
+## Autoload: przejścia między wszystkimi scenami v0.2 (z Podsumowaniem Rozdziału I,
+## wczytywaniem ze slotów SaveSystem, dźwiękiem przejść i automatycznym motywem PRL).
 
 const SCENE_MAIN_MENU := "res://scenes/MainMenu.tscn"
 const SCENE_MORNING := "res://scenes/MorningPlanning.tscn"
@@ -9,8 +9,8 @@ const SCENE_DAY_QUEUE := "res://scenes/DayPhase.tscn"
 const SCENE_REPAIR := "res://scenes/RepairMission.tscn"
 const SCENE_CONFLICT := "res://scenes/ResidentConflict.tscn"
 const SCENE_EVENING := "res://scenes/EveningSummary.tscn"
+const SCENE_CHAPTER_SUMMARY := "res://scenes/ChapterSummary.tscn"
 const SCENE_RESULTS := "res://scenes/ResultsScreen.tscn"
-
 
 var ui_theme: Theme
 
@@ -34,27 +34,41 @@ func _on_node_added(node: Node) -> void:
 				(node as Control).theme = ui_theme
 
 
-## Rozpoczyna pełną kampanię osiedlową (Menu -> Rano: Planowanie w piwnicy).
 func new_game() -> void:
+	if AudioManager != null:
+		AudioManager.play_door_creak()
 	GameState.start_new_campaign()
 	go_to_morning_planning()
 
 
-## Szybki start samej minigry kolejki (opcjonalnie z menu lub testów).
 func start_quick_queue() -> void:
+	if AudioManager != null:
+		AudioManager.play_click()
 	GameState.start_new_run()
 	_change_scene(SCENE_DAY_QUEUE)
 
 
 func can_continue() -> bool:
-	return GameState.run_active and GameState.current_phase != &""
+	return (GameState.run_active and GameState.current_phase != &"") or SaveSystem.slot_exists(SaveSystem.AUTOSAVE_SLOT)
 
 
 func continue_game() -> void:
-	if not can_continue():
-		new_game()
+	if GameState.run_active and GameState.current_phase != &"":
+		_change_scene(_scene_for_phase(GameState.current_phase))
 		return
-	_change_scene(_scene_for_phase(GameState.current_phase))
+	if SaveSystem.slot_exists(SaveSystem.AUTOSAVE_SLOT):
+		load_saved_game(SaveSystem.AUTOSAVE_SLOT)
+		return
+	new_game()
+
+
+func load_saved_game(slot_id: String) -> Dictionary:
+	var res := SaveSystem.load_from_slot(slot_id)
+	if res.get("ok", false):
+		if AudioManager != null:
+			AudioManager.play_stamp()
+		_change_scene(_scene_for_phase(GameState.current_phase))
+	return res
 
 
 func go_to_morning_planning() -> void:
@@ -70,6 +84,8 @@ func go_to_neighborhood_hub() -> void:
 func launch_mission(mission: MissionData) -> bool:
 	if not GameState.start_mission(mission):
 		return false
+	if AudioManager != null:
+		AudioManager.play_click()
 	match mission.type:
 		MissionData.MissionType.QUEUE:
 			GameState.begin_phase(&"day")
@@ -84,14 +100,36 @@ func launch_mission(mission: MissionData) -> bool:
 
 
 func go_to_evening_summary() -> void:
+	if AudioManager != null:
+		AudioManager.play_door_creak()
 	GameState.build_evening_summary()
 	GameState.begin_phase(&"evening")
+	# Automatyczny zapis po zakończeniu dnia!
+	if GameState.campaign_mode:
+		SaveSystem.autosave()
 	_change_scene(SCENE_EVENING)
 
 
 func start_next_day() -> void:
+	if AudioManager != null:
+		AudioManager.play_stamp()
+	if GameState.campaign_mode and GameState.campaign.should_show_chapter_1_summary():
+		GameState.campaign.mark_chapter_1_completed()
+		SaveSystem.autosave()
+		_change_scene(SCENE_CHAPTER_SUMMARY)
+		return
 	GameState.advance_to_next_day()
-	go_to_morning_planning()
+	GameState.begin_phase(&"morning")
+	if GameState.campaign_mode:
+		SaveSystem.autosave()
+	_change_scene(SCENE_MORNING)
+
+
+func continue_after_chapter_1() -> void:
+	GameState.advance_to_next_day()
+	GameState.begin_phase(&"morning")
+	SaveSystem.autosave()
+	_change_scene(SCENE_MORNING)
 
 
 func restart_level() -> void:
@@ -115,6 +153,8 @@ func show_results(result: Dictionary) -> void:
 
 
 func go_to_main_menu() -> void:
+	if AudioManager != null:
+		AudioManager.stop_ambient()
 	_change_scene(SCENE_MAIN_MENU)
 
 

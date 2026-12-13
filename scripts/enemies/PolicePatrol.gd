@@ -53,7 +53,8 @@ func _resolve_action() -> void:
 	if suspects.is_empty():
 		say("Wszystko w porządku.")
 	for unit in suspects:
-		var chance := SuspicionSystem.detection_chance(unit.get_risk() * data.power, GameState.suspicion)
+		var weather_mod := GameState.weather.get_patrol_multiplier() if GameState.campaign_mode else 1.0
+		var chance := SuspicionSystem.detection_chance(unit.get_risk() * data.power * weather_mod, GameState.suspicion)
 		if controller.rng.randf() < chance:
 			say(unit.g("Pan pójdzie ze mną!", "Pani pójdzie ze mną!"))
 			controller.patrol_remove_unit(unit)

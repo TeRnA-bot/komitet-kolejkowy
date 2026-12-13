@@ -103,3 +103,19 @@ func get_barter_offers(cousin_bonus: bool) -> Array[Dictionary]:
 			"suspicion": 2.0,
 		},
 	]
+
+
+func to_dict() -> Dictionary:
+	return {
+		"goods_meat": goods_meat,
+		"goods_flour": goods_flour,
+		"parts": parts,
+		"materials": materials,
+	}
+
+
+func from_dict(d: Dictionary) -> void:
+	goods_meat = maxi(0, int(d.get("goods_meat", 2)))
+	goods_flour = maxi(0, int(d.get("goods_flour", 2)))
+	parts = maxi(0, int(d.get("parts", 3)))
+	materials = maxi(0, int(d.get("materials", 3)))

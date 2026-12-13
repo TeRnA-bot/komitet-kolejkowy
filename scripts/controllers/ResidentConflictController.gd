@@ -103,9 +103,10 @@ func _get_radio_stages() -> Array[Dictionary]:
 	var special_opt_1: Dictionary
 	match mediator_id:
 		&"grandma":
+			var extra_calm := -6 if GameState.progression.get_level(&"grandma") >= 2 else 0
 			special_opt_1 = {
-				"text": "[Babcia] „Panowie, zaparzę herbaty z cytryną! Usiądźmy jak ludzie, nie krzyczmy na klatce.”",
-				"tension": -28, "mood": 22, "susp": 0.0,
+				"text": "[Babcia P.%d] „Panowie, zaparzę herbaty z cytryną! Usiądźmy jak ludzie, nie krzyczmy na klatce.”" % GameState.progression.get_level(&"grandma"),
+				"tension": -28 + extra_calm, "mood": 22, "susp": 0.0,
 				"reply": "Obaj sąsiedzi miękną na widok Babci. Pan Zdzisław ociera czoło, a Pan Mietek ścisza głos.",
 			}
 		&"uncle":
@@ -336,10 +337,14 @@ func _conclude_conflict(last_reply: String) -> void:
 		"mediator": mediator_id,
 	}
 	var res := GameState.complete_active_mission(victory, headline, details)
+	AudioManager.play_stamp()
 
 	speaker_lbl.text = headline
 	speaker_lbl.add_theme_color_override("font_color", Palette.PATIENCE_HIGH if victory else Palette.PATIENCE_LOW)
 	var extra_goods := ("\nZdobyto: %s" % res["goods_note"]) if res.get("goods_note", "") != "" else ""
+	var xp_list: Array = res.get("xp_notes", [])
+	if not xp_list.is_empty():
+		extra_goods += "\nDoświadczenie: %s" % ", ".join(xp_list)
 	dialogue_lbl.text = "%s\n\n[b]Wynik rozmów:[/b] Zaufanie %+d (obecnie %d/100) · Podejrzenia %+d · Rywal %+d%s" % [
 		last_reply,
 		trust_delta,

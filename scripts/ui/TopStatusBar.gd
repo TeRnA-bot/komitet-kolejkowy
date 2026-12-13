@@ -1,7 +1,7 @@
 class_name TopStatusBar
 extends PanelContainer
-## Wspólny górny pasek statusu Strategii Osiedlowej (Rano / Mapa osiedla / Wieczór).
-## Spójny z 1. referencją: ikony PNG, segmentowane wskaźniki Zaufania i Podejrzeń, zasoby, faza dnia.
+## Brutalistyczny górny panel administracji osiedlowej (Rano / Mapa / Wieczór):
+## Zaufanie, Podejrzenia, zasoby, pogoda (ikona + nazwa + efekt), zegar / pora dnia i Menu.
 
 @onready var trust_bar: SegmentedBar = $HBox/TrustBox/TrustBar
 @onready var trust_val: Label = $HBox/TrustBox/TrustVal
@@ -11,18 +11,25 @@ extends PanelContainer
 @onready var flour_lbl: Label = $HBox/ResBox/FlourLbl
 @onready var parts_lbl: Label = $HBox/ResBox/PartsLbl
 @onready var mat_lbl: Label = $HBox/ResBox/MatLbl
+@onready var weather_icon: TextureRect = $HBox/WeatherBox/WeatherIcon
+@onready var weather_lbl: Label = $HBox/WeatherBox/WeatherLbl
+@onready var weather_box: HBoxContainer = $HBox/WeatherBox
 @onready var phase_lbl: Label = $HBox/PhasePill/PhaseLbl
 @onready var menu_btn: Button = $HBox/MenuBtn
 
-var phase_title := "DZIEŃ 1 · RANO"
+var phase_title := "DZ.1 · RANO"
 
 
 func _ready() -> void:
-	menu_btn.pressed.connect(func() -> void: GameManager.go_to_main_menu())
+	menu_btn.pressed.connect(func() -> void:
+		AudioManager.play_click()
+		GameManager.go_to_main_menu()
+	)
 	GameState.state_changed.connect(refresh)
 	GameState.resources_changed.connect(refresh)
 	GameState.suspicion_changed.connect(_on_suspicion_changed)
 	GameState.trust_changed.connect(_on_trust_changed)
+	GameState.weather_or_time_changed.connect(refresh)
 	refresh()
 
 
@@ -35,6 +42,8 @@ func _exit_tree() -> void:
 		GameState.suspicion_changed.disconnect(_on_suspicion_changed)
 	if GameState.trust_changed.is_connected(_on_trust_changed):
 		GameState.trust_changed.disconnect(_on_trust_changed)
+	if GameState.weather_or_time_changed.is_connected(refresh):
+		GameState.weather_or_time_changed.disconnect(refresh)
 
 
 func set_phase_title(text: String) -> void:
@@ -70,4 +79,11 @@ func refresh() -> void:
 	flour_lbl.text = "%d" % GameState.resources.goods_flour
 	parts_lbl.text = "%d" % GameState.resources.parts
 	mat_lbl.text = "%d" % GameState.resources.materials
+
+	var w_tex := load(GameState.weather.get_icon_path()) as Texture2D
+	if w_tex != null:
+		weather_icon.texture = w_tex
+	weather_lbl.text = GameState.weather.get_name_pl()
+	weather_box.tooltip_text = "Pogoda: %s\n%s" % [GameState.weather.get_name_pl(), GameState.weather.get_effect_text()]
+
 	phase_lbl.text = phase_title

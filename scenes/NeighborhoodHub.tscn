@@ -1,21 +1,64 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/controllers/NeighborhoodController.gd" id="1_ctrl"]
 [ext_resource type="Texture2D" path="res://assets/backgrounds/bg_neighborhood_map.png" id="2_map"]
-[ext_resource type="PackedScene" path="res://scenes/ui/TopStatusBar.tscn" id="3_top"]
-[ext_resource type="Texture2D" path="res://assets/icons/star.png" id="4_star"]
-[ext_resource type="Texture2D" path="res://assets/icons/parts.png" id="5_parts"]
+[ext_resource type="Script" path="res://scripts/world/AmbientNPCSystem.gd" id="3_npc"]
+[ext_resource type="Script" path="res://scripts/world/TrafficSystem.gd" id="4_traffic"]
+[ext_resource type="Script" path="res://scripts/world/LocationAnimationController.gd" id="5_locanim"]
+[ext_resource type="Script" path="res://scripts/world/WeatherOverlay.gd" id="6_weather"]
+[ext_resource type="PackedScene" path="res://scenes/ui/TopStatusBar.tscn" id="7_top"]
+[ext_resource type="Texture2D" path="res://assets/icons/star.png" id="8_star"]
+[ext_resource type="Texture2D" path="res://assets/icons/parts.png" id="9_parts"]
+[ext_resource type="Texture2D" path="res://assets/icons/save.png" id="10_save"]
 
-[node name="NeighborhoodHub" type="Control"]
+[node name="NeighborhoodHub" type="Node2D"]
+script = ExtResource("1_ctrl")
+
+[node name="WorldModulate" type="CanvasModulate" parent="."]
+color = Color(1, 1, 1, 1)
+
+[node name="MapWorld" type="Node2D" parent="."]
+position = Vector2(0, 26)
+
+[node name="MapTexture" type="TextureRect" parent="MapWorld"]
+offset_right = 640.0
+offset_bottom = 290.0
+mouse_filter = 2
+texture = ExtResource("2_map")
+expand_mode = 1
+stretch_mode = 0
+
+[node name="AmbientNPCs" type="Node2D" parent="MapWorld"]
+script = ExtResource("3_npc")
+
+[node name="Traffic" type="Node2D" parent="MapWorld"]
+script = ExtResource("4_traffic")
+
+[node name="EffectsLayer" type="CanvasLayer" parent="."]
+layer = 1
+
+[node name="EffectsRoot" type="Node2D" parent="EffectsLayer"]
+position = Vector2(0, 26)
+
+[node name="LocationAnims" type="Node2D" parent="EffectsLayer/EffectsRoot"]
+script = ExtResource("5_locanim")
+
+[node name="WeatherOverlay" type="Node2D" parent="EffectsLayer/EffectsRoot"]
+script = ExtResource("6_weather")
+
+[node name="UILayer" type="CanvasLayer" parent="."]
+layer = 2
+
+[node name="UIRoot" type="Control" parent="UILayer"]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-script = ExtResource("1_ctrl")
+mouse_filter = 2
 
-[node name="MapArea" type="Control" parent="."]
+[node name="PinsLayer" type="Control" parent="UILayer/UIRoot"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -24,49 +67,55 @@ offset_top = 26.0
 offset_bottom = -44.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 
-[node name="MapTexture" type="TextureRect" parent="MapArea"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-texture = ExtResource("2_map")
-expand_mode = 1
-stretch_mode = 0
-
-[node name="PinsLayer" type="Control" parent="MapArea"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="TopStatusBar" parent="." instance=ExtResource("3_top")]
+[node name="TopStatusBar" parent="UILayer/UIRoot" instance=ExtResource("7_top")]
 layout_mode = 1
 
-[node name="ToastPanel" type="PanelContainer" parent="."]
+[node name="EventCard" type="PanelContainer" parent="UILayer/UIRoot"]
+visible = false
+layout_mode = 1
+offset_left = 6.0
+offset_top = 30.0
+offset_right = 232.0
+offset_bottom = 70.0
+
+[node name="VBox" type="VBoxContainer" parent="UILayer/UIRoot/EventCard"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="TitleLbl" type="Label" parent="UILayer/UIRoot/EventCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.941176, 0.568627, 0.490196, 1)
+theme_override_font_sizes/font_size = 7
+text = "WYDARZENIE DNIA"
+text_overrun_behavior = 3
+
+[node name="GoEventBtn" type="Button" parent="UILayer/UIRoot/EventCard/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 7
+text = "Przejdź do lokacji >>"
+
+[node name="ToastPanel" type="PanelContainer" parent="UILayer/UIRoot"]
 visible = false
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -220.0
-offset_top = 28.0
-offset_right = 220.0
-offset_bottom = 48.0
+offset_left = -210.0
+offset_top = 30.0
+offset_right = 210.0
+offset_bottom = 50.0
 grow_horizontal = 2
 
-[node name="Label" type="Label" parent="ToastPanel"]
+[node name="Label" type="Label" parent="UILayer/UIRoot/ToastPanel"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
+theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
 theme_override_font_sizes/font_size = 8
 text = "Komunikat"
 horizontal_alignment = 1
 
-[node name="BottomBar" type="PanelContainer" parent="."]
+[node name="BottomBar" type="PanelContainer" parent="UILayer/UIRoot"]
 layout_mode = 1
 anchors_preset = 12
 anchor_top = 1.0
@@ -76,52 +125,55 @@ offset_top = -44.0
 grow_horizontal = 2
 grow_vertical = 0
 
-[node name="HBox" type="HBoxContainer" parent="BottomBar"]
+[node name="HBox" type="HBoxContainer" parent="UILayer/UIRoot/BottomBar"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 5
 
-[node name="StatsCol" type="VBoxContainer" parent="BottomBar/HBox"]
+[node name="StatsCol" type="VBoxContainer" parent="UILayer/UIRoot/BottomBar/HBox"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 1
 
-[node name="ApLbl" type="Label" parent="BottomBar/HBox/StatsCol"]
+[node name="ApLbl" type="Label" parent="UILayer/UIRoot/BottomBar/HBox/StatsCol"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
-theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
+theme_override_font_sizes/font_size = 8
 text = "AKCJE DNIA: 3 / 3  ·  Misje: 0/3"
+text_overrun_behavior = 3
 
-[node name="RivalLbl" type="Label" parent="BottomBar/HBox/StatsCol"]
+[node name="RivalLbl" type="Label" parent="UILayer/UIRoot/BottomBar/HBox/StatsCol"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.839216, 0.796078, 0.690196, 1)
-theme_override_font_sizes/font_size = 8
-text = "Blok 16 (Rywal): 25% — Blok 16 trzyma dystans"
+theme_override_colors/font_color = Color(0.811765, 0.776471, 0.678431, 1)
+theme_override_font_sizes/font_size = 7
+text = "Blok 16 (Rywal): 25%"
+text_overrun_behavior = 3
 
-[node name="EventBtn" type="Button" parent="BottomBar/HBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.560784, 0.45098, 1)
-theme_override_font_sizes/font_size = 8
-text = "! Wydarzenie"
-
-[node name="CommitteeBtn" type="Button" parent="BottomBar/HBox"]
+[node name="CommitteeBtn" type="Button" parent="UILayer/UIRoot/BottomBar/HBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
-text = "Komitet (5)"
-icon = ExtResource("4_star")
+text = "Komitet"
+icon = ExtResource("8_star")
 
-[node name="UpgradesBtn" type="Button" parent="BottomBar/HBox"]
+[node name="UpgradesBtn" type="Button" parent="UILayer/UIRoot/BottomBar/HBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
-text = "Rozwój osiedla"
-icon = ExtResource("5_parts")
+text = "Rozwój"
+icon = ExtResource("9_parts")
 
-[node name="EndDayBtn" type="Button" parent="BottomBar/HBox"]
-custom_minimum_size = Vector2(126, 28)
+[node name="SaveBtn" type="Button" parent="UILayer/UIRoot/BottomBar/HBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
+tooltip_text = "Ręczny zapis w archiwum Komitetu (3 teczki)"
+theme_override_font_sizes/font_size = 8
+text = "Zapisz"
+icon = ExtResource("10_save")
+
+[node name="EndDayBtn" type="Button" parent="UILayer/UIRoot/BottomBar/HBox"]
+custom_minimum_size = Vector2(118, 28)
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
 text = "ZAKOŃCZ DZIEŃ >>"
 
-[node name="LocationOverlay" type="ColorRect" parent="."]
+[node name="LocationOverlay" type="ColorRect" parent="UILayer/UIRoot"]
 visible = false
 layout_mode = 1
 anchors_preset = 15
@@ -129,9 +181,9 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.0509804, 0.0627451, 0.0980392, 0.72)
+color = Color(0.0666667, 0.0745098, 0.0705882, 0.76)
 
-[node name="Center" type="CenterContainer" parent="LocationOverlay"]
+[node name="Center" type="CenterContainer" parent="UILayer/UIRoot/LocationOverlay"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -139,60 +191,60 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Panel" type="PanelContainer" parent="LocationOverlay/Center"]
-custom_minimum_size = Vector2(410, 0)
+[node name="Panel" type="PanelContainer" parent="UILayer/UIRoot/LocationOverlay/Center"]
+custom_minimum_size = Vector2(430, 0)
 layout_mode = 2
 
-[node name="VBox" type="VBoxContainer" parent="LocationOverlay/Center/Panel"]
+[node name="VBox" type="VBoxContainer" parent="UILayer/UIRoot/LocationOverlay/Center/Panel"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Header" type="HBoxContainer" parent="LocationOverlay/Center/Panel/VBox"]
+[node name="Header" type="HBoxContainer" parent="UILayer/UIRoot/LocationOverlay/Center/Panel/VBox"]
 layout_mode = 2
 
-[node name="Title" type="Label" parent="LocationOverlay/Center/Panel/VBox/Header"]
+[node name="Title" type="Label" parent="UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
-theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
+theme_override_font_sizes/font_size = 10
 text = "LOKACJA"
 
-[node name="CloseBtn" type="Button" parent="LocationOverlay/Center/Panel/VBox/Header"]
+[node name="CloseBtn" type="Button" parent="UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/Header"]
 custom_minimum_size = Vector2(22, 0)
 layout_mode = 2
 text = "X"
 
-[node name="Body" type="HBoxContainer" parent="LocationOverlay/Center/Panel/VBox"]
+[node name="Body" type="HBoxContainer" parent="UILayer/UIRoot/LocationOverlay/Center/Panel/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Portrait" type="TextureRect" parent="LocationOverlay/Center/Panel/VBox/Body"]
+[node name="Portrait" type="TextureRect" parent="UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/Body"]
 custom_minimum_size = Vector2(44, 44)
 layout_mode = 2
 stretch_mode = 5
 
-[node name="InfoCol" type="VBoxContainer" parent="LocationOverlay/Center/Panel/VBox/Body"]
+[node name="InfoCol" type="VBoxContainer" parent="UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/Body"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 2
 
-[node name="NpcLbl" type="Label" parent="LocationOverlay/Center/Panel/VBox/Body/InfoCol"]
+[node name="NpcLbl" type="Label" parent="UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/Body/InfoCol"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.517647, 0.85098, 0.486275, 1)
+theme_override_colors/font_color = Color(0.556863, 0.788235, 0.486275, 1)
 theme_override_font_sizes/font_size = 8
 text = "Na miejscu: ..."
 
-[node name="DescLbl" type="Label" parent="LocationOverlay/Center/Panel/VBox/Body/InfoCol"]
+[node name="DescLbl" type="Label" parent="UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/Body/InfoCol"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
 text = "Opis miejsca..."
 autowrap_mode = 3
 
-[node name="ActionsBox" type="VBoxContainer" parent="LocationOverlay/Center/Panel/VBox"]
+[node name="ActionsBox" type="VBoxContainer" parent="UILayer/UIRoot/LocationOverlay/Center/Panel/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="ModalOverlay" type="ColorRect" parent="."]
+[node name="ModalOverlay" type="ColorRect" parent="UILayer/UIRoot"]
 visible = false
 layout_mode = 1
 anchors_preset = 15
@@ -200,9 +252,9 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.0509804, 0.0627451, 0.0980392, 0.78)
+color = Color(0.0666667, 0.0745098, 0.0705882, 0.8)
 
-[node name="Center" type="CenterContainer" parent="ModalOverlay"]
+[node name="Center" type="CenterContainer" parent="UILayer/UIRoot/ModalOverlay"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -210,34 +262,34 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Panel" type="PanelContainer" parent="ModalOverlay/Center"]
-custom_minimum_size = Vector2(520, 278)
+[node name="Panel" type="PanelContainer" parent="UILayer/UIRoot/ModalOverlay/Center"]
+custom_minimum_size = Vector2(536, 280)
 layout_mode = 2
 
-[node name="VBox" type="VBoxContainer" parent="ModalOverlay/Center/Panel"]
+[node name="VBox" type="VBoxContainer" parent="UILayer/UIRoot/ModalOverlay/Center/Panel"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Header" type="HBoxContainer" parent="ModalOverlay/Center/Panel/VBox"]
+[node name="Header" type="HBoxContainer" parent="UILayer/UIRoot/ModalOverlay/Center/Panel/VBox"]
 layout_mode = 2
 
-[node name="Title" type="Label" parent="ModalOverlay/Center/Panel/VBox/Header"]
+[node name="Title" type="Label" parent="UILayer/UIRoot/ModalOverlay/Center/Panel/VBox/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
-theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
+theme_override_font_sizes/font_size = 10
 text = "PANEL"
 
-[node name="CloseBtn" type="Button" parent="ModalOverlay/Center/Panel/VBox/Header"]
+[node name="CloseBtn" type="Button" parent="UILayer/UIRoot/ModalOverlay/Center/Panel/VBox/Header"]
 custom_minimum_size = Vector2(22, 0)
 layout_mode = 2
 text = "X"
 
-[node name="Scroll" type="ScrollContainer" parent="ModalOverlay/Center/Panel/VBox"]
+[node name="Scroll" type="ScrollContainer" parent="UILayer/UIRoot/ModalOverlay/Center/Panel/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="Content" type="VBoxContainer" parent="ModalOverlay/Center/Panel/VBox/Scroll"]
+[node name="Content" type="VBoxContainer" parent="UILayer/UIRoot/ModalOverlay/Center/Panel/VBox/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 4

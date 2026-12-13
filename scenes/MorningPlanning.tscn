@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/controllers/MorningPlanningController.gd" id="1_ctrl"]
 [ext_resource type="Texture2D" path="res://assets/backgrounds/bg_cellar_hq.png" id="2_bg"]
@@ -7,6 +7,7 @@
 [ext_resource type="Texture2D" path="res://assets/icons/thermos.png" id="5_thermos"]
 [ext_resource type="Texture2D" path="res://assets/icons/stool.png" id="6_stool"]
 [ext_resource type="Texture2D" path="res://assets/icons/bike.png" id="7_scout"]
+[ext_resource type="Texture2D" path="res://assets/icons/save.png" id="8_save"]
 
 [node name="MorningPlanning" type="Control"]
 layout_mode = 3
@@ -35,7 +36,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.0705882, 0.0862745, 0.12549, 0.56)
+color = Color(0.0823529, 0.0862745, 0.0823529, 0.56)
 
 [node name="TopStatusBar" parent="." instance=ExtResource("3_top")]
 layout_mode = 1
@@ -64,15 +65,10 @@ layout_mode = 2
 
 [node name="ChapterLbl" type="Label" parent="MainArea/LeftCol/ChapterBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
-theme_override_font_sizes/font_size = 9
-text = "ROZDZIAŁ I: TU SIĘ MIESZKA, TU SIĘ KOMBINUJE"
-
-[node name="GoalLbl" type="Label" parent="MainArea/LeftCol/ChapterBox"]
-visible = false
-layout_mode = 2
+theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
 theme_override_font_sizes/font_size = 8
-text = "Cel rozdziału"
+text = "DZIEŃ 1 – PIERWSZE ZEBRANIE | ROZDZIAŁ I"
+text_overrun_behavior = 3
 
 [node name="EventBox" type="PanelContainer" parent="MainArea/LeftCol"]
 layout_mode = 2
@@ -83,13 +79,13 @@ theme_override_constants/separation = 1
 
 [node name="EventTitle" type="Label" parent="MainArea/LeftCol/EventBox/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.941176, 0.541176, 0.45098, 1)
+theme_override_colors/font_color = Color(0.952941, 0.72549, 0.45098, 1)
 theme_override_font_sizes/font_size = 8
-text = "WYDARZENIE DNIA"
+text = "TABLICA OGŁOSZEŃ"
 
 [node name="EventDesc" type="Label" parent="MainArea/LeftCol/EventBox/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 text = "Opis wydarzenia dnia."
 autowrap_mode = 3
 
@@ -99,35 +95,36 @@ size_flags_vertical = 3
 
 [node name="VBox" type="VBoxContainer" parent="MainArea/LeftCol/MissionsPanel"]
 layout_mode = 2
-theme_override_constants/separation = 3
+theme_override_constants/separation = 2
 
 [node name="Header" type="Label" parent="MainArea/LeftCol/MissionsPanel/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.85098, 0.643137, 0.254902, 1)
+theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
 theme_override_font_sizes/font_size = 8
-text = "DZISIEJSZE PROBLEMY I MISJE (kliknij, aby dobrać skład)"
+text = "PLAN DNIA I ZADANIA (kliknij, aby dobrać skład)"
 
 [node name="MissionsList" type="VBoxContainer" parent="MainArea/LeftCol/MissionsPanel/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 3
+theme_override_constants/separation = 2
 
 [node name="AssignPanel" type="PanelContainer" parent="MainArea/LeftCol"]
 layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="MainArea/LeftCol/AssignPanel"]
 layout_mode = 2
-theme_override_constants/separation = 3
+theme_override_constants/separation = 2
 
 [node name="AssignTitle" type="Label" parent="MainArea/LeftCol/AssignPanel/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
+theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
 theme_override_font_sizes/font_size = 8
-text = "SKŁAD NA MISJĘ (★ rekomendowani)"
+text = "PRZYDZIAŁ (1 osoba = 1 misja)"
+text_overrun_behavior = 3
 
 [node name="AssignHint" type="Label" parent="MainArea/LeftCol/AssignPanel/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.839216, 0.796078, 0.690196, 1)
+theme_override_colors/font_color = Color(0.811765, 0.776471, 0.678431, 1)
 theme_override_font_sizes/font_size = 7
 text = "Opis misji..."
 autowrap_mode = 3
@@ -147,7 +144,7 @@ layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="MainArea/RightCol/PrepPanel"]
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
 
 [node name="HeaderRow" type="HBoxContainer" parent="MainArea/RightCol/PrepPanel/VBox"]
 layout_mode = 2
@@ -155,53 +152,56 @@ layout_mode = 2
 [node name="Title" type="Label" parent="MainArea/RightCol/PrepPanel/VBox/HeaderRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.85098, 0.643137, 0.254902, 1)
+theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
 theme_override_font_sizes/font_size = 8
 text = "PIWNICA KOMITETU"
 
 [node name="ApLbl" type="Label" parent="MainArea/RightCol/PrepPanel/VBox/HeaderRow"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.517647, 0.85098, 0.486275, 1)
-theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.556863, 0.788235, 0.486275, 1)
+theme_override_font_sizes/font_size = 8
 text = "CZAS RANO: 3 / 3"
 
 [node name="GearLbl" type="Label" parent="MainArea/RightCol/PrepPanel/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.839216, 0.796078, 0.690196, 1)
-theme_override_font_sizes/font_size = 8
-text = "Wyposażenie: Termosy 2 · Listy 2 · Stołki 1"
+theme_override_colors/font_color = Color(0.811765, 0.776471, 0.678431, 1)
+theme_override_font_sizes/font_size = 7
+text = "Zapasy: Termosy 2 · Listy 2 · Stołki 1"
 autowrap_mode = 3
 
 [node name="ListBtn" type="Button" parent="MainArea/RightCol/PrepPanel/VBox"]
 layout_mode = 2
-tooltip_text = "Drukuje listę na powielaczu. Przydaje się Kuzynowi w kolejce, ale podnosi Podejrzenia."
 theme_override_font_sizes/font_size = 8
-text = "Drukuj listę kolejkową (+1 Lista, +7 Podejrzeń)"
+text = "Drukuj listę kolejkową (+1 Lista)"
 icon = ExtResource("4_list")
 alignment = 0
 
 [node name="ThermosBtn" type="Button" parent="MainArea/RightCol/PrepPanel/VBox"]
 layout_mode = 2
-tooltip_text = "Odnawia Cierpliwość w trakcie stania w kolejce. Kosztuje 1 Mąkę i kawę."
 theme_override_font_sizes/font_size = 8
-text = "Przygotuj termosy (-1 Mąka/kawa → +2 Termosy)"
+text = "Przygotuj termosy (-1 Mąka → +2)"
 icon = ExtResource("5_thermos")
 alignment = 0
 
 [node name="StoolBtn" type="Button" parent="MainArea/RightCol/PrepPanel/VBox"]
 layout_mode = 2
-tooltip_text = "Składany stołek pozwala wycofać zmęczoną osobę z kolejki bez utraty miejsca."
 theme_override_font_sizes/font_size = 8
-text = "Przygotuj składany stołek (+1 Stołek)"
+text = "Przygotuj składany stołek (+1)"
 icon = ExtResource("6_stool")
 alignment = 0
 
 [node name="ScoutBtn" type="Button" parent="MainArea/RightCol/PrepPanel/VBox"]
 layout_mode = 2
-tooltip_text = "Dzieciak sprawdza dostawy i podwórka. Zdobywa 1 Część zamienną (ryzykowne przy wysokich Podejrzeniach)."
 theme_override_font_sizes/font_size = 8
-text = "Wyślij Dzieciaka na zwiad (+1 Część)"
+text = "Zwiad Dzieciaka (+1 Część)"
 icon = ExtResource("7_scout")
+alignment = 0
+
+[node name="SaveBtn" type="Button" parent="MainArea/RightCol/PrepPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "Zapisz stan gry (Archiwum 1–3)"
+icon = ExtResource("8_save")
 alignment = 0
 
 [node name="NotesPanel" type="PanelContainer" parent="MainArea/RightCol"]
@@ -214,14 +214,14 @@ theme_override_constants/separation = 2
 
 [node name="Title" type="Label" parent="MainArea/RightCol/NotesPanel/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.85098, 0.643137, 0.254902, 1)
+theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
 theme_override_font_sizes/font_size = 8
 text = "NOTATKI Z ZEBRANIA"
 
 [node name="NotesText" type="RichTextLabel" parent="MainArea/RightCol/NotesPanel/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_font_sizes/normal_font_size = 8
+theme_override_font_sizes/normal_font_size = 7
 bbcode_enabled = true
 scroll_following = true
 
@@ -242,13 +242,54 @@ theme_override_constants/separation = 8
 [node name="StatusLbl" type="Label" parent="BottomBar/HBox"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.92549, 0.894118, 0.807843, 1)
+theme_override_colors/font_color = Color(0.87451, 0.847059, 0.772549, 1)
 theme_override_font_sizes/font_size = 8
-text = "Wybierz skład na dzisiejsze zadania, przygotuj zaplecze i wyjdź na osiedle."
+text = "Rozdziel dostępnych członków Komitetu bez konfliktów, przygotuj zaplecze i wyjdź na osiedle."
 autowrap_mode = 3
 
 [node name="GoHubBtn" type="Button" parent="BottomBar/HBox"]
-custom_minimum_size = Vector2(156, 26)
+custom_minimum_size = Vector2(154, 26)
 layout_mode = 2
-theme_override_font_sizes/font_size = 10
+theme_override_font_sizes/font_size = 9
 text = "WYJDŹ NA OSIEDLE >>"
+
+[node name="SaveOverlay" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0666667, 0.0745098, 0.0705882, 0.82)
+
+[node name="Center" type="CenterContainer" parent="SaveOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="SaveOverlay/Center"]
+custom_minimum_size = Vector2(400, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="SaveOverlay/Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="SaveOverlay/Center/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
+theme_override_font_sizes/font_size = 10
+text = "ARCHIWUM PIWNICY — RĘCZNY ZAPIS GRY"
+horizontal_alignment = 1
+
+[node name="SlotsBox" type="VBoxContainer" parent="SaveOverlay/Center/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="CloseBtn" type="Button" parent="SaveOverlay/Center/Panel/VBox"]
+layout_mode = 2
+text = "Zamknij"

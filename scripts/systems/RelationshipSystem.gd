@@ -59,3 +59,23 @@ func get_rival_status_text() -> String:
 	if rival_influence >= 45:
 		return "Rywal depcze po piętach"
 	return "Blok 16 trzyma dystans"
+
+
+func to_dict() -> Dictionary:
+	var mt := {}
+	for k in member_trust:
+		mt[String(k)] = int(member_trust[k])
+	return {
+		"resident_trust": resident_trust,
+		"rival_influence": rival_influence,
+		"member_trust": mt,
+	}
+
+
+func from_dict(d: Dictionary) -> void:
+	resident_trust = clampi(int(d.get("resident_trust", 50)), MIN_VAL, MAX_VAL)
+	rival_influence = clampi(int(d.get("rival_influence", 25)), MIN_VAL, MAX_VAL)
+	member_trust.clear()
+	var mt: Dictionary = d.get("member_trust", {})
+	for k in mt:
+		member_trust[StringName(k)] = clampi(int(mt[k]), MIN_VAL, MAX_VAL)
