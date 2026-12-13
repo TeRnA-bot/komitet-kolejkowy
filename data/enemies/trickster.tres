@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/EnemyData.gd" id="1_enemy"]
+
+[resource]
+script = ExtResource("1_enemy")
+id = &"trickster"
+display_name = "Cwaniak z innego osiedla"
+description = "Wpycha kumpla przed słabsze jednostki – cofa je o miejsce i zjada towar."
+action_interval = 9.0
+first_action_delay = 7.0
+windup_time = 2.8
+stun_on_fail = 3.0
+alarm_interval_multiplier = 1.0
+power = 0.9
+patience_damage = 12.0
+zone_radius = 0
+move_speed = 70.0
+body_color = Color(1, 0.31, 0.69, 1)
+accent_color = Color(1, 1, 1, 1)

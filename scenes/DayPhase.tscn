@@ -1,0 +1,48 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/controllers/DayPhaseController.gd" id="1_ctrl"]
+[ext_resource type="Script" path="res://scripts/core/DayBackground.gd" id="2_bg"]
+[ext_resource type="Script" path="res://scripts/core/QueuePath.gd" id="3_path"]
+[ext_resource type="Script" path="res://scripts/core/ZoneOverlay.gd" id="4_zone"]
+[ext_resource type="Script" path="res://scripts/core/QueueManager.gd" id="5_qm"]
+[ext_resource type="Script" path="res://scripts/core/DayEvents.gd" id="6_ev"]
+[ext_resource type="PackedScene" path="res://scenes/ui/DayHUD.tscn" id="7_hud"]
+
+[node name="DayPhase" type="Node2D"]
+script = ExtResource("1_ctrl")
+
+[node name="World" type="Node2D" parent="."]
+
+[node name="Background" type="Node2D" parent="World"]
+script = ExtResource("2_bg")
+
+[node name="QueuePath" type="Node2D" parent="World"]
+script = ExtResource("3_path")
+points = PackedVector2Array(546, 124, 294, 124, 294, 186, 546, 186)
+slot_spacing = 18.0
+visible_slots = 24
+door_position = Vector2(564, 96)
+
+[node name="ZoneOverlay" type="Node2D" parent="World"]
+script = ExtResource("4_zone")
+
+[node name="Actors" type="Node2D" parent="World"]
+y_sort_enabled = true
+
+[node name="Effects" type="Node2D" parent="World"]
+z_index = 20
+
+[node name="QueueManager" type="Node" parent="."]
+script = ExtResource("5_qm")
+
+[node name="DayEvents" type="Node" parent="."]
+script = ExtResource("6_ev")
+
+[node name="ServeTimer" type="Timer" parent="."]
+wait_time = 5.5
+
+[node name="ArrivalTimer" type="Timer" parent="."]
+wait_time = 7.0
+one_shot = true
+
+[node name="HUD" parent="." instance=ExtResource("7_hud")]

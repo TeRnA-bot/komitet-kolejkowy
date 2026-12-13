@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="UnitData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/UnitData.gd" id="1_unit"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"grandma"
+display_name = "Babcia z siatką"
+short_name = "Babcia"
+role = "Tank / obrońca"
+description = "Wysoka Cierpliwość i odporność na przepychanki, ale wolno się przestawia. Osoba stojąca tuż za nią jest trudniejsza do przepchnięcia."
+feminine = true
+max_patience = 120.0
+resistance = 0.8
+mobility = 0.6
+base_risk = 5.0
+ability_name = "A ja tu stałam!"
+ability_description = "Przez 8 s nikt nie przepchnie Babci do tyłu, a osoba stojąca bezpośrednio ZA nią też jest chroniona. Babcia musi stać w kolejce."
+ability_cooldown = 16.0
+ability_duration = 8.0
+body_color = Color(0.48, 0.3, 0.55, 1)
+legs_color = Color(0.25, 0.2, 0.22, 1)
+accent_color = Color(0.85, 0.35, 0.3, 1)
+hair_color = Color(0.85, 0.85, 0.82, 1)

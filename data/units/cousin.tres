@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="UnitData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/UnitData.gd" id="1_unit"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"cousin"
+display_name = "Kuzyn-kombinator"
+short_name = "Kuzyn"
+role = "Sabotażysta / manipulator szyku"
+description = "Średnia Cierpliwość i odporność. Zna wszystkich i wszystko załatwi – ale patrol ma go na oku (wyższe ryzyko)."
+max_patience = 85.0
+resistance = 0.45
+mobility = 1.0
+base_risk = 22.0
+ability_name = "Lista społeczna"
+ability_description = "Przesuwa wybraną osobę z komitetu o jedno miejsce do przodu. Zużywa listę z nocy, +6 Podejrzeń, podnosi ryzyko przesuniętej osoby. Kuzyn musi stać w kolejce."
+ability_cooldown = 10.0
+ability_duration = 0.0
+body_color = Color(0.2, 0.78, 0.74, 1)
+legs_color = Color(0.15, 0.4, 0.45, 1)
+accent_color = Color(1, 0.31, 0.69, 1)
+hair_color = Color(0.35, 0.22, 0.12, 1)

@@ -1,0 +1,321 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/DayHUD.gd" id="1_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/EventLog.tscn" id="2_log"]
+
+[node name="DayHUD" type="CanvasLayer"]
+layer = 5
+script = ExtResource("1_hud")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TopBar" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 24.0
+grow_horizontal = 2
+
+[node name="HBox" type="HBoxContainer" parent="Root/TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TimeLabel" type="Label" parent="Root/TopBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "Czas 02:30"
+
+[node name="StockLabel" type="Label" parent="Root/TopBar/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.960784, 0.878431, 0.290196, 1)
+theme_override_font_sizes/font_size = 9
+text = "Szynka: 30/30"
+
+[node name="SuspicionWrap" type="Control" parent="Root/TopBar/HBox"]
+custom_minimum_size = Vector2(142, 13)
+layout_mode = 2
+size_flags_vertical = 4
+tooltip_text = "Wskaźnik Podejrzeń (0–100). Im wyższy, tym skuteczniejszy Patrol MO. Przy 100 wybucha Alarm!"
+
+[node name="SuspicionBar" type="ProgressBar" parent="Root/TopBar/HBox/SuspicionWrap"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+value = 15.0
+show_percentage = false
+
+[node name="SuspicionLabel" type="Label" parent="Root/TopBar/HBox/SuspicionWrap"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.9)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 8
+text = "Podejrz. 15% (Spokój)"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ResourcesLabel" type="Label" parent="Root/TopBar/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85098, 0.796078, 0.639216, 1)
+theme_override_font_sizes/font_size = 8
+text = "Term:2  Listy:2  Stoł:1"
+
+[node name="Spacer" type="Control" parent="Root/TopBar/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="HelpBtn" type="Button" parent="Root/TopBar/HBox"]
+custom_minimum_size = Vector2(20, 0)
+layout_mode = 2
+tooltip_text = "Zasady i podpowiedzi"
+theme_override_font_sizes/font_size = 9
+text = "?"
+
+[node name="PauseBtn" type="Button" parent="Root/TopBar/HBox"]
+custom_minimum_size = Vector2(24, 0)
+layout_mode = 2
+tooltip_text = "Pauza (P / Spacja)"
+theme_override_font_sizes/font_size = 9
+text = "||"
+
+[node name="EventBanner" type="PanelContainer" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -210.0
+offset_top = 26.0
+offset_right = -4.0
+offset_bottom = 44.0
+grow_horizontal = 0
+
+[node name="Label" type="Label" parent="Root/EventBanner"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.960784, 0.878431, 0.290196, 1)
+theme_override_font_sizes/font_size = 8
+text = "PRZERWA TECHNICZNA 12s"
+horizontal_alignment = 1
+
+[node name="TargetBanner" type="PanelContainer" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -215.0
+offset_top = 26.0
+offset_right = 215.0
+offset_bottom = 48.0
+grow_horizontal = 2
+
+[node name="HBox" type="HBoxContainer" parent="Root/TargetBanner"]
+layout_mode = 2
+
+[node name="PromptLabel" type="Label" parent="Root/TargetBanner/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.960784, 0.878431, 0.290196, 1)
+theme_override_font_sizes/font_size = 8
+text = "Wybierz cel..."
+
+[node name="CancelBtn" type="Button" parent="Root/TargetBanner/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "Anuluj (PPM)"
+
+[node name="HintBanner" type="PanelContainer" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = -134.0
+offset_right = -8.0
+offset_bottom = -114.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="HBox" type="HBoxContainer" parent="Root/HintBanner"]
+layout_mode = 2
+
+[node name="HintLabel" type="Label" parent="Root/HintBanner/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.937255, 0.894118, 0.768627, 1)
+theme_override_font_sizes/font_size = 8
+text = "Podpowiedź..."
+text_overrun_behavior = 3
+
+[node name="CloseBtn" type="Button" parent="Root/HintBanner/HBox"]
+custom_minimum_size = Vector2(18, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "x"
+
+[node name="FinishBanner" type="PanelContainer" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -190.0
+offset_top = -54.0
+offset_right = 190.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Label" type="Label" parent="Root/FinishBanner"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.960784, 0.878431, 0.290196, 1)
+theme_override_font_sizes/font_size = 12
+text = "SUKCES!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BottomBar" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -112.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="HBox" type="HBoxContainer" parent="Root/BottomBar"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="CardsBox" type="HBoxContainer" parent="Root/BottomBar/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.9
+theme_override_constants/separation = 4
+
+[node name="EventLog" parent="Root/BottomBar/HBox" instance=ExtResource("2_log")]
+layout_mode = 2
+
+[node name="PauseOverlay" type="ColorRect" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0862745, 0.0862745, 0.113725, 0.72)
+
+[node name="Center" type="CenterContainer" parent="Root/PauseOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Root/PauseOverlay/Center"]
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Root/PauseOverlay/Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="Root/PauseOverlay/Center/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.960784, 0.878431, 0.290196, 1)
+theme_override_font_sizes/font_size = 12
+text = "PAUZA"
+horizontal_alignment = 1
+
+[node name="ResumeBtn" type="Button" parent="Root/PauseOverlay/Center/Panel/VBox"]
+layout_mode = 2
+text = "Wznów (Esc / P)"
+
+[node name="RestartBtn" type="Button" parent="Root/PauseOverlay/Center/Panel/VBox"]
+layout_mode = 2
+text = "Restart poziomu"
+
+[node name="HelpBtn" type="Button" parent="Root/PauseOverlay/Center/Panel/VBox"]
+layout_mode = 2
+text = "Zasady i skróty"
+
+[node name="MenuBtn" type="Button" parent="Root/PauseOverlay/Center/Panel/VBox"]
+layout_mode = 2
+text = "Menu główne"
+
+[node name="HelpOverlay" type="ColorRect" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0862745, 0.0862745, 0.113725, 0.82)
+
+[node name="Center" type="CenterContainer" parent="Root/HelpOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Root/HelpOverlay/Center"]
+custom_minimum_size = Vector2(460, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Root/HelpOverlay/Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="Title" type="Label" parent="Root/HelpOverlay/Center/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.960784, 0.878431, 0.290196, 1)
+theme_override_font_sizes/font_size = 11
+text = "INSTRUKCJA KOMITETU KOLEJKOWEGO"
+horizontal_alignment = 1
+
+[node name="Body" type="Label" parent="Root/HelpOverlay/Center/Panel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "CEL: Doprowadź przynajmniej jedną osobę z komitetu do drzwi sklepu, zanim skończy się towar lub czas.
+
+JEDNOSTKI:
+• Babcia z siatką – twarda. „A ja tu stałam!” przez 8 s chroni ją i osobę stojącą ZA nią przed Cwaniakiem.
+• Kuzyn-kombinator – „Lista społeczna” przesuwa wybraną osobę o 1 miejsce do przodu (zużywa listę, +Podejrzenia).
+• Dzieciak z trzepaka – szybki. „Przez piwnicę!” z rezerwy donosi herbatę (+30), a w kolejce wyprzedza osobę przed nim.
+
+ZAGROŻENIA:
+• Cwaniak (różowy dres) – wpycha kumpla przed słabszych. Stawiaj Babcię przed słabszymi lub włącz jej tarczę!
+• Patrol MO – kontroluje podświetlone miejsca. Osoby z wysokim ryzykiem (czerwone kropki) lepiej wycofać lub zamienić.
+
+SKRÓTY: [1–3] wybór osoby/celu · [PPM / Esc] anuluj · [Spacja / P] pauza · Kliknięcie na planszy zaznacza postać."
+autowrap_mode = 3
+
+[node name="CloseBtn" type="Button" parent="Root/HelpOverlay/Center/Panel/VBox"]
+layout_mode = 2
+text = "Rozumiem, wracamy do kolejki!"

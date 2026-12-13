@@ -1,0 +1,139 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/MainMenu.gd" id="1_menu"]
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Banner" type="ColorRect" parent="Center/Panel/VBox"]
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+color = Color(0.768627, 0.188235, 0.168627, 1)
+
+[node name="Title" type="Label" parent="Center/Panel/VBox/Banner"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.937255, 0.894118, 0.768627, 1)
+theme_override_colors/font_shadow_color = Color(0.0862745, 0.0862745, 0.113725, 1)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 15
+text = "KOMITET KOLEJKOWY"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Subtitle" type="Label" parent="Center/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.960784, 0.878431, 0.290196, 1)
+theme_override_font_sizes/font_size = 9
+text = "Misja 1: Dostawa mięsa przed 1 Maja"
+horizontal_alignment = 1
+
+[node name="NewGameBtn" type="Button" parent="Center/Panel/VBox"]
+layout_mode = 2
+text = "Nowa gra"
+
+[node name="ContinueBtn" type="Button" parent="Center/Panel/VBox"]
+layout_mode = 2
+text = "Kontynuuj"
+
+[node name="OptionsBtn" type="Button" parent="Center/Panel/VBox"]
+layout_mode = 2
+text = "Opcje"
+
+[node name="QuitBtn" type="Button" parent="Center/Panel/VBox"]
+layout_mode = 2
+text = "Wyjście"
+
+[node name="Footer" type="Label" parent="Center/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.560784, 0.568627, 0.54902, 1)
+theme_override_font_sizes/font_size = 8
+text = "Prototyp MVP · Etap 1 (Faza dzienna)"
+horizontal_alignment = 1
+
+[node name="OptionsOverlay" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0862745, 0.0862745, 0.113725, 0.82)
+
+[node name="Center" type="CenterContainer" parent="OptionsOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="OptionsOverlay/Center"]
+custom_minimum_size = Vector2(240, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="OptionsOverlay/Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="OptionsOverlay/Center/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.960784, 0.878431, 0.290196, 1)
+theme_override_font_sizes/font_size = 12
+text = "OPCJE"
+horizontal_alignment = 1
+
+[node name="FullscreenCheck" type="CheckBox" parent="OptionsOverlay/Center/Panel/VBox"]
+layout_mode = 2
+text = "Pełny ekran"
+
+[node name="VolumeRow" type="HBoxContainer" parent="OptionsOverlay/Center/Panel/VBox"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="OptionsOverlay/Center/Panel/VBox/VolumeRow"]
+layout_mode = 2
+text = "Głośność:"
+
+[node name="VolumeSlider" type="HSlider" parent="OptionsOverlay/Center/Panel/VBox/VolumeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+value = 80.0
+
+[node name="VolumeValue" type="Label" parent="OptionsOverlay/Center/Panel/VBox/VolumeRow"]
+custom_minimum_size = Vector2(32, 0)
+layout_mode = 2
+text = "80%"
+horizontal_alignment = 2
+
+[node name="CloseBtn" type="Button" parent="OptionsOverlay/Center/Panel/VBox"]
+layout_mode = 2
+text = "Zamknij"
