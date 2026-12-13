@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MemberData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MemberData.gd" id="1_member"]
+
+[resource]
+script = ExtResource("1_member")
+id = &"grandma"
+display_name = "Babcia z siatką"
+short_name = "Babcia"
+role = "Kontakty społeczne i negocjacje"
+bio = "Zna wszystkich na osiedlu od 1968 roku. W kolejce nie do ruszenia, a przy kłótniach sąsiedzkich potrafi rozbroić nawet największego furiata herbatą z cytryną."
+feminine = true
+portrait_path = "res://assets/portraits/grandma.png"
+sprite_path = "res://assets/sprites/characters/grandma.png"
+stat_social = 5
+stat_logistics = 2
+stat_scout = 2
+stat_repair = 1
+stat_support = 4
+base_trust = 75
+skills = PackedStringArray("A ja tu stałam! (kolejka)", "Uspokajanie konfliktów", "Plotki osiedlowe")
+queue_unit_scene_path = "res://scenes/units/Grandma.tscn"
+mission_bonus_summary = "Kolejka: tarcza na siebie i osobę za nią. Konflikt: odblokowuje pokojowe rozwiązanie bez wzrostu Podejrzeń."

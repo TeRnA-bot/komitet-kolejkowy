@@ -18,10 +18,10 @@ script = ExtResource("2_bg")
 
 [node name="QueuePath" type="Node2D" parent="World"]
 script = ExtResource("3_path")
-points = PackedVector2Array(546, 124, 294, 124, 294, 186, 546, 186)
-slot_spacing = 18.0
+points = PackedVector2Array(510, 184, 278, 184, 278, 210, 510, 210)
+slot_spacing = 17.0
 visible_slots = 24
-door_position = Vector2(564, 96)
+door_position = Vector2(528, 178)
 
 [node name="ZoneOverlay" type="Node2D" parent="World"]
 script = ExtResource("4_zone")

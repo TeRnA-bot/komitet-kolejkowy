@@ -1,0 +1,166 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/controllers/EveningSummaryController.gd" id="1_ctrl"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/bg_cellar_hq.png" id="2_bg"]
+[ext_resource type="PackedScene" path="res://scenes/ui/TopStatusBar.tscn" id="3_top"]
+
+[node name="EveningSummary" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ctrl")
+
+[node name="Background" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0588235, 0.0666667, 0.109804, 0.68)
+
+[node name="TopStatusBar" parent="." instance=ExtResource("3_top")]
+layout_mode = 1
+
+[node name="MainArea" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_top = 30.0
+offset_right = -6.0
+offset_bottom = -42.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 6
+
+[node name="LeftCol" type="VBoxContainer" parent="MainArea"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="ReportPanel" type="PanelContainer" parent="MainArea/LeftCol"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="VBox" type="VBoxContainer" parent="MainArea/LeftCol/ReportPanel"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Title" type="Label" parent="MainArea/LeftCol/ReportPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85098, 0.643137, 0.254902, 1)
+theme_override_font_sizes/font_size = 9
+text = "WIECZORNE ROZLICZENIE KOMITETU"
+
+[node name="SummaryText" type="RichTextLabel" parent="MainArea/LeftCol/ReportPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/normal_font_size = 8
+theme_override_font_sizes/bold_font_size = 8
+bbcode_enabled = true
+
+[node name="MembersPanel" type="PanelContainer" parent="MainArea/LeftCol"]
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="MainArea/LeftCol/MembersPanel"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Title" type="Label" parent="MainArea/LeftCol/MembersPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85098, 0.643137, 0.254902, 1)
+theme_override_font_sizes/font_size = 8
+text = "ZAUFANIE CZŁONKÓW KOMITETU"
+
+[node name="MembersBox" type="HBoxContainer" parent="MainArea/LeftCol/MembersPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="RightCol" type="VBoxContainer" parent="MainArea"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="ManagePanel" type="PanelContainer" parent="MainArea/RightCol"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="VBox" type="VBoxContainer" parent="MainArea/RightCol/ManagePanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TabRow" type="HBoxContainer" parent="MainArea/RightCol/ManagePanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="BarterTabBtn" type="Button" parent="MainArea/RightCol/ManagePanel/VBox/TabRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 8
+text = "Wymiana towarów (Barter)"
+
+[node name="UpgradeTabBtn" type="Button" parent="MainArea/RightCol/ManagePanel/VBox/TabRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 8
+text = "Rozwój osiedla (Ulepszenia)"
+
+[node name="HintLbl" type="Label" parent="MainArea/RightCol/ManagePanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.839216, 0.796078, 0.690196, 1)
+theme_override_font_sizes/font_size = 8
+text = "Wymień towary lub rozbuduj osiedle przed kolejnym dniem."
+autowrap_mode = 3
+
+[node name="Scroll" type="ScrollContainer" parent="MainArea/RightCol/ManagePanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="OffersList" type="VBoxContainer" parent="MainArea/RightCol/ManagePanel/VBox/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="BottomBar" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -38.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="HBox" type="HBoxContainer" parent="BottomBar"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StatusLbl" type="Label" parent="BottomBar/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.92549, 0.894118, 0.807843, 1)
+theme_override_font_sizes/font_size = 8
+text = "Noc w piwnicy uspokaja plotki (-5 Podejrzeń). Gdy będziesz gotowy, zacznij kolejny dzień."
+autowrap_mode = 3
+
+[node name="NextDayBtn" type="Button" parent="BottomBar/HBox"]
+custom_minimum_size = Vector2(166, 26)
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "ROZPOCZNIJ DZIEŃ 2 >>"

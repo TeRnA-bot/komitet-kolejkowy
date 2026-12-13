@@ -50,6 +50,8 @@ func perform_ability(ctrl: DayPhaseController, target: Unit) -> bool:
 
 
 func _draw_body() -> Dictionary:
+	if _sprite_sheet != null:
+		return super._draw_body()
 	var a := PixelArt.draw_person(self, _base_style())
 	var head_top: int = a["head_top"]
 	var hx: int = a["hx"]

@@ -7,7 +7,7 @@ const UNIT_CARD_SCENE := preload("res://scenes/ui/UnitCard.tscn")
 
 @onready var time_label: Label = $Root/TopBar/HBox/TimeLabel
 @onready var stock_label: Label = $Root/TopBar/HBox/StockLabel
-@onready var suspicion_bar: ProgressBar = $Root/TopBar/HBox/SuspicionWrap/SuspicionBar
+@onready var suspicion_bar: SegmentedBar = $Root/TopBar/HBox/SuspicionWrap/SuspicionBar
 @onready var suspicion_label: Label = $Root/TopBar/HBox/SuspicionWrap/SuspicionLabel
 @onready var resources_label: Label = $Root/TopBar/HBox/ResourcesLabel
 @onready var help_btn: Button = $Root/TopBar/HBox/HelpBtn
@@ -42,15 +42,12 @@ const UNIT_CARD_SCENE := preload("res://scenes/ui/UnitCard.tscn")
 var controller: DayPhaseController
 var cards: Array[UnitCard] = []
 
-var _suspicion_fill: StyleBoxFlat
 var _hint_time := 0.0
 var _paused_by_help := false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_suspicion_fill = ThemeBuilder.make_flat(Palette.PATIENCE_HIGH)
-	suspicion_bar.add_theme_stylebox_override("fill", _suspicion_fill)
 
 	help_btn.pressed.connect(_open_help)
 	pause_btn.pressed.connect(_toggle_pause)
@@ -62,6 +59,8 @@ func _ready() -> void:
 	pause_help_btn.pressed.connect(_open_help)
 	menu_btn.pressed.connect(func() -> void: GameManager.go_to_main_menu())
 	close_help_btn.pressed.connect(_close_help)
+	if GameState.campaign_mode:
+		restart_btn.text = "Wróć na mapę osiedla"
 
 	event_banner.visible = false
 	target_banner.visible = false
@@ -143,8 +142,8 @@ func _refresh_all() -> void:
 
 	# Podejrzenia
 	var tier := GameState.get_suspicion_tier()
-	suspicion_bar.value = GameState.suspicion
-	_suspicion_fill.bg_color = SuspicionSystem.tier_color(tier)
+	suspicion_bar.ratio = GameState.suspicion / 100.0
+	suspicion_bar.fill_color = SuspicionSystem.tier_color(tier)
 	suspicion_label.text = "Podejrz. %d%% (%s)" % [roundi(GameState.suspicion), SuspicionSystem.tier_name(tier)]
 
 	# Zasoby z fazy nocnej

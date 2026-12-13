@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MissionData.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+id = &"mission_rival_dispute"
+title = "Spór z Komitetem z Bloku 16"
+location_id = &"rival_block"
+type = 2
+chapter = 1
+min_day = 2
+action_cost = 1
+summary = "Konkurencyjny Komitet z sąsiedniego bloku chce przejąć naszą dostawę."
+briefing = "Lider Komitetu z Bloku 16 podburza sprzedawczynię w kiosku i chce wygryźć nasz blok z listy społecznej. Czas na twarde, sąsiedzkie negocjacje."
+recommended_members = PackedStringArray("cousin", "grandma")
+conflict_scenario_id = &"rival_committee"
+reward_trust = 15
+penalty_trust = -10
+reward_goods_key = "flour"
+reward_goods_amount = 2
+cost_parts = 0
+cost_materials = 0
+suspicion_risk = 6.0

@@ -118,6 +118,11 @@ func _wander() -> void:
 
 
 func _draw_body() -> Dictionary:
+	if _sprite_sheet != null:
+		var res := super._draw_body()
+		if phase == Phase.WINDUP and fmod(anim_time, 0.3) < 0.15:
+			draw_rect(Rect2(-9, -26, 18, 27), Palette.NEON_PINK, false, 1.0)
+		return res
 	var a := PixelArt.draw_person(self, {
 		"body": data.body_color,
 		"legs": data.body_color.darkened(0.25),

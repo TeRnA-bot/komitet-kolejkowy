@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MemberData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MemberData.gd" id="1_member"]
+
+[resource]
+script = ExtResource("1_member")
+id = &"kid"
+display_name = "Dzieciak z trzepaka"
+short_name = "Dzieciak"
+role = "Zwiad, eksploracja i szybkie dostawy"
+bio = "Zna każdą dziurę w płocie i każde przejście przez piwnice między klatkami. Zanim dorośli wyjdą ze schodów, on już wie, co rzucili w mięsnym."
+feminine = false
+portrait_path = "res://assets/portraits/kid.png"
+sprite_path = "res://assets/sprites/characters/kid.png"
+stat_social = 2
+stat_logistics = 2
+stat_scout = 5
+stat_repair = 2
+stat_support = 3
+base_trust = 65
+skills = PackedStringArray("Przez piwnicę! (kolejka)", "Zwiad osiedla", "Szybkie informacje")
+queue_unit_scene_path = "res://scenes/units/KidScout.tscn"
+mission_bonus_summary = "Kolejka: donosi herbatę z rezerwy lub przemyka skrótem. Konflikt: odkrywa ukrytą przyczynę hałasu."

@@ -22,12 +22,16 @@ var speech_left := 0.0
 
 var _action_timer: Timer
 var _windup_timer: Timer
+var _sprite_sheet: Texture2D
 
 
 func _ready() -> void:
 	if data == null:
 		push_error("%s nie ma przypisanego EnemyData – używam wartości domyślnych." % name)
 		data = EnemyData.new()
+	var tex_path := "res://assets/sprites/characters/%s.png" % String(data.id)
+	if ResourceLoader.exists(tex_path):
+		_sprite_sheet = load(tex_path) as Texture2D
 	anim_time = randf() * 5.0
 	move_target = position
 	_action_timer = Timer.new()
@@ -142,6 +146,13 @@ func _enemy_process(_delta: float) -> void:
 
 
 func _draw_body() -> Dictionary:
+	if _sprite_sheet != null:
+		var frame := get_walk_step()
+		var src := Rect2(frame * 24, 0, 24, 32)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(float(facing), 1.0))
+		draw_texture_rect_region(_sprite_sheet, Rect2(-12, -29, 24, 32), src)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return {"head_top": -25}
 	return PixelArt.draw_person(self, {"body": data.body_color, "facing": facing, "step": get_walk_step()})
 
 

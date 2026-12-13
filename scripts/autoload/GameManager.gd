@@ -1,20 +1,49 @@
 extends Node
-## Autoload: przejścia między scenami i globalny motyw interfejsu.
+## Autoload: zarządza przejściami między wszystkimi ekranami Strategii Osiedlowej
+## i globalnym motywem graficznym.
 
 const SCENE_MAIN_MENU := "res://scenes/MainMenu.tscn"
-const SCENE_DAY := "res://scenes/DayPhase.tscn"
+const SCENE_MORNING := "res://scenes/MorningPlanning.tscn"
+const SCENE_HUB := "res://scenes/NeighborhoodHub.tscn"
+const SCENE_DAY_QUEUE := "res://scenes/DayPhase.tscn"
+const SCENE_REPAIR := "res://scenes/RepairMission.tscn"
+const SCENE_CONFLICT := "res://scenes/ResidentConflict.tscn"
+const SCENE_EVENING := "res://scenes/EveningSummary.tscn"
 const SCENE_RESULTS := "res://scenes/ResultsScreen.tscn"
+
+
+var ui_theme: Theme
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	get_tree().root.theme = ThemeBuilder.build_theme()
+	ui_theme = ThemeBuilder.build_theme()
+	get_tree().root.theme = ui_theme
+	get_tree().node_added.connect(_on_node_added)
+	if get_tree().current_scene is Control:
+		(get_tree().current_scene as Control).theme = ui_theme
 
 
+func _on_node_added(node: Node) -> void:
+	if ui_theme == null:
+		return
+	if node is Control:
+		var p := node.get_parent()
+		if p != null and not (p is Control):
+			if (node as Control).theme == null:
+				(node as Control).theme = ui_theme
+
+
+## Rozpoczyna pełną kampanię osiedlową (Menu -> Rano: Planowanie w piwnicy).
 func new_game() -> void:
+	GameState.start_new_campaign()
+	go_to_morning_planning()
+
+
+## Szybki start samej minigry kolejki (opcjonalnie z menu lub testów).
+func start_quick_queue() -> void:
 	GameState.start_new_run()
-	# Etap 2: tutaj wejdzie faza nocna (NightPhase.tscn) przed dzienną.
-	_change_scene(SCENE_DAY)
+	_change_scene(SCENE_DAY_QUEUE)
 
 
 func can_continue() -> bool:
@@ -25,20 +54,63 @@ func continue_game() -> void:
 	if not can_continue():
 		new_game()
 		return
-	GameState.restore_phase_snapshot()
 	_change_scene(_scene_for_phase(GameState.current_phase))
 
 
+func go_to_morning_planning() -> void:
+	GameState.begin_phase(&"morning")
+	_change_scene(SCENE_MORNING)
+
+
+func go_to_neighborhood_hub() -> void:
+	GameState.begin_phase(&"hub")
+	_change_scene(SCENE_HUB)
+
+
+func launch_mission(mission: MissionData) -> bool:
+	if not GameState.start_mission(mission):
+		return false
+	match mission.type:
+		MissionData.MissionType.QUEUE:
+			GameState.begin_phase(&"day")
+			_change_scene(SCENE_DAY_QUEUE)
+		MissionData.MissionType.REPAIR:
+			GameState.begin_phase(&"repair")
+			_change_scene(SCENE_REPAIR)
+		MissionData.MissionType.CONFLICT:
+			GameState.begin_phase(&"conflict")
+			_change_scene(SCENE_CONFLICT)
+	return true
+
+
+func go_to_evening_summary() -> void:
+	GameState.build_evening_summary()
+	GameState.begin_phase(&"evening")
+	_change_scene(SCENE_EVENING)
+
+
+func start_next_day() -> void:
+	GameState.advance_to_next_day()
+	go_to_morning_planning()
+
+
 func restart_level() -> void:
+	if GameState.campaign_mode:
+		go_to_neighborhood_hub()
+		return
 	var path := GameState.DEFAULT_LEVEL
 	if GameState.level != null and GameState.level.resource_path != "":
 		path = GameState.level.resource_path
 	GameState.start_new_run(path)
-	_change_scene(SCENE_DAY)
+	_change_scene(SCENE_DAY_QUEUE)
 
 
 func show_results(result: Dictionary) -> void:
-	GameState.finish_level(result)
+	if GameState.campaign_mode and GameState.missions.active_mission != null:
+		var summary: String = result.get("reason", "Zakończono dostawę.")
+		GameState.complete_active_mission(bool(result.get("victory", false)), summary, result)
+	else:
+		GameState.finish_level(result)
 	_change_scene(SCENE_RESULTS)
 
 
@@ -52,11 +124,21 @@ func quit_game() -> void:
 
 func _scene_for_phase(phase: StringName) -> String:
 	match phase:
+		&"morning":
+			return SCENE_MORNING
+		&"hub":
+			return SCENE_HUB
 		&"day":
-			return SCENE_DAY
+			return SCENE_DAY_QUEUE
+		&"repair":
+			return SCENE_REPAIR
+		&"conflict":
+			return SCENE_CONFLICT
+		&"evening":
+			return SCENE_EVENING
 		&"results":
 			return SCENE_RESULTS
-	return SCENE_DAY
+	return SCENE_MORNING
 
 
 func _change_scene(path: String) -> void:

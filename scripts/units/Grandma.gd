@@ -37,6 +37,8 @@ func get_push_resist_bonus_stun() -> float:
 
 
 func _draw_body() -> Dictionary:
+	if _sprite_sheet != null:
+		return super._draw_body()
 	var style := _base_style()
 	style["long_coat"] = true
 	var a := PixelArt.draw_person(self, style)

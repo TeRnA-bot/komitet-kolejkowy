@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MissionData.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+id = &"mission_neighbor_conflict"
+title = "Sąsiad zza ściany"
+location_id = &"courtyard"
+type = 2
+chapter = 1
+min_day = 1
+action_cost = 1
+summary = "Pan Zdzisław i Pan Mietek kłócą się na pół klatki o głośne radio."
+briefing = "Pan Zdzisław spod 12 skarży się na dudniącego 'Kasprzaka', a Pan Mietek spod 14 twierdzi, że ma prawo słuchać audycji. Rozwiąż spór zanim ktoś wezwie MO."
+recommended_members = PackedStringArray("grandma", "uncle")
+conflict_scenario_id = &"noisy_radio"
+reward_trust = 14
+penalty_trust = -9
+reward_goods_key = "parts"
+reward_goods_amount = 1
+cost_parts = 0
+cost_materials = 0
+suspicion_risk = 0.0

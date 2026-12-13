@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MemberData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MemberData.gd" id="1_member"]
+
+[resource]
+script = ExtResource("1_member")
+id = &"uncle"
+display_name = "Wujek z wąsem"
+short_name = "Wujek"
+role = "Naprawy i sprawy administracyjne"
+bio = "Emerytowany konserwator z uprawnieniami SEP do 1 kV. W aktówce zawsze ma próbnik, izolację i egzemplarz regulaminu spółdzielni."
+feminine = false
+portrait_path = "res://assets/portraits/uncle.png"
+sprite_path = "res://assets/sprites/characters/uncle.png"
+stat_social = 3
+stat_logistics = 2
+stat_scout = 1
+stat_repair = 5
+stat_support = 4
+base_trust = 70
+skills = PackedStringArray("Fachowiec od wind i instalacji", "Schemat techniczny", "Pisma do administracji")
+queue_unit_scene_path = ""
+mission_bonus_summary = "Naprawa windy: podpowiada poprawną kolejność kroków, obniża koszt części o 1 i daje +1 margines błędu. Konflikt: powołuje się na regulamin."

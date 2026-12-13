@@ -59,7 +59,7 @@ func _draw() -> void:
 
 	# Pasek postępu kasy nad drzwiami sklepu
 	var door := queue_path.door_position
-	var bar_pos := Vector2(door.x - 14, door.y - 44)
+	var bar_pos := Vector2(door.x - 14, door.y - 58)
 	var fill := Palette.PRL_RED if serve_paused else Palette.NEON_YELLOW
 	PixelArt.draw_bar(self, bar_pos, 28, serve_progress, fill)
 	var label := "PRZERWA" if serve_paused else "KASA"

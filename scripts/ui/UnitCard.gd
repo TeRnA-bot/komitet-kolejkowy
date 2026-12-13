@@ -3,9 +3,10 @@ extends PanelContainer
 ## Karta pojedynczej jednostki w dolnym HUD fazy dziennej.
 ## Pokazuje stan, Cierpliwość, ryzyko, przyciski zarządzania kolejką i umiejętność.
 
-@onready var name_label: Label = $VBox/Header/NameLabel
-@onready var status_label: Label = $VBox/Header/StatusLabel
-@onready var patience_bar: ProgressBar = $VBox/StatsRow/PatienceWrap/PatienceBar
+@onready var portrait_rect: TextureRect = $VBox/Header/Portrait
+@onready var name_label: Label = $VBox/Header/TitleCol/NameLabel
+@onready var status_label: Label = $VBox/Header/TitleCol/StatusLabel
+@onready var patience_bar: SegmentedBar = $VBox/StatsRow/PatienceWrap/PatienceBar
 @onready var patience_label: Label = $VBox/StatsRow/PatienceWrap/PatienceLabel
 @onready var risk_label: Label = $VBox/StatsRow/RiskLabel
 @onready var info_label: Label = $VBox/InfoLabel
@@ -24,15 +25,12 @@ var hotkey := 1
 var _panel_normal: StyleBoxFlat
 var _panel_selected: StyleBoxFlat
 var _panel_target: StyleBoxFlat
-var _bar_fill: StyleBoxFlat
 
 
 func _ready() -> void:
-	_panel_normal = ThemeBuilder.make_panel(Palette.UI_PANEL, Palette.UI_BORDER)
+	_panel_normal = ThemeBuilder.make_panel(Palette.UI_PANEL, Palette.UI_BORDER_LIGHT)
 	_panel_selected = ThemeBuilder.make_panel(Palette.UI_PANEL_LIGHT, Palette.CREAM)
-	_panel_target = ThemeBuilder.make_panel(Color("453f24"), Palette.NEON_YELLOW)
-	_bar_fill = ThemeBuilder.make_flat(Palette.PATIENCE_HIGH)
-	patience_bar.add_theme_stylebox_override("fill", _bar_fill)
+	_panel_target = ThemeBuilder.make_panel(Color("3c341d"), Palette.NEON_YELLOW)
 
 	primary_btn.pressed.connect(_on_primary_pressed)
 	swap_btn.pressed.connect(_on_swap_pressed)
@@ -48,6 +46,9 @@ func bind(ctrl: DayPhaseController, target_unit: Unit, index: int) -> void:
 	unit = target_unit
 	hotkey = index + 1
 	name_label.text = "[%d] %s" % [hotkey, unit.display_name]
+	var p_path := "res://assets/portraits/%s.png" % String(unit.data.id)
+	if ResourceLoader.exists(p_path):
+		portrait_rect.texture = load(p_path) as Texture2D
 	tooltip_text = "%s (%s)\n%s" % [unit.data.display_name, unit.data.role, unit.data.description]
 	refresh()
 
@@ -85,9 +86,8 @@ func refresh() -> void:
 
 	# Cierpliwość i ryzyko
 	var ratio := unit.get_patience_ratio()
-	patience_bar.max_value = unit.data.max_patience
-	patience_bar.value = unit.patience
-	_bar_fill.bg_color = Palette.patience_color(ratio)
+	patience_bar.ratio = ratio
+	patience_bar.fill_color = Palette.patience_color(ratio)
 	patience_label.text = "%d/%d" % [roundi(unit.patience), roundi(unit.data.max_patience)]
 
 	var risk := roundi(unit.get_risk())

@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/ResultsScreen.gd" id="1_res"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/bg_cellar_hq.png" id="2_bg"]
 
 [node name="ResultsScreen" type="Control"]
 layout_mode = 3
@@ -11,6 +12,26 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_res")
 
+[node name="Background" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0588235, 0.0705882, 0.105882, 0.68)
+
 [node name="Center" type="CenterContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
@@ -20,7 +41,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="Center"]
-custom_minimum_size = Vector2(400, 0)
+custom_minimum_size = Vector2(420, 0)
 layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="Center/Panel"]
@@ -30,7 +51,7 @@ theme_override_constants/separation = 8
 [node name="Banner" type="ColorRect" parent="Center/Panel/VBox"]
 custom_minimum_size = Vector2(0, 30)
 layout_mode = 2
-color = Color(0.227451, 0.419608, 0.176471, 1)
+color = Color(0.184314, 0.490196, 0.227451, 1)
 
 [node name="Title" type="Label" parent="Center/Panel/VBox/Banner"]
 layout_mode = 1
@@ -39,7 +60,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_colors/font_color = Color(0.937255, 0.894118, 0.768627, 1)
+theme_override_colors/font_color = Color(0.92549, 0.894118, 0.807843, 1)
 theme_override_font_sizes/font_size = 13
 text = "SUKCES!"
 horizontal_alignment = 1
@@ -47,14 +68,14 @@ vertical_alignment = 1
 
 [node name="ReasonLabel" type="Label" parent="Center/Panel/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.960784, 0.878431, 0.290196, 1)
+theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
 theme_override_font_sizes/font_size = 9
 text = "Dostawa mięsa przed 1 Maja"
 horizontal_alignment = 1
 autowrap_mode = 3
 
 [node name="StatsLabel" type="RichTextLabel" parent="Center/Panel/VBox"]
-custom_minimum_size = Vector2(0, 128)
+custom_minimum_size = Vector2(0, 140)
 layout_mode = 2
 theme_override_font_sizes/normal_font_size = 9
 theme_override_font_sizes/bold_font_size = 9
@@ -66,9 +87,10 @@ layout_mode = 2
 theme_override_constants/separation = 8
 
 [node name="RetryBtn" type="Button" parent="Center/Panel/VBox/Buttons"]
+custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Zagraj ponownie"
+text = "WRÓĆ NA MAPĘ OSIEDLA >>"
 
 [node name="MenuBtn" type="Button" parent="Center/Panel/VBox/Buttons"]
 layout_mode = 2

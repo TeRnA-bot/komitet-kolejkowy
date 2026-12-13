@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/UpgradeData.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"bulletin_board"
+title = "Tablica ogłoszeń i telefon"
+description = "Mieszkańcy wiedzą o dostawach bez plotek na pół dzielnicy, a Komitet zyskuje szacunek."
+effect_summary = "+10 Zaufania od razu i -20% wzrostu Podejrzeń z wszystkich działań."
+cost_materials = 1
+cost_parts = 0
+cost_meat = 2
+cost_flour = 0
+bonus_morning_ap = 0
+bonus_day_ap = 0
+bonus_trust_on_buy = 10
+repair_part_discount = 0
+repair_extra_attempts = 0
+suspicion_gain_multiplier = 0.8

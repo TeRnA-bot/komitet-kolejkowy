@@ -1,0 +1,254 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/controllers/MorningPlanningController.gd" id="1_ctrl"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/bg_cellar_hq.png" id="2_bg"]
+[ext_resource type="PackedScene" path="res://scenes/ui/TopStatusBar.tscn" id="3_top"]
+[ext_resource type="Texture2D" path="res://assets/icons/queue_list.png" id="4_list"]
+[ext_resource type="Texture2D" path="res://assets/icons/thermos.png" id="5_thermos"]
+[ext_resource type="Texture2D" path="res://assets/icons/stool.png" id="6_stool"]
+[ext_resource type="Texture2D" path="res://assets/icons/bike.png" id="7_scout"]
+
+[node name="MorningPlanning" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ctrl")
+
+[node name="Background" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0705882, 0.0862745, 0.12549, 0.56)
+
+[node name="TopStatusBar" parent="." instance=ExtResource("3_top")]
+layout_mode = 1
+
+[node name="MainArea" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_top = 30.0
+offset_right = -6.0
+offset_bottom = -42.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 6
+
+[node name="LeftCol" type="VBoxContainer" parent="MainArea"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.15
+theme_override_constants/separation = 4
+
+[node name="ChapterBox" type="PanelContainer" parent="MainArea/LeftCol"]
+layout_mode = 2
+
+[node name="ChapterLbl" type="Label" parent="MainArea/LeftCol/ChapterBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
+theme_override_font_sizes/font_size = 9
+text = "ROZDZIAŁ I: TU SIĘ MIESZKA, TU SIĘ KOMBINUJE"
+
+[node name="GoalLbl" type="Label" parent="MainArea/LeftCol/ChapterBox"]
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "Cel rozdziału"
+
+[node name="EventBox" type="PanelContainer" parent="MainArea/LeftCol"]
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="MainArea/LeftCol/EventBox"]
+layout_mode = 2
+theme_override_constants/separation = 1
+
+[node name="EventTitle" type="Label" parent="MainArea/LeftCol/EventBox/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.941176, 0.541176, 0.45098, 1)
+theme_override_font_sizes/font_size = 8
+text = "WYDARZENIE DNIA"
+
+[node name="EventDesc" type="Label" parent="MainArea/LeftCol/EventBox/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "Opis wydarzenia dnia."
+autowrap_mode = 3
+
+[node name="MissionsPanel" type="PanelContainer" parent="MainArea/LeftCol"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="VBox" type="VBoxContainer" parent="MainArea/LeftCol/MissionsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Header" type="Label" parent="MainArea/LeftCol/MissionsPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85098, 0.643137, 0.254902, 1)
+theme_override_font_sizes/font_size = 8
+text = "DZISIEJSZE PROBLEMY I MISJE (kliknij, aby dobrać skład)"
+
+[node name="MissionsList" type="VBoxContainer" parent="MainArea/LeftCol/MissionsPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 3
+
+[node name="AssignPanel" type="PanelContainer" parent="MainArea/LeftCol"]
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="MainArea/LeftCol/AssignPanel"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="AssignTitle" type="Label" parent="MainArea/LeftCol/AssignPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
+theme_override_font_sizes/font_size = 8
+text = "SKŁAD NA MISJĘ (★ rekomendowani)"
+
+[node name="AssignHint" type="Label" parent="MainArea/LeftCol/AssignPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.839216, 0.796078, 0.690196, 1)
+theme_override_font_sizes/font_size = 7
+text = "Opis misji..."
+autowrap_mode = 3
+
+[node name="RosterGrid" type="HBoxContainer" parent="MainArea/LeftCol/AssignPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="RightCol" type="VBoxContainer" parent="MainArea"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.85
+theme_override_constants/separation = 4
+
+[node name="PrepPanel" type="PanelContainer" parent="MainArea/RightCol"]
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="MainArea/RightCol/PrepPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="HeaderRow" type="HBoxContainer" parent="MainArea/RightCol/PrepPanel/VBox"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="MainArea/RightCol/PrepPanel/VBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.85098, 0.643137, 0.254902, 1)
+theme_override_font_sizes/font_size = 8
+text = "PIWNICA KOMITETU"
+
+[node name="ApLbl" type="Label" parent="MainArea/RightCol/PrepPanel/VBox/HeaderRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.517647, 0.85098, 0.486275, 1)
+theme_override_font_sizes/font_size = 9
+text = "CZAS RANO: 3 / 3"
+
+[node name="GearLbl" type="Label" parent="MainArea/RightCol/PrepPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.839216, 0.796078, 0.690196, 1)
+theme_override_font_sizes/font_size = 8
+text = "Wyposażenie: Termosy 2 · Listy 2 · Stołki 1"
+autowrap_mode = 3
+
+[node name="ListBtn" type="Button" parent="MainArea/RightCol/PrepPanel/VBox"]
+layout_mode = 2
+tooltip_text = "Drukuje listę na powielaczu. Przydaje się Kuzynowi w kolejce, ale podnosi Podejrzenia."
+theme_override_font_sizes/font_size = 8
+text = "Drukuj listę kolejkową (+1 Lista, +7 Podejrzeń)"
+icon = ExtResource("4_list")
+alignment = 0
+
+[node name="ThermosBtn" type="Button" parent="MainArea/RightCol/PrepPanel/VBox"]
+layout_mode = 2
+tooltip_text = "Odnawia Cierpliwość w trakcie stania w kolejce. Kosztuje 1 Mąkę i kawę."
+theme_override_font_sizes/font_size = 8
+text = "Przygotuj termosy (-1 Mąka/kawa → +2 Termosy)"
+icon = ExtResource("5_thermos")
+alignment = 0
+
+[node name="StoolBtn" type="Button" parent="MainArea/RightCol/PrepPanel/VBox"]
+layout_mode = 2
+tooltip_text = "Składany stołek pozwala wycofać zmęczoną osobę z kolejki bez utraty miejsca."
+theme_override_font_sizes/font_size = 8
+text = "Przygotuj składany stołek (+1 Stołek)"
+icon = ExtResource("6_stool")
+alignment = 0
+
+[node name="ScoutBtn" type="Button" parent="MainArea/RightCol/PrepPanel/VBox"]
+layout_mode = 2
+tooltip_text = "Dzieciak sprawdza dostawy i podwórka. Zdobywa 1 Część zamienną (ryzykowne przy wysokich Podejrzeniach)."
+theme_override_font_sizes/font_size = 8
+text = "Wyślij Dzieciaka na zwiad (+1 Część)"
+icon = ExtResource("7_scout")
+alignment = 0
+
+[node name="NotesPanel" type="PanelContainer" parent="MainArea/RightCol"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="VBox" type="VBoxContainer" parent="MainArea/RightCol/NotesPanel"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Title" type="Label" parent="MainArea/RightCol/NotesPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85098, 0.643137, 0.254902, 1)
+theme_override_font_sizes/font_size = 8
+text = "NOTATKI Z ZEBRANIA"
+
+[node name="NotesText" type="RichTextLabel" parent="MainArea/RightCol/NotesPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/normal_font_size = 8
+bbcode_enabled = true
+scroll_following = true
+
+[node name="BottomBar" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -38.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="HBox" type="HBoxContainer" parent="BottomBar"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StatusLbl" type="Label" parent="BottomBar/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.92549, 0.894118, 0.807843, 1)
+theme_override_font_sizes/font_size = 8
+text = "Wybierz skład na dzisiejsze zadania, przygotuj zaplecze i wyjdź na osiedle."
+autowrap_mode = 3
+
+[node name="GoHubBtn" type="Button" parent="BottomBar/HBox"]
+custom_minimum_size = Vector2(156, 26)
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "WYJDŹ NA OSIEDLE >>"

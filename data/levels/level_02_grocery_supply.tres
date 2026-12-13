@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="LevelData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/LevelData.gd" id="1_level"]
+[ext_resource type="PackedScene" path="res://scenes/units/Grandma.tscn" id="2_grandma"]
+[ext_resource type="PackedScene" path="res://scenes/units/Cousin.tscn" id="3_cousin"]
+[ext_resource type="PackedScene" path="res://scenes/units/KidScout.tscn" id="4_kid"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/Trickster.tscn" id="5_trickster"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/PolicePatrol.tscn" id="6_patrol"]
+
+[resource]
+script = ExtResource("1_level")
+level_id = &"grocery_flour_day2"
+title = "Rzucili mąkę i kawę w Spożywczym"
+goods_name = "mąka i kawa"
+goods_short_name = "Mąka"
+briefing = "W sklepie spożywczym pojawiła się partia mąki tortowej i kawy. Kolejka rusza szybko, ale towar znika błyskawicznie!"
+time_limit = 140.0
+starting_stock = 28
+serve_interval = 5.0
+citizen_purchase_min = 1
+citizen_purchase_max = 3
+mate_purchase_min = 2
+mate_purchase_max = 3
+unit_purchase = 3
+queue_capacity = 24
+initial_citizens_ahead = 11
+initial_citizens_behind = 3
+citizen_arrival_min = 5.5
+citizen_arrival_max = 9.0
+patience_drain_per_sec = 1.4
+reserve_regen_per_sec = 3.5
+roster = Array[PackedScene]([ExtResource("2_grandma"), ExtResource("3_cousin"), ExtResource("4_kid")])
+starting_queue_ids = PackedStringArray("grandma", "cousin")
+enemy_scenes = Array[PackedScene]([ExtResource("5_trickster"), ExtResource("6_patrol")])
+starting_suspicion = 15.0
+default_thermoses = 2
+default_queue_lists = 2
+default_stools = 1
+technical_break_window = Vector2(35, 68)
+technical_break_duration = 10.0
+technical_break_drain_multiplier = 1.5
+drizzle_window = Vector2(18, 85)
+drizzle_duration = 16.0
+drizzle_drain_multiplier = 1.35

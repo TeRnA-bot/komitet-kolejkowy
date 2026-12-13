@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="UpgradeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/UpgradeData.gd" id="1_up"]
+
+[resource]
+script = ExtResource("1_up")
+id = &"cellar_reno"
+title = "Remont piwnicy"
+description = "Nowe półki, stół i lepsza żarówka w siedzibie Komitetu usprawniają poranne zebrania."
+effect_summary = "+1 Punkt Akcji w Porannym Planowaniu każdego dnia."
+cost_materials = 2
+cost_parts = 0
+cost_meat = 1
+cost_flour = 0
+bonus_morning_ap = 1
+bonus_day_ap = 0
+bonus_trust_on_buy = 5
+repair_part_discount = 0
+repair_extra_attempts = 0
+suspicion_gain_multiplier = 1.0

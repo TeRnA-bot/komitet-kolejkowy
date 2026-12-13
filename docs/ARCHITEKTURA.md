@@ -1,59 +1,55 @@
-# Komitet Kolejkowy – architektura (Etap 1)
+# Komitet Kolejkowy – Architektura Strategii Osiedlowej (Godot 4.8)
 
-## Struktura scen
-
-```
-MainMenu.tscn ──Nowa gra──▶ DayPhase.tscn ──koniec poziomu──▶ ResultsScreen.tscn
-     ▲                           │  (Etap 2: NightPhase.tscn przed DayPhase)   │
-     └──────────── Menu główne ◀─┴──────────────────────────────────────────────┘
-
-DayPhase (Node2D, DayPhaseController.gd)
-├── World
-│   ├── Background      (DayBackground.gd – proceduralne osiedle, sklep, przystanek)
-│   ├── QueuePath       (QueuePath.gd – pozycje slotów kolejki)
-│   ├── ZoneOverlay     (strefy kontroli patrolu, wskaźnik kasy)
-│   ├── Actors          (y-sort: jednostki, obywatele, stołki, przeciwnicy)
-│   └── Effects         (latające napisy)
-├── QueueManager        (czysta logika kolejki – tablica bez dziur)
-├── DayEvents           (przerwa techniczna, mżawka)
-├── ServeTimer          (co N s osoba przy drzwiach wchodzi do sklepu)
-├── ArrivalTimer        (nowi obywatele na końcu kolejki)
-└── HUD (DayHUD.tscn)   (górny pasek, karty jednostek, dziennik, pauza, pomoc)
-```
-
-## Główna pętla fazy dziennej
-
-1. **ServeTimer** – osoba ze slotu 0 wchodzi do sklepu i kupuje towar
-   (obywatel 1–3 szt., kumpel cwaniaka 2–3, jednostka gracza 3). Kolejka się dosuwa.
-2. **ArrivalTimer** – na końcu dochodzą nowi obywatele.
-3. **Cierpliwość** – jednostki w kolejce tracą ją co sekundę (mnożniki z wydarzeń),
-   w rezerwie (przystanek) odzyskują. Przy 0 jednostka rezygnuje.
-4. **Przeciwnicy** działają na własnych Timerach: wybór celu → telegrafowanie
-   (wind-up, gracz może zareagować) → rozstrzygnięcie.
-5. **Gracz** wydaje polecenia: do kolejki / wycofaj (stołek), zamień (szyk lub zmiennik),
-   herbata (termos), umiejętności specjalne.
-6. **Koniec**: towar = 0, czas = 0 lub brak aktywnych jednostek.
-   Zwycięstwo, jeśli choć jedna jednostka weszła do sklepu.
-
-## Zasady projektowe
-
-- `GameState` (autoload) – stan przebiegu: Podejrzenia, termosy, listy, stołki, wynik.
-  Przetrwa zmianę sceny, więc faza nocna (Etap 2) po prostu ustawi te wartości.
-- `GameManager` (autoload) – przejścia między scenami i motyw UI.
-- Dane w zasobach `.tres` (`data/units`, `data/enemies`, `data/levels`) – balans bez kodu.
-- Każda jednostka i przeciwnik to osobna scena + skrypt dziedziczący po `Unit` / `Enemy`.
-- HUD tylko czyta stan i wysyła polecenia – reguły gry są w kontrolerze i jednostkach.
-- Komunikacja przez sygnały (`log_message`, `targeting_changed`, `level_finished`, …).
-
-## Jak dodać nową jednostkę
-
-1. `data/units/nowa.tres` (UnitData), 2. `scripts/units/Nowa.gd extends Unit`
-   (nadpisz `_get_specific_block_reason`, `perform_ability`, `_draw_body`),
-3. `scenes/units/Nowa.tscn`, 4. dopisz scenę do `roster` w pliku poziomu.
-
-## Testy
+## Przepływ scen i cykl dnia
 
 ```
-godot --headless --path . --import
-godot --headless --path . --fixed-fps 60 res://tests/SmokeTest.tscn
+MainMenu.tscn
+   ├── (Nowa gra) ──▶ MorningPlanning.tscn  (RANO – piwnica, planowanie, przydział 5 postaci)
+   │                        │
+   │                        ▼  WYJDŹ NA OSIEDLE >>
+   │                  NeighborhoodHub.tscn  (DZIEŃ – mapa osiedla z 11 lokacjami)
+   │                   ├──▶ DayPhase.tscn         (Minigra 1: Kolejka) ──▶ ResultsScreen.tscn ──┐
+   │                   ├──▶ RepairMission.tscn    (Minigra 2: Naprawa windy / węzła) ──────────┤
+   │                   ├──▶ ResidentConflict.tscn (Minigra 3: Konflikt sąsiedzki / Rywal) ─────┤
+   │                   ▲                                                                       │
+   │                   └───────────────────────── powrót po rozliczeniu misji ─────────────────┘
+   │                        │
+   │                        ▼  ZAKOŃCZ DZIEŃ >>
+   │                  EveningSummary.tscn   (WIECZÓR – raport, barter, ulepszenia osiedla)
+   │                        │
+   │                        └── NASTĘPNY DZIEŃ >> ──▶ MorningPlanning.tscn (Dzień + 1)
+   │
+   └── (Szybka kolejka) ──▶ DayPhase.tscn ──▶ ResultsScreen.tscn ──▶ MainMenu.tscn
 ```
+
+## Jedno źródło prawdy (Autoloady + Systemy)
+
+- `scripts/autoload/GameState.gd` – agreguje cały stan gry bez duplikacji:
+  - `ResourceSystem` (`scripts/systems/ResourceSystem.gd`): towary i zasoby bez waluty (`meat`, `flour`, `parts`, `materials` + `thermoses`, `queue_lists`, `stools`) oraz oferty barterowe.
+  - `RelationshipSystem` (`scripts/systems/RelationshipSystem.gd`): Zaufanie mieszkańców (`0–100`), indywidualne zaufanie 5 członków Komitetu oraz wpływy Konkurencyjnego Komitetu z Bloku 16.
+  - `CampaignManager` (`scripts/systems/CampaignManager.gd`): struktura 4 rozdziałów kampanii (Rozdziały I–IV) i licznik dni.
+  - `MissionManager` (`scripts/systems/MissionManager.gd`): katalog misji `.tres`, pula misji dnia, przydziały członków, rozliczanie wyników i dziennik wieczorny.
+  - `RandomEventSystem` (`scripts/systems/RandomEventSystem.gd`): wydarzenia losowe z terminem reakcji i karami za zignorowanie.
+  - `SuspicionSystem` (`scripts/systems/SuspicionSystem.gd`): zachowany wspólny wskaźnik Podejrzeń (`0–100`, 4 poziomy + Alarm 100%).
+- `scripts/autoload/GameManager.gd` – przejścia między scenami oraz automatyczne nakładanie spójnego motywu UI (`ThemeBuilder.gd`) na wszystkie korzenie `Control`.
+
+## Dane zewnętrzne (`data/*.tres`)
+
+- `data/members/` – 5 zasobów `MemberData` (`grandma`, `cousin`, `kid`, `uncle`, `neighbor`).
+- `data/missions/` – 6 zasobów `MissionData` (Dzień 1: mięso, winda, sąsiad; Dzień 2: mąka, ogrzewanie/światło, spór z Blokiem 16).
+- `data/upgrades/` – 4 zasoby `UpgradeData` (`cellar_reno`, `workshop_order`, `block_shortcut`, `bulletin_board`).
+- `data/levels/`, `data/units/`, `data/enemies/` – zachowane i rozszerzone zasoby minigry kolejkowej.
+
+## Szata graficzna i assety (`assets/`)
+
+- `assets/backgrounds/` – 5 pixel-artowych teł PNG `640 × 360`: mapa osiedla, ulica ze sklepem, piwnica Komitetu, maszynownia windy, klatka schodowa.
+- `assets/sprites/characters/` – 14 ostrych 3-klatkowych arkuszy PNG (`72 × 32`) z 1px konturem + `stool.png`.
+- `assets/portraits/` – 11 portretów PNG (`40 × 40`) w granatowych ramkach (5 członków, 4 NPC, 2 sąsiadów z konfliktu).
+- `assets/icons/` – 16 ikon PNG (`16 × 16`) używanych w górnym pasku, piwnicy, naprawie i na mapie.
+- `scripts/ui/SegmentedBar.gd` + `scripts/ui/ThemeBuilder.gd` – ciemnogranatowo-grafitowe panele z ostrymi ramkami, segmentowane paski Cierpliwości/Podejrzeń/Zaufania i zielone przyciski głównych przejść.
+
+## Rozbudowa w przyszłości
+
+- Nowa misja = nowy plik `.tres` w `data/missions/` + dopisanie do `MissionManager.MISSION_PATHS` (oraz ewentualnie nowy scenariusz w `RepairMissionController` lub `ResidentConflictController`).
+- Nowe ulepszenie osiedla = nowy plik `.tres` w `data/upgrades/` + dopisanie do `GameState.UPGRADE_PATHS`.
+- Nowa postać w Komitecie = `data/members/<id>.tres` + portret i sprite PNG.

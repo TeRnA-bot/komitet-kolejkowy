@@ -5,6 +5,8 @@ extends QueueMember
 
 signal expired(stool: Stool)
 
+const STOOL_TEX := preload("res://assets/sprites/stool.png")
+
 var max_time := 30.0
 var time_left := 30.0
 var _expired_sent := false
@@ -31,9 +33,5 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(-5, -1, 10, 2), Color(0, 0, 0, 0.35))
-	draw_rect(Rect2(-4, -7, 1, 7), Palette.WOOD_DARK)
-	draw_rect(Rect2(3, -7, 1, 7), Palette.WOOD_DARK)
-	draw_rect(Rect2(-3, -4, 6, 1), Palette.WOOD_DARK)
-	draw_rect(Rect2(-5, -9, 10, 2), Palette.WOOD)
-	PixelArt.draw_bar(self, Vector2(-6, -15), 12, time_left / max_time, Palette.UI_ACCENT)
+	draw_texture(STOOL_TEX, Vector2(-12, -21))
+	PixelArt.draw_bar(self, Vector2(-6, -18), 12, time_left / max_time, Palette.UI_ACCENT)

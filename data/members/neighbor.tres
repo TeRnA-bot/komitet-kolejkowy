@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MemberData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MemberData.gd" id="1_member"]
+
+[resource]
+script = ExtResource("1_member")
+id = &"neighbor"
+display_name = "Sąsiad ze stołkiem"
+short_name = "Sąsiad"
+role = "Wsparcie, zaplecze i logistyka"
+bio = "Nigdzie nie rusza się bez składanego taboretu i czarnej walizki z narzędziami. Cierpliwy, pomocny, zawsze załatwi dodatkowe miejsce lub pomoże przy noszeniu."
+feminine = false
+portrait_path = "res://assets/portraits/neighbor.png"
+sprite_path = "res://assets/sprites/characters/neighbor.png"
+stat_social = 3
+stat_logistics = 4
+stat_scout = 2
+stat_repair = 3
+stat_support = 5
+base_trust = 65
+skills = PackedStringArray("Dodatkowy stołek w kolejce", "Pomoc przy naprawach", "Zaplecze logistyczne")
+queue_unit_scene_path = ""
+mission_bonus_summary = "Kolejka: zapewnia +1 dodatkowy stołek na start dostawy! Naprawa: oszczędza 1 część/materiał. Konflikt: pomaga wyciszyć ścianę."

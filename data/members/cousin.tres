@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MemberData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MemberData.gd" id="1_member"]
+
+[resource]
+script = ExtResource("1_member")
+id = &"cousin"
+display_name = "Kuzyn-kombinator"
+short_name = "Kuzyn"
+role = "Logistyka, handel i załatwianie spraw"
+bio = "Zna szwagra kierownika magazynu i pana od komisu. Wszystko załatwi spod lady, choć patrol MO zawsze patrzy na jego dres podejrzliwym okiem."
+feminine = false
+portrait_path = "res://assets/portraits/cousin.png"
+sprite_path = "res://assets/sprites/characters/cousin.png"
+stat_social = 3
+stat_logistics = 5
+stat_scout = 3
+stat_repair = 2
+stat_support = 2
+base_trust = 60
+skills = PackedStringArray("Lista społeczna (kolejka)", "Lepszy barter wieczorny", "Części spod lady")
+queue_unit_scene_path = "res://scenes/units/Cousin.tscn"
+mission_bonus_summary = "Kolejka: przesuwa członków listą. Naprawa: może skombinować brakującą część. Konflikt: załatwia słuchawki z komisu."

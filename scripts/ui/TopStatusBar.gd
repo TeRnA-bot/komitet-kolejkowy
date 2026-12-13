@@ -1,0 +1,73 @@
+class_name TopStatusBar
+extends PanelContainer
+## Wspólny górny pasek statusu Strategii Osiedlowej (Rano / Mapa osiedla / Wieczór).
+## Spójny z 1. referencją: ikony PNG, segmentowane wskaźniki Zaufania i Podejrzeń, zasoby, faza dnia.
+
+@onready var trust_bar: SegmentedBar = $HBox/TrustBox/TrustBar
+@onready var trust_val: Label = $HBox/TrustBox/TrustVal
+@onready var susp_bar: SegmentedBar = $HBox/SuspBox/SuspBar
+@onready var susp_val: Label = $HBox/SuspBox/SuspVal
+@onready var meat_lbl: Label = $HBox/ResBox/MeatLbl
+@onready var flour_lbl: Label = $HBox/ResBox/FlourLbl
+@onready var parts_lbl: Label = $HBox/ResBox/PartsLbl
+@onready var mat_lbl: Label = $HBox/ResBox/MatLbl
+@onready var phase_lbl: Label = $HBox/PhasePill/PhaseLbl
+@onready var menu_btn: Button = $HBox/MenuBtn
+
+var phase_title := "DZIEŃ 1 · RANO"
+
+
+func _ready() -> void:
+	menu_btn.pressed.connect(func() -> void: GameManager.go_to_main_menu())
+	GameState.state_changed.connect(refresh)
+	GameState.resources_changed.connect(refresh)
+	GameState.suspicion_changed.connect(_on_suspicion_changed)
+	GameState.trust_changed.connect(_on_trust_changed)
+	refresh()
+
+
+func _exit_tree() -> void:
+	if GameState.state_changed.is_connected(refresh):
+		GameState.state_changed.disconnect(refresh)
+	if GameState.resources_changed.is_connected(refresh):
+		GameState.resources_changed.disconnect(refresh)
+	if GameState.suspicion_changed.is_connected(_on_suspicion_changed):
+		GameState.suspicion_changed.disconnect(_on_suspicion_changed)
+	if GameState.trust_changed.is_connected(_on_trust_changed):
+		GameState.trust_changed.disconnect(_on_trust_changed)
+
+
+func set_phase_title(text: String) -> void:
+	phase_title = text
+	if is_node_ready():
+		phase_lbl.text = text
+
+
+func _on_suspicion_changed(_v: float, _t: int) -> void:
+	refresh()
+
+
+func _on_trust_changed(_v: int) -> void:
+	refresh()
+
+
+func refresh() -> void:
+	if not is_node_ready():
+		return
+	var trust := GameState.relationships.resident_trust
+	trust_bar.ratio = float(trust) / 100.0
+	trust_bar.fill_color = Palette.PATIENCE_HIGH if trust >= 50 else (Palette.PATIENCE_MID if trust >= 30 else Palette.PATIENCE_LOW)
+	trust_val.text = "%d" % trust
+	trust_bar.tooltip_text = "Zaufanie mieszkańców: %d/100 (%s)" % [trust, GameState.relationships.get_trust_tier_name()]
+
+	var tier := GameState.get_suspicion_tier()
+	susp_bar.ratio = GameState.suspicion / 100.0
+	susp_bar.fill_color = SuspicionSystem.tier_color(tier)
+	susp_val.text = "%d" % roundi(GameState.suspicion)
+	susp_bar.tooltip_text = "Podejrzenia: %d/100 (%s)" % [roundi(GameState.suspicion), SuspicionSystem.tier_name(tier)]
+
+	meat_lbl.text = "%d" % GameState.resources.goods_meat
+	flour_lbl.text = "%d" % GameState.resources.goods_flour
+	parts_lbl.text = "%d" % GameState.resources.parts
+	mat_lbl.text = "%d" % GameState.resources.materials
+	phase_lbl.text = phase_title

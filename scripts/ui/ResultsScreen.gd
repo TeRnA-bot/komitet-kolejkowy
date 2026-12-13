@@ -1,7 +1,7 @@
 class_name ResultsScreen
 extends Control
-## Ekran podsumowania poziomu: wynik, obsłużone jednostki, zdobyty towar,
-## pozostała Cierpliwość i końcowe Podejrzenia.
+## Ekran podsumowania misji kolejkowej (w kampanii wraca na Mapę Osiedla,
+## a w trybie Szybkiej kolejki pozwala zagrać ponownie lub wrócić do menu).
 
 @onready var banner_rect: ColorRect = $Center/Panel/VBox/Banner
 @onready var title_label: Label = $Center/Panel/VBox/Banner/Title
@@ -12,25 +12,29 @@ extends Control
 
 
 func _ready() -> void:
-	retry_btn.pressed.connect(func() -> void: GameManager.restart_level())
-	menu_btn.pressed.connect(func() -> void: GameManager.go_to_main_menu())
+	ThemeBuilder.style_primary_action_button(retry_btn)
+	if GameState.campaign_mode:
+		retry_btn.text = "WRÓĆ NA MAPĘ OSIEDLA >>"
+		retry_btn.pressed.connect(func() -> void: GameManager.go_to_neighborhood_hub())
+		menu_btn.text = "Zakończ dzień (Wieczór)"
+		menu_btn.pressed.connect(func() -> void: GameManager.go_to_evening_summary())
+	else:
+		retry_btn.text = "Zagraj ponownie"
+		retry_btn.pressed.connect(func() -> void: GameManager.restart_level())
+		menu_btn.text = "Menu główne"
+		menu_btn.pressed.connect(func() -> void: GameManager.go_to_main_menu())
 	_populate(GameState.last_result)
-
-
-func _draw() -> void:
-	draw_rect(Rect2(0, 0, 640, 360), Palette.NIGHT)
-	draw_rect(Rect2(0, 260, 640, 100), Palette.CONCRETE_DARK)
 
 
 func _populate(result: Dictionary) -> void:
 	if result.is_empty():
 		title_label.text = "BRAK DANYCH PODSUMOWANIA"
-		reason_label.text = "Uruchom poziom z menu głównego."
+		reason_label.text = "Uruchom misję z mapy osiedla lub menu głównego."
 		stats_label.text = ""
 		return
 
 	var victory: bool = result.get("victory", false)
-	var level_title: String = result.get("level_title", "Poziom")
+	var level_title: String = result.get("level_title", "Misja kolejkowa")
 	var reason: String = result.get("reason", "")
 	var served: int = result.get("units_served", 0)
 	var total: int = result.get("units_total", 0)
@@ -42,7 +46,7 @@ func _populate(result: Dictionary) -> void:
 	var alarm: bool = result.get("alarm_triggered", false)
 
 	if victory:
-		banner_rect.color = Color("3a6b2d")
+		banner_rect.color = Palette.UI_BTN_GREEN
 		title_label.text = "SUKCES! TOWAR ZDOBYTY!"
 	else:
 		banner_rect.color = Palette.PRL_RED
@@ -65,9 +69,16 @@ func _populate(result: Dictionary) -> void:
 			status_text,
 		])
 
+	if GameState.campaign_mode:
+		lines.append("[b]Wpływ na osiedle:[/b] Zaufanie %+d (obecnie %d/100) · Rywal %+d" % [
+			int(result.get("trust_delta", 0)),
+			GameState.relationships.resident_trust,
+			int(result.get("rival_delta", 0)),
+		])
+
 	var susp_line := "[b]Końcowe Podejrzenia:[/b] %d/100 (%s)" % [suspicion, tier_name]
 	if alarm:
-		susp_line += "\n[color=#d6453a]Uwaga: Alarm 100%! Kolejna noc w piwnicy zacznie się z dodatkowym kosztem.[/color]"
+		susp_line += "\n[color=#e06258]Uwaga: Alarm 100%! Kolejnego ranka kontrola zabierze 1 akcję w piwnicy.[/color]"
 	lines.append(susp_line)
 
 	stats_label.text = "\n".join(lines)

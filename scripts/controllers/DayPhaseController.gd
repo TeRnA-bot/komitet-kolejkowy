@@ -21,12 +21,12 @@ const LIST_HEAT_GAIN := 22.0
 const SHORTCUT_HEAT_GAIN := 12.0
 const SWAP_HEAT_GAIN := 8.0
 const CHANGE_IN_HEAT_GAIN := 10.0
-const CELLAR_DOOR_POS := Vector2(230, 98)
+const CELLAR_DOOR_POS := Vector2(52, 166)
 const RESERVE_POSITIONS: Array[Vector2] = [
-	Vector2(50, 198),
-	Vector2(82, 198),
-	Vector2(114, 198),
-	Vector2(146, 198),
+	Vector2(174, 210),
+	Vector2(196, 210),
+	Vector2(218, 210),
+	Vector2(240, 210),
 ]
 
 @onready var background: DayBackground = $World/Background

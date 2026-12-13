@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MissionData.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+id = &"mission_meat_queue"
+title = "Dostawa mięsa przed 1 Maja"
+location_id = &"butcher_shop"
+type = 0
+chapter = 1
+min_day = 1
+action_cost = 1
+summary = "Rzucono szynkę konserwową w mięsnym! Utrzymaj szyk komitetu w kolejce."
+briefing = "Przed sklepem mięsnym ustawił się już długi ogonek. Wyślij sprawdzony skład – Cwaniak kręci się pod ścianą, a Patrol MO patroluje chodnik."
+recommended_members = PackedStringArray("grandma", "cousin", "kid")
+queue_level_path = "res://data/levels/level_01_meat_delivery.tres"
+reward_trust = 14
+penalty_trust = -8
+reward_goods_key = "meat"
+reward_goods_amount = 3
+cost_parts = 0
+cost_materials = 0
+suspicion_risk = 5.0

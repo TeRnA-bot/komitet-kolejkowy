@@ -1,25 +1,65 @@
 extends Node
-## Autoload: stan bieżącego przebiegu gry. Przetrwa zmianę scen, więc decyzje
-## z fazy nocnej (Etap 2) będą czytane przez fazę dzienną bez dodatkowych zależności.
+## Autoload: jedyne źródło prawdy o stanie kampanii osiedlowej i bieżącej misji.
+## Łączy dotychczasowy stan fazy kolejkowej (Podejrzenia, termosy, stołki, listy, level)
+## z nowymi systemami Strategii Osiedlowej (zasoby, relacje, 5 członków Komitetu,
+## ulepszenia osiedla, kampania, misje i wydarzenia losowe).
 
 signal suspicion_changed(value: float, tier: int)
+signal trust_changed(value: int)
 signal resources_changed
+signal state_changed
 signal alarm_triggered
 
 const MAX_SUSPICION := 100.0
 const DEFAULT_LEVEL := "res://data/levels/level_01_meat_delivery.tres"
 const SETTINGS_PATH := "user://settings.cfg"
 
+const MEMBER_PATHS := [
+	"res://data/members/grandma.tres",
+	"res://data/members/cousin.tres",
+	"res://data/members/kid.tres",
+	"res://data/members/uncle.tres",
+	"res://data/members/neighbor.tres",
+]
+
+const UPGRADE_PATHS := [
+	"res://data/upgrades/cellar_reno.tres",
+	"res://data/upgrades/workshop_order.tres",
+	"res://data/upgrades/block_shortcut.tres",
+	"res://data/upgrades/bulletin_board.tres",
+]
+
+# --- Systemy strategiczne ---
+var resources := ResourceSystem.new()
+var relationships := RelationshipSystem.new()
+var campaign := CampaignManager.new()
+var missions := MissionManager.new()
+var random_events := RandomEventSystem.new()
+
+var members: Array[MemberData] = []
+var upgrades: Array[UpgradeData] = []
+var unlocked_upgrades: Array[StringName] = []
+
+# --- Cykl dnia ---
 var run_active := false
+var campaign_mode := false
+var current_phase: StringName = &"" # &"morning" | &"hub" | &"day" | &"repair" | &"conflict" | &"evening" | &"results"
+var morning_ap: int = 3
+var morning_ap_max: int = 3
+var day_ap: int = 3
+var day_ap_max: int = 3
+## Zapamiętane lokacje, w których wykonano dziś akcję poboczną (żeby nie klikać w nieskończoność)
+var visited_side_actions: Array[StringName] = []
+var morning_notes: Array[String] = []
+var evening_report: Dictionary = {}
+
+# --- Stan współdzielony z minigrą kolejki (Etap 1 – pełna kompatybilność) ---
 var level: LevelData
-var current_phase: StringName = &""
-var suspicion := 0.0
-var thermoses := 0
-var stools := 0
-var queue_lists := 0
-## Czy nocny zwiad się udał (Etap 2).
+var suspicion := 15.0
+var thermoses := 2
+var stools := 1
+var queue_lists := 2
 var scouted := false
-## Ustawiane po osiągnięciu 100 Podejrzeń – koszt w kolejnej fazie nocnej (Etap 2).
 var alarm_penalty_pending := false
 var last_result: Dictionary = {}
 var settings := {"fullscreen": false, "volume": 0.8}
@@ -28,17 +68,84 @@ var _phase_snapshot: Dictionary = {}
 
 
 func _ready() -> void:
+	_load_static_catalogs()
 	_load_settings()
 	apply_settings()
 
 
-## Pełny reset stanu – nowa gra albo restart poziomu.
+func _load_static_catalogs() -> void:
+	members.clear()
+	for p in MEMBER_PATHS:
+		var m := load(p) as MemberData
+		if m != null:
+			members.append(m)
+	upgrades.clear()
+	for p in UPGRADE_PATHS:
+		var u := load(p) as UpgradeData
+		if u != null:
+			upgrades.append(u)
+	missions.load_catalog()
+
+
+func get_member(member_id: StringName) -> MemberData:
+	for m in members:
+		if m.id == member_id:
+			return m
+	return null
+
+
+func has_upgrade(upgrade_id: StringName) -> bool:
+	return unlocked_upgrades.has(upgrade_id)
+
+
+func get_upgrade(upgrade_id: StringName) -> UpgradeData:
+	for u in upgrades:
+		if u.id == upgrade_id:
+			return u
+	return null
+
+
+# --- Start nowej kampanii osiedlowej -----------------------------------------
+
+func start_new_campaign() -> void:
+	if members.is_empty():
+		_load_static_catalogs()
+	campaign_mode = true
+	run_active = true
+	unlocked_upgrades.clear()
+	resources.reset()
+	relationships.reset(members)
+	campaign.reset()
+	missions.reset()
+	random_events.reset()
+
+	suspicion = 15.0
+	thermoses = 2
+	stools = 1
+	queue_lists = 2
+	scouted = false
+	alarm_penalty_pending = false
+	last_result = {}
+	evening_report = {}
+	level = load(DEFAULT_LEVEL) as LevelData
+
+	_prepare_current_day()
+	resources_changed.emit()
+	suspicion_changed.emit(suspicion, get_suspicion_tier())
+	trust_changed.emit(relationships.resident_trust)
+	state_changed.emit()
+
+
+## Zgodność wsteczna dla samodzielnego uruchomienia DayPhase / testów Etapu 1.
 func start_new_run(level_path: String = DEFAULT_LEVEL) -> void:
+	if members.is_empty():
+		_load_static_catalogs()
 	var loaded := load(level_path) as LevelData
 	if loaded == null:
 		push_error("Nie udało się wczytać poziomu: %s – używam wartości domyślnych." % level_path)
 		loaded = LevelData.new()
 	level = loaded
+	campaign_mode = false
 	suspicion = clampf(level.starting_suspicion, 0.0, MAX_SUSPICION)
 	thermoses = maxi(level.default_thermoses, 0)
 	stools = maxi(level.default_stools, 0)
@@ -53,7 +160,33 @@ func start_new_run(level_path: String = DEFAULT_LEVEL) -> void:
 	suspicion_changed.emit(suspicion, get_suspicion_tier())
 
 
-## Zapamiętuje stan na początku fazy – "Kontynuuj" wraca do tego punktu.
+func _prepare_current_day() -> void:
+	var bonus_morning := 0
+	var bonus_day := 0
+	for uid in unlocked_upgrades:
+		var u := get_upgrade(uid)
+		if u != null:
+			bonus_morning += u.bonus_morning_ap
+			bonus_day += u.bonus_day_ap
+
+	morning_ap_max = 3 + bonus_morning
+	morning_ap = morning_ap_max
+	day_ap_max = 3 + bonus_day
+	day_ap = day_ap_max
+	scouted = false
+	visited_side_actions.clear()
+	morning_notes.clear()
+	evening_report = {}
+
+	if alarm_penalty_pending:
+		alarm_penalty_pending = false
+		morning_ap = maxi(1, morning_ap - 1)
+		morning_notes.append("Konsekwencja Alarmu 100%: kontrola na klatce zabrała 1 poranną akcję!")
+
+	missions.prepare_day(campaign.day_number)
+	random_events.roll_for_day(campaign.day_number, suspicion, relationships.rival_influence)
+
+
 func begin_phase(phase: StringName) -> void:
 	current_phase = phase
 	_phase_snapshot = {
@@ -64,6 +197,7 @@ func begin_phase(phase: StringName) -> void:
 		"scouted": scouted,
 		"alarm_penalty_pending": alarm_penalty_pending,
 	}
+	state_changed.emit()
 
 
 func restore_phase_snapshot() -> void:
@@ -79,10 +213,351 @@ func restore_phase_snapshot() -> void:
 	suspicion_changed.emit(suspicion, get_suspicion_tier())
 
 
+# --- Akcje poranne w piwnicy -------------------------------------------------
+
+func can_spend_morning_ap(cost: int = 1) -> bool:
+	return morning_ap >= cost
+
+
+func perform_morning_action(action_id: StringName) -> Dictionary:
+	if morning_ap <= 0:
+		return {"ok": false, "message": "Brak punktów czasu na kolejne przygotowania rano."}
+	match action_id:
+		&"print_list":
+			morning_ap -= 1
+			queue_lists += 1
+			add_suspicion(7.0, "Drukowanie listy kolejkowej")
+			var msg := "Wydrukowano listę kolejkową na powielaczu (+1 Lista, +Podejrzenia)."
+			morning_notes.append(msg)
+			resources_changed.emit()
+			state_changed.emit()
+			return {"ok": true, "message": msg}
+		&"make_thermos":
+			if resources.get_amount("flour") < 1:
+				return {"ok": false, "message": "Brak produktów (wymagane 1× Mąka i kawa na zaparzenie termosów)."}
+			morning_ap -= 1
+			resources.add("flour", -1)
+			thermoses += 2
+			var msg := "Przygotowano 2 gorące termosy z herbatą (-1 Mąka i kawa, +2 Termosy)."
+			morning_notes.append(msg)
+			resources_changed.emit()
+			state_changed.emit()
+			return {"ok": true, "message": msg}
+		&"prep_stools":
+			morning_ap -= 1
+			stools += 1
+			var msg := "Sąsiad sprawdził zawiasy i dorzucił dodatkowy składany stołek (+1 Stołek)."
+			morning_notes.append(msg)
+			resources_changed.emit()
+			state_changed.emit()
+			return {"ok": true, "message": msg}
+		&"send_scout":
+			if scouted:
+				return {"ok": false, "message": "Dzieciak już dziś zrobił poranny zwiad po osiedlu."}
+			morning_ap -= 1
+			scouted = true
+			if suspicion >= 65.0:
+				add_suspicion(5.0, "Zwiad zauważony")
+				var warn_msg := "Dzieciak sprawdził dostawy (+1 Część z garażu), ale dozorca go zauważył (+Podejrzenia)."
+				resources.add("parts", 1)
+				morning_notes.append(warn_msg)
+				resources_changed.emit()
+				state_changed.emit()
+				return {"ok": true, "message": warn_msg}
+			resources.add("parts", 1)
+			var ok_msg := "Zwiad udany! Dzieciak rozpoznał sytuację w sklepach i znalazł części za garażami (+1 Część)."
+			morning_notes.append(ok_msg)
+			resources_changed.emit()
+			state_changed.emit()
+			return {"ok": true, "message": ok_msg}
+	return {"ok": false, "message": "Nieznana akcja poranna."}
+
+
+# --- Akcje na mapie osiedla i misje ------------------------------------------
+
+func start_mission(mission: MissionData) -> bool:
+	if mission == null:
+		return false
+	if campaign_mode and not missions.is_available(mission.id):
+		return false
+	if campaign_mode and day_ap < mission.action_cost:
+		return false
+	missions.active_mission = mission
+	if mission.type == MissionData.MissionType.QUEUE:
+		var path := mission.queue_level_path if mission.queue_level_path != "" else DEFAULT_LEVEL
+		var loaded := load(path) as LevelData
+		level = loaded if loaded != null else LevelData.new()
+		# Bonus Sąsiada ze stołkiem, jeśli przydzielony do składu kolejki!
+		if missions.get_assigned(mission.id).has(&"neighbor"):
+			stools += 1
+			resources_changed.emit()
+	return true
+
+
+func complete_active_mission(victory: bool, summary: String, details: Dictionary = {}) -> Dictionary:
+	var mission := missions.active_mission
+	var trust_delta := 0
+	var rival_delta := 0
+	var goods_note := ""
+
+	if mission != null:
+		if campaign_mode:
+			day_ap = maxi(0, day_ap - mission.action_cost)
+		trust_delta = int(details.get("trust_delta", mission.reward_trust if victory else mission.penalty_trust))
+		rival_delta = int(details.get("rival_delta", -5 if victory else 6))
+		relationships.change_resident_trust(trust_delta)
+		relationships.change_rival_influence(rival_delta)
+
+		for mid in missions.get_assigned(mission.id):
+			relationships.change_member_trust(mid, 6 if victory else -3)
+
+		if victory:
+			campaign.completed_missions_total += 1
+			if mission.type == MissionData.MissionType.QUEUE:
+				var gained := int(details.get("goods_acquired", mission.reward_goods_amount))
+				if mission.reward_goods_key != "" and gained > 0:
+					resources.add(mission.reward_goods_key, gained)
+					goods_note = "+%d %s" % [gained, resources.label_of(mission.reward_goods_key)]
+			elif mission.reward_goods_key != "" and mission.reward_goods_amount > 0:
+				resources.add(mission.reward_goods_key, mission.reward_goods_amount)
+				goods_note = "+%d %s" % [mission.reward_goods_amount, resources.label_of(mission.reward_goods_key)]
+
+		var extra_susp := float(details.get("suspicion_delta", 0.0))
+		if extra_susp != 0.0:
+			add_suspicion(extra_susp, mission.title)
+
+		var full_summary := summary
+		if goods_note != "":
+			full_summary += " (%s, Zaufanie %+d)" % [goods_note, trust_delta]
+		else:
+			full_summary += " (Zaufanie %+d)" % trust_delta
+
+		missions.record_result(mission, victory, full_summary, details)
+		trust_changed.emit(relationships.resident_trust)
+		resources_changed.emit()
+		state_changed.emit()
+
+	last_result = details.duplicate()
+	last_result["victory"] = victory
+	last_result["summary"] = summary
+	last_result["trust_delta"] = trust_delta
+	last_result["rival_delta"] = rival_delta
+	last_result["goods_note"] = goods_note
+	return last_result
+
+
+## Rozwiązanie bieżącego wydarzenia losowego na mapie / w bazie.
+func resolve_random_event() -> Dictionary:
+	if not random_events.has_unresolved_event():
+		return {"ok": false, "message": "Nie ma dziś niezałatwionego wydarzenia losowego."}
+	if day_ap < 1:
+		return {"ok": false, "message": "Brak Punktów Dnia na reakcję (zakończ dzień wieczorem)."}
+	var ev := random_events.active_event
+	var cost_key: String = ev.get("cost_key", "")
+	var cost_amt: int = int(ev.get("cost_amount", 0))
+	if cost_key != "" and cost_amt > 0:
+		if resources.get_amount(cost_key) < cost_amt:
+			return {"ok": false, "message": "Za mało zasobu: %s (potrzeba %d)." % [resources.label_of(cost_key), cost_amt]}
+		resources.add(cost_key, -cost_amt)
+	day_ap -= 1
+	random_events.resolved_today = true
+	var t_delta: int = int(ev.get("resolve_trust", 5))
+	var r_delta: int = int(ev.get("resolve_rival", 0))
+	var s_delta: float = float(ev.get("resolve_suspicion", 0.0))
+	relationships.change_resident_trust(t_delta)
+	relationships.change_rival_influence(r_delta)
+	if s_delta != 0.0:
+		add_suspicion(s_delta, ev.get("title", "Wydarzenie"))
+	var msg := "Załatwiono: %s (Zaufanie %+d, Rywal %+d)." % [ev.get("title", ""), t_delta, r_delta]
+	missions.today_log.append({"title": ev.get("title", "Wydarzenie"), "victory": true, "summary": msg, "details": {}})
+	trust_changed.emit(relationships.resident_trust)
+	resources_changed.emit()
+	state_changed.emit()
+	return {"ok": true, "message": msg}
+
+
+## Krótka akcja poboczna w wybranej lokacji na mapie osiedla (np. Kiosk Ruchu, Garaże, Plac zabaw).
+func perform_location_side_action(loc_id: StringName) -> Dictionary:
+	if visited_side_actions.has(loc_id):
+		return {"ok": false, "message": "To miejsce zostało już dziś sprawdzone."}
+	if day_ap < 1:
+		return {"ok": false, "message": "Brak Punktów Dnia – wróć do piwnicy na rozliczenie wieczorne."}
+	day_ap -= 1
+	visited_side_actions.append(loc_id)
+	var msg := ""
+	match loc_id:
+		&"kiosk":
+			add_suspicion(-8.0, "Plotki w Kiosku Ruchu")
+			relationships.change_resident_trust(4)
+			msg = "Rozmowa przy Kiosku Ruchu uspokoiła plotki (-8 Podejrzeń, +4 Zaufania)."
+		&"garages":
+			resources.add("parts", 2)
+			msg = "Wujek i Sąsiad przeszukali garaże: znaleziono zapas bezpieczników (+2 Części)."
+		&"repair_point":
+			resources.add("materials", 2)
+			msg = "Zebrano listwy, kable i cement z punktu napraw (+2 Materiały)."
+		&"playground":
+			relationships.change_resident_trust(6)
+			relationships.change_member_trust(&"kid", 6)
+			msg = "Dzieciak zorganizował turniej w kapsle na placu zabaw (+6 Zaufania)."
+		&"bus_stop":
+			resources.add("flour", 1)
+			add_suspicion(2.0, "Paczka z autobusu PKS")
+			msg = "Kierowca PKS podrzucił paczkę od rodziny ze wsi (+1 Mąka i kawa)."
+		&"grocery_shop":
+			resources.add("flour", 1)
+			msg = "Kierowniczka spożywczego odłożyła dla Komitetu worek mąki (+1 Mąka i kawa)."
+		&"butcher_shop":
+			add_suspicion(-4.0, "Rozmowa z kierowniczką")
+			msg = "Babcia zamieniła słowo z kierowniczką mięsnego (-4 Podejrzeń)."
+		&"rival_block":
+			relationships.change_rival_influence(-6)
+			add_suspicion(3.0, "Kontrpropaganda na Bloku 16")
+			msg = "Sąsiedzi z Bloku 16 zobaczyli naszą organizację (wpływy Rywala -6)."
+		_:
+			relationships.change_resident_trust(3)
+			msg = "Krótki obchód po osiedlu (+3 Zaufania)."
+
+	missions.today_log.append({"title": "Obchód osiedla", "victory": true, "summary": msg, "details": {}})
+	trust_changed.emit(relationships.resident_trust)
+	resources_changed.emit()
+	state_changed.emit()
+	return {"ok": true, "message": msg}
+
+
+# --- Ulepszenia i barter -----------------------------------------------------
+
+func can_buy_upgrade(u: UpgradeData) -> bool:
+	if u == null or has_upgrade(u.id):
+		return false
+	return resources.has_enough({
+		"materials": u.cost_materials,
+		"parts": u.cost_parts,
+		"meat": u.cost_meat,
+		"flour": u.cost_flour,
+	})
+
+
+func buy_upgrade(u: UpgradeData) -> Dictionary:
+	if u == null:
+		return {"ok": false, "message": "Nieznane ulepszenie."}
+	if has_upgrade(u.id):
+		return {"ok": false, "message": "To ulepszenie jest już wykonane."}
+	var costs := {
+		"materials": u.cost_materials,
+		"parts": u.cost_parts,
+		"meat": u.cost_meat,
+		"flour": u.cost_flour,
+	}
+	if not resources.spend(costs):
+		return {"ok": false, "message": "Brakuje zasobów na to ulepszenie."}
+	unlocked_upgrades.append(u.id)
+	if u.bonus_trust_on_buy != 0:
+		relationships.change_resident_trust(u.bonus_trust_on_buy)
+		trust_changed.emit(relationships.resident_trust)
+	if u.bonus_day_ap > 0 and current_phase == &"hub":
+		day_ap += u.bonus_day_ap
+		day_ap_max += u.bonus_day_ap
+	resources_changed.emit()
+	state_changed.emit()
+	return {"ok": true, "message": "Zrealizowano ulepszenie: %s!" % u.title}
+
+
+func execute_barter(offer: Dictionary) -> Dictionary:
+	var give: Dictionary = offer.get("give", {})
+	var receive: Dictionary = offer.get("receive", {})
+	if not resources.spend(give):
+		return {"ok": false, "message": "Brakuje towarów do tej wymiany."}
+	for k in receive:
+		resources.add(k, int(receive[k]))
+	var susp := float(offer.get("suspicion", 0.0))
+	if susp != 0.0:
+		add_suspicion(susp, "Wymiana barterowa")
+	resources_changed.emit()
+	state_changed.emit()
+	return {"ok": true, "message": "Wymiana zakończona pomyślnie."}
+
+
+func get_repair_part_discount() -> int:
+	var disc := 0
+	for uid in unlocked_upgrades:
+		var u := get_upgrade(uid)
+		if u != null:
+			disc += u.repair_part_discount
+	return disc
+
+
+func get_repair_extra_attempts() -> int:
+	var extra := 0
+	for uid in unlocked_upgrades:
+		var u := get_upgrade(uid)
+		if u != null:
+			extra += u.repair_extra_attempts
+	return extra
+
+
+# --- Wieczorne rozliczenie i kolejny dzień -----------------------------------
+
+func build_evening_summary() -> Dictionary:
+	var notes: Array[String] = []
+	var ignored_penalty := ""
+
+	if random_events.has_unresolved_event():
+		var ev := random_events.active_event
+		var t_pen: int = int(ev.get("ignore_trust", -5))
+		var r_pen: int = int(ev.get("ignore_rival", 5))
+		var s_pen: float = float(ev.get("ignore_suspicion", 0.0))
+		relationships.change_resident_trust(t_pen)
+		relationships.change_rival_influence(r_pen)
+		if s_pen != 0.0:
+			add_suspicion(s_pen, "Zignorowane wydarzenie")
+		random_events.resolved_today = true
+		ignored_penalty = ev.get("ignore_text", "Zignorowano dzisiejsze wydarzenie losowe.")
+		notes.append(ignored_penalty)
+
+	var missed := 0
+	for m in missions.today_missions:
+		if missions.is_available(m.id):
+			missed += 1
+	if missed == missions.today_missions.size() and missed > 0:
+		relationships.change_resident_trust(-6)
+		notes.append("Nie zrealizowano żadnej misji – mieszkańcy są rozczarowani (-6 Zaufania).")
+
+	evening_report = {
+		"day": campaign.day_number,
+		"chapter_info": campaign.get_chapter_info(),
+		"log": missions.today_log.duplicate(true),
+		"notes": notes,
+		"resident_trust": relationships.resident_trust,
+		"trust_tier": relationships.get_trust_tier_name(),
+		"rival_influence": relationships.rival_influence,
+		"rival_status": relationships.get_rival_status_text(),
+		"suspicion": roundi(suspicion),
+		"suspicion_tier": SuspicionSystem.tier_name(get_suspicion_tier()),
+	}
+	trust_changed.emit(relationships.resident_trust)
+	state_changed.emit()
+	return evening_report
+
+
+func advance_to_next_day() -> String:
+	var chapter_note := campaign.advance_day(relationships.resident_trust, unlocked_upgrades.size())
+	# Nocne wyciszenie plotek (-5 Podejrzeń)
+	suspicion = maxf(0.0, suspicion - 5.0)
+	_prepare_current_day()
+	if chapter_note != "":
+		morning_notes.push_front(chapter_note)
+	suspicion_changed.emit(suspicion, get_suspicion_tier())
+	resources_changed.emit()
+	state_changed.emit()
+	return chapter_note
+
+
 func finish_level(result: Dictionary) -> void:
 	last_result = result
-	run_active = false
-	current_phase = &"results"
+	if not campaign_mode:
+		run_active = false
+		current_phase = &"results"
 
 
 # --- Podejrzenia -------------------------------------------------------------
@@ -92,8 +567,14 @@ func get_suspicion_tier() -> int:
 
 
 func add_suspicion(amount: float, _reason: String = "") -> void:
+	var adjusted := amount
+	if amount > 0.0:
+		for uid in unlocked_upgrades:
+			var u := get_upgrade(uid)
+			if u != null:
+				adjusted *= u.suspicion_gain_multiplier
 	var before := suspicion
-	suspicion = clampf(suspicion + amount, 0.0, MAX_SUSPICION)
+	suspicion = clampf(suspicion + adjusted, 0.0, MAX_SUSPICION)
 	if is_equal_approx(before, suspicion):
 		return
 	suspicion_changed.emit(suspicion, get_suspicion_tier())
@@ -102,7 +583,7 @@ func add_suspicion(amount: float, _reason: String = "") -> void:
 		alarm_triggered.emit()
 
 
-# --- Zasoby z fazy nocnej ------------------------------------------------------
+# --- Zasoby kolejkowe (kompatybilność Etap 1) --------------------------------
 
 func use_thermos() -> bool:
 	if thermoses <= 0:
@@ -128,7 +609,7 @@ func use_queue_list() -> bool:
 	return true
 
 
-# --- Ustawienia ----------------------------------------------------------------
+# --- Ustawienia --------------------------------------------------------------
 
 func set_fullscreen(enabled: bool) -> void:
 	settings["fullscreen"] = enabled

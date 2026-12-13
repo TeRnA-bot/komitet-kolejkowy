@@ -100,6 +100,8 @@ func _slot_to_position(slot: float) -> Vector2:
 
 
 func _draw_body() -> Dictionary:
+	if _sprite_sheet != null:
+		return super._draw_body()
 	var a := PixelArt.draw_person(self, {
 		"body": data.body_color,
 		"legs": data.body_color.darkened(0.35),

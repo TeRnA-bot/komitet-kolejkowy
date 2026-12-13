@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MissionData.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+id = &"mission_grocery_queue"
+title = "Rzucili mąkę i kawę"
+location_id = &"grocery_shop"
+type = 0
+chapter = 1
+min_day = 2
+action_cost = 1
+summary = "W Spożywczym pojawiła się partia mąki tortowej – kolejka rośnie!"
+briefing = "Sąsiedni Komitet z Bloku 16 też już wysłał swoich. Zdobądź mąkę i kawę dla naszych mieszkańców, zanim półki znów opustoszeją."
+recommended_members = PackedStringArray("grandma", "cousin", "kid")
+queue_level_path = "res://data/levels/level_02_grocery_supply.tres"
+reward_trust = 14
+penalty_trust = -8
+reward_goods_key = "flour"
+reward_goods_amount = 3
+cost_parts = 0
+cost_materials = 0
+suspicion_risk = 5.0

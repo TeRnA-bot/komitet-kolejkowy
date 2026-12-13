@@ -1,0 +1,262 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/controllers/RepairMissionController.gd" id="1_ctrl"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/bg_elevator_room.png" id="2_bg"]
+[ext_resource type="Script" path="res://scripts/ui/SegmentedBar.gd" id="3_seg"]
+
+[node name="RepairMission" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ctrl")
+
+[node name="Background" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0588235, 0.0745098, 0.113725, 0.5)
+
+[node name="TopBar" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 26.0
+grow_horizontal = 2
+
+[node name="HBox" type="HBoxContainer" parent="TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLbl" type="Label" parent="TopBar/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
+theme_override_font_sizes/font_size = 9
+text = "AWARIA WINDY W BLOKU 14"
+
+[node name="AttemptsLbl" type="Label" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "Bezpieczeństwo: 3 / 3"
+
+[node name="ResourcesLbl" type="Label" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.839216, 0.796078, 0.690196, 1)
+theme_override_font_sizes/font_size = 8
+text = "Części: 3  ·  Materiały: 3"
+
+[node name="BackBtn" type="Button" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "Wróć na mapę"
+
+[node name="MainArea" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = 32.0
+offset_right = -8.0
+offset_bottom = -58.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 8
+
+[node name="LeftCol" type="VBoxContainer" parent="MainArea"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="SpecPanel" type="PanelContainer" parent="MainArea/LeftCol"]
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="MainArea/LeftCol/SpecPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="SpecRow" type="HBoxContainer" parent="MainArea/LeftCol/SpecPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Portrait" type="TextureRect" parent="MainArea/LeftCol/SpecPanel/VBox/SpecRow"]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+stretch_mode = 5
+
+[node name="InfoCol" type="VBoxContainer" parent="MainArea/LeftCol/SpecPanel/VBox/SpecRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="NameLbl" type="Label" parent="MainArea/LeftCol/SpecPanel/VBox/SpecRow/InfoCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
+theme_override_font_sizes/font_size = 9
+text = "Fachowiec: Wujek z wąsem"
+
+[node name="BonusLbl" type="Label" parent="MainArea/LeftCol/SpecPanel/VBox/SpecRow/InfoCol"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "Bonus fachowca..."
+autowrap_mode = 3
+
+[node name="SpecBtns" type="HBoxContainer" parent="MainArea/LeftCol/SpecPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="CousinHackBtn" type="Button" parent="MainArea/LeftCol/SpecPanel/VBox"]
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "Skombinuj część spod lady (+1 Część, +6 Podejrzeń)"
+
+[node name="StatusPanel" type="PanelContainer" parent="MainArea/LeftCol"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="VBox" type="VBoxContainer" parent="MainArea/LeftCol/StatusPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Header" type="Label" parent="MainArea/LeftCol/StatusPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85098, 0.643137, 0.254902, 1)
+theme_override_font_sizes/font_size = 8
+text = "POSTĘP NAPRAWY I DIAGNOSTYKA"
+
+[node name="ProgressBar" type="Control" parent="MainArea/LeftCol/StatusPanel/VBox"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+script = ExtResource("3_seg")
+segments = 4
+ratio = 0.0
+
+[node name="HintLbl" type="Label" parent="MainArea/LeftCol/StatusPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "Wskazówka..."
+autowrap_mode = 3
+
+[node name="LogLbl" type="RichTextLabel" parent="MainArea/LeftCol/StatusPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/normal_font_size = 8
+bbcode_enabled = true
+scroll_following = true
+
+[node name="RightCol" type="VBoxContainer" parent="MainArea"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PanelBoard" type="PanelContainer" parent="MainArea/RightCol"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="VBox" type="VBoxContainer" parent="MainArea/RightCol/PanelBoard"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="MainArea/RightCol/PanelBoard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
+theme_override_font_sizes/font_size = 9
+text = "SZAFKA STEROWNICZA I MECHANIZM"
+horizontal_alignment = 1
+
+[node name="Sub" type="Label" parent="MainArea/RightCol/PanelBoard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.839216, 0.796078, 0.690196, 1)
+theme_override_font_sizes/font_size = 7
+text = "Wybierz narzędzie/część na dole, a następnie kliknij właściwy moduł w poprawnej kolejności:"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ModulesBox" type="VBoxContainer" parent="MainArea/RightCol/PanelBoard/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="BottomBar" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -54.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="HBox" type="VBoxContainer" parent="BottomBar"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="SelectedToolLbl" type="Label" parent="BottomBar/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
+theme_override_font_sizes/font_size = 8
+text = "Wybrano narzędzie..."
+
+[node name="ToolsBox" type="HBoxContainer" parent="BottomBar/HBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ResultOverlay" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0509804, 0.0627451, 0.0980392, 0.8)
+
+[node name="Center" type="CenterContainer" parent="ResultOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="ResultOverlay/Center"]
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="ResultOverlay/Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="ResultOverlay/Center/Panel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "NAPRAWA UDANA!"
+horizontal_alignment = 1
+
+[node name="Body" type="Label" parent="ResultOverlay/Center/Panel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "Podsumowanie naprawy..."
+autowrap_mode = 3
+
+[node name="ReturnBtn" type="Button" parent="ResultOverlay/Center/Panel/VBox"]
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+text = "WRÓĆ NA MAPĘ OSIEDLA >>"

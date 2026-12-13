@@ -37,6 +37,7 @@ var threat_time := 0.0
 var threat_color := Palette.NEON_PINK
 var flash_time := 0.0
 var flash_color := Color.WHITE
+var _sprite_sheet: Texture2D
 
 
 func _ready() -> void:
@@ -47,6 +48,9 @@ func _ready() -> void:
 		data = UnitData.new()
 	display_name = data.short_name
 	patience = data.max_patience
+	var tex_path := "res://assets/sprites/characters/%s.png" % String(data.id)
+	if ResourceLoader.exists(tex_path):
+		_sprite_sheet = load(tex_path) as Texture2D
 
 
 # --- Stan ---------------------------------------------------------------------
@@ -210,8 +214,16 @@ func _base_style() -> Dictionary:
 	}
 
 
-## Nadpisywane w podklasach, by dorysować detale (chustka, dres, czapka).
+## Rysuje przygotowany 3-klatkowy sprite pixel-art PNG (z fallbackiem proceduralnym).
 func _draw_body() -> Dictionary:
+	if _sprite_sheet != null:
+		var frame := get_walk_step()
+		var bob := get_bob()
+		var src := Rect2(frame * 24, 0, 24, 32)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(float(facing), 1.0))
+		draw_texture_rect_region(_sprite_sheet, Rect2(-12, -29 + bob, 24, 32), src)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return {"head_top": -21 if data.small_body else -24}
 	return PixelArt.draw_person(self, _base_style())
 
 

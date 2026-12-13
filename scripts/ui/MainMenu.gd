@@ -1,9 +1,11 @@
 class_name MainMenu
 extends Control
-## Ekran główny gry z proceduralnym tłem osiedla i działającym panelem opcji.
+## Ekran główny gry „Komitet Kolejkowy – Strategia Osiedlowa”.
+## Tło pixel-art PRL, uruchomienie kampanii osiedlowej, szybka kolejka, opcje i wyjście.
 
 @onready var new_game_btn: Button = $Center/Panel/VBox/NewGameBtn
 @onready var continue_btn: Button = $Center/Panel/VBox/ContinueBtn
+@onready var quick_queue_btn: Button = $Center/Panel/VBox/QuickQueueBtn
 @onready var options_btn: Button = $Center/Panel/VBox/OptionsBtn
 @onready var quit_btn: Button = $Center/Panel/VBox/QuitBtn
 
@@ -15,8 +17,10 @@ extends Control
 
 
 func _ready() -> void:
+	ThemeBuilder.style_primary_action_button(new_game_btn)
 	new_game_btn.pressed.connect(func() -> void: GameManager.new_game())
 	continue_btn.pressed.connect(func() -> void: GameManager.continue_game())
+	quick_queue_btn.pressed.connect(func() -> void: GameManager.start_quick_queue())
 	options_btn.pressed.connect(_open_options)
 	quit_btn.pressed.connect(func() -> void: GameManager.quit_game())
 
@@ -27,7 +31,7 @@ func _ready() -> void:
 	var can_cont := GameManager.can_continue()
 	continue_btn.disabled = not can_cont
 	if not can_cont:
-		continue_btn.tooltip_text = "Brak rozpoczętego przebiegu."
+		continue_btn.tooltip_text = "Brak rozpoczętej kampanii."
 
 	options_overlay.visible = false
 	_sync_options_ui()
@@ -38,42 +42,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		if (event as InputEventKey).keycode == KEY_ESCAPE and options_overlay.visible:
 			_close_options()
 			get_viewport().set_input_as_handled()
-
-
-func _draw() -> void:
-	# Nocne/poranne blokowisko PRL w tle menu
-	draw_rect(Rect2(0, 0, 640, 360), Palette.NIGHT)
-	# Pas świtu nad horyzontem
-	draw_rect(Rect2(0, 150, 640, 40), Color("363854"))
-	draw_rect(Rect2(0, 190, 640, 30), Color("5a4956"))
-	# Sylwetki bloków z wielkiej płyty
-	var blocks := [
-		Rect2(12, 110, 118, 170),
-		Rect2(142, 74, 134, 206),
-		Rect2(290, 126, 108, 154),
-		Rect2(412, 84, 122, 196),
-		Rect2(546, 118, 86, 162),
-	]
-	for b in blocks:
-		draw_rect(b, Palette.CONCRETE_DARK)
-		draw_rect(b, Palette.INK, false, 2.0)
-		var x := int(b.position.x) + 10
-		while x < int(b.end.x) - 12:
-			var y := int(b.position.y) + 12
-			while y < int(b.end.y) - 24:
-				var lit := ((x * 7 + y * 13) % 11) < 3
-				draw_rect(Rect2(x, y, 10, 8), Palette.WINDOW_LIT if lit else Palette.WINDOW_DARK)
-				y += 18
-			x += 20
-	# Chodnik i ulica u dołu
-	draw_rect(Rect2(0, 276, 640, 44), Palette.SIDEWALK)
-	draw_rect(Rect2(0, 320, 640, 40), Palette.ASPHALT)
-	for lx in range(18, 640, 44):
-		draw_rect(Rect2(lx, 338, 22, 2), Color(Palette.CREAM, 0.35))
-	# Mały neon "MIĘSNY" po prawej
-	draw_rect(Rect2(468, 240, 92, 36), Color("9e8d70"))
-	draw_rect(Rect2(474, 244, 80, 11), Palette.PRL_RED)
-	PixelArt.draw_text_centered(self, 514, 253, "MIĘSNY", 8, Palette.NEON_YELLOW)
 
 
 func _sync_options_ui() -> void:

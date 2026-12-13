@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MissionData.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+id = &"mission_heating_repair"
+title = "Awaria węzła i światła"
+location_id = &"repair_point"
+type = 1
+chapter = 1
+min_day = 2
+action_cost = 1
+summary = "Na klatce zgasło światło, a w pionie B kaloryfery są zimne."
+briefing = "Węzeł techniczny przy warsztacie wymaga odpowietrzenia i wymiany stycznika. Potrzebne są części i spokojna ręka fachowca."
+recommended_members = PackedStringArray("uncle", "neighbor")
+repair_scenario_id = &"heating"
+reward_trust = 16
+penalty_trust = -10
+reward_goods_key = "materials"
+reward_goods_amount = 2
+cost_parts = 2
+cost_materials = 1
+suspicion_risk = 3.0

@@ -1,0 +1,187 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/controllers/ResidentConflictController.gd" id="1_ctrl"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/bg_staircase.png" id="2_bg"]
+[ext_resource type="Script" path="res://scripts/ui/SegmentedBar.gd" id="3_seg"]
+
+[node name="ResidentConflict" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ctrl")
+
+[node name="Background" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0588235, 0.0745098, 0.113725, 0.35)
+
+[node name="TopBar" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 26.0
+grow_horizontal = 2
+
+[node name="HBox" type="HBoxContainer" parent="TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLbl" type="Label" parent="TopBar/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
+theme_override_font_sizes/font_size = 9
+text = "KONFLIKT SĄSIEDZKI"
+
+[node name="TenLbl" type="Label" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "Napięcie:"
+
+[node name="TensionBar" type="Control" parent="TopBar/HBox"]
+custom_minimum_size = Vector2(58, 10)
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("3_seg")
+segments = 10
+
+[node name="MoodLbl" type="Label" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "Zgoda:"
+
+[node name="MoodBar" type="Control" parent="TopBar/HBox"]
+custom_minimum_size = Vector2(58, 10)
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("3_seg")
+segments = 10
+
+[node name="BackBtn" type="Button" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "Wróć"
+
+[node name="Stage" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 36.0
+offset_top = 42.0
+offset_right = -36.0
+offset_bottom = 148.0
+grow_horizontal = 2
+
+[node name="LeftSpeaker" type="VBoxContainer" parent="Stage"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Portrait" type="TextureRect" parent="Stage/LeftSpeaker"]
+custom_minimum_size = Vector2(68, 68)
+layout_mode = 2
+stretch_mode = 5
+
+[node name="NameLbl" type="Label" parent="Stage/LeftSpeaker"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 9
+text = "Pan Zdzisław"
+horizontal_alignment = 1
+
+[node name="Spacer" type="Control" parent="Stage"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RightSpeaker" type="VBoxContainer" parent="Stage"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Portrait" type="TextureRect" parent="Stage/RightSpeaker"]
+custom_minimum_size = Vector2(68, 68)
+layout_mode = 2
+stretch_mode = 5
+
+[node name="NameLbl" type="Label" parent="Stage/RightSpeaker"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 1)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 9
+text = "Pan Mietek"
+horizontal_alignment = 1
+
+[node name="DialoguePanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = -196.0
+offset_right = -10.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="VBox" type="VBoxContainer" parent="DialoguePanel"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="TopRow" type="HBoxContainer" parent="DialoguePanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="MediatorPortrait" type="TextureRect" parent="DialoguePanel/VBox/TopRow"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+size_flags_vertical = 0
+stretch_mode = 5
+
+[node name="TextCol" type="VBoxContainer" parent="DialoguePanel/VBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="SpeakerLbl" type="Label" parent="DialoguePanel/VBox/TopRow/TextCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
+theme_override_font_sizes/font_size = 9
+text = "Rozmówca"
+
+[node name="DialogueLbl" type="RichTextLabel" parent="DialoguePanel/VBox/TopRow/TextCol"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/normal_font_size = 8
+theme_override_font_sizes/bold_font_size = 8
+bbcode_enabled = true
+
+[node name="MediatorRow" type="HBoxContainer" parent="DialoguePanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="ChoicesBox" type="VBoxContainer" parent="DialoguePanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 3

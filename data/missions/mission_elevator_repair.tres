@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MissionData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/MissionData.gd" id="1_mission"]
+
+[resource]
+script = ExtResource("1_mission")
+id = &"mission_elevator_repair"
+title = "Winda nie działa"
+location_id = &"block_flats"
+type = 1
+chapter = 1
+min_day = 1
+action_cost = 1
+summary = "W Bloku 14 stanęła winda. Mieszkańcy wyższych pięter proszą o pomoc."
+briefing = "Administracja obiecała konserwatora 'po niedzieli'. Wejdź do maszynowni i uruchom mechanizm we właściwej kolejności, zanim spalisz ostatnie bezpieczniki."
+recommended_members = PackedStringArray("uncle", "neighbor")
+repair_scenario_id = &"elevator"
+reward_trust = 16
+penalty_trust = -10
+reward_goods_key = "materials"
+reward_goods_amount = 1
+cost_parts = 2
+cost_materials = 1
+suspicion_risk = 4.0

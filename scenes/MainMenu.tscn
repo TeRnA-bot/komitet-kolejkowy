@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/MainMenu.gd" id="1_menu"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/bg_queue_street.png" id="2_bg"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -11,6 +12,26 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_menu")
 
+[node name="Background" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0627451, 0.0784314, 0.117647, 0.52)
+
 [node name="Center" type="CenterContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
@@ -20,17 +41,17 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="Center"]
-custom_minimum_size = Vector2(280, 0)
+custom_minimum_size = Vector2(290, 0)
 layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="Center/Panel"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 5
 
 [node name="Banner" type="ColorRect" parent="Center/Panel/VBox"]
-custom_minimum_size = Vector2(0, 32)
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
-color = Color(0.768627, 0.188235, 0.168627, 1)
+color = Color(0.721569, 0.203922, 0.180392, 1)
 
 [node name="Title" type="Label" parent="Center/Panel/VBox/Banner"]
 layout_mode = 1
@@ -39,8 +60,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_colors/font_color = Color(0.937255, 0.894118, 0.768627, 1)
-theme_override_colors/font_shadow_color = Color(0.0862745, 0.0862745, 0.113725, 1)
+theme_override_colors/font_color = Color(0.92549, 0.894118, 0.807843, 1)
+theme_override_colors/font_shadow_color = Color(0.0588235, 0.0705882, 0.101961, 1)
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
 theme_override_font_sizes/font_size = 15
@@ -50,18 +71,25 @@ vertical_alignment = 1
 
 [node name="Subtitle" type="Label" parent="Center/Panel/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.960784, 0.878431, 0.290196, 1)
+theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
 theme_override_font_sizes/font_size = 9
-text = "Misja 1: Dostawa mięsa przed 1 Maja"
+text = "Strategia Osiedlowa · PRL lata 70./80."
 horizontal_alignment = 1
 
 [node name="NewGameBtn" type="Button" parent="Center/Panel/VBox"]
+custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
-text = "Nowa gra"
+text = "Nowa gra (Kampania osiedlowa)"
 
 [node name="ContinueBtn" type="Button" parent="Center/Panel/VBox"]
 layout_mode = 2
 text = "Kontynuuj"
+
+[node name="QuickQueueBtn" type="Button" parent="Center/Panel/VBox"]
+layout_mode = 2
+tooltip_text = "Uruchamia samodzielną minigrę kolejki bez mapy osiedla."
+theme_override_font_sizes/font_size = 9
+text = "Szybka kolejka (Minigra)"
 
 [node name="OptionsBtn" type="Button" parent="Center/Panel/VBox"]
 layout_mode = 2
@@ -73,9 +101,9 @@ text = "Wyjście"
 
 [node name="Footer" type="Label" parent="Center/Panel/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.560784, 0.568627, 0.54902, 1)
+theme_override_colors/font_color = Color(0.654902, 0.701961, 0.788235, 1)
 theme_override_font_sizes/font_size = 8
-text = "Prototyp MVP · Etap 1 (Faza dzienna)"
+text = "Rozdział I: Tu się mieszka, tu się kombinuje"
 horizontal_alignment = 1
 
 [node name="OptionsOverlay" type="ColorRect" parent="."]
@@ -86,7 +114,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.0862745, 0.0862745, 0.113725, 0.82)
+color = Color(0.0588235, 0.0705882, 0.101961, 0.82)
 
 [node name="Center" type="CenterContainer" parent="OptionsOverlay"]
 layout_mode = 1
@@ -106,7 +134,7 @@ theme_override_constants/separation = 8
 
 [node name="Title" type="Label" parent="OptionsOverlay/Center/Panel/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.960784, 0.878431, 0.290196, 1)
+theme_override_colors/font_color = Color(0.909804, 0.792157, 0.290196, 1)
 theme_override_font_sizes/font_size = 12
 text = "OPCJE"
 horizontal_alignment = 1

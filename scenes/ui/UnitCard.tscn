@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/UnitCard.gd" id="1_card"]
+[ext_resource type="Script" path="res://scripts/ui/SegmentedBar.gd" id="2_seg"]
 
 [node name="UnitCard" type="PanelContainer"]
 custom_minimum_size = Vector2(132, 0)
@@ -14,16 +15,26 @@ theme_override_constants/separation = 2
 
 [node name="Header" type="HBoxContainer" parent="VBox"]
 layout_mode = 2
+theme_override_constants/separation = 4
 
-[node name="NameLabel" type="Label" parent="VBox/Header"]
+[node name="Portrait" type="TextureRect" parent="VBox/Header"]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+stretch_mode = 5
+
+[node name="TitleCol" type="VBoxContainer" parent="VBox/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="NameLabel" type="Label" parent="VBox/Header/TitleCol"]
+layout_mode = 2
 theme_override_font_sizes/font_size = 9
 text = "[1] Babcia"
 
-[node name="StatusLabel" type="Label" parent="VBox/Header"]
+[node name="StatusLabel" type="Label" parent="VBox/Header/TitleCol"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 text = "MIEJSCE #1"
 
 [node name="StatsRow" type="HBoxContainer" parent="VBox"]
@@ -34,16 +45,16 @@ custom_minimum_size = Vector2(0, 11)
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="PatienceBar" type="ProgressBar" parent="VBox/StatsRow/PatienceWrap"]
+[node name="PatienceBar" type="Control" parent="VBox/StatsRow/PatienceWrap"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-max_value = 120.0
-value = 120.0
-show_percentage = false
+script = ExtResource("2_seg")
+segments = 10
+ratio = 1.0
 
 [node name="PatienceLabel" type="Label" parent="VBox/StatsRow/PatienceWrap"]
 layout_mode = 1
@@ -53,22 +64,23 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.9)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.95)
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 text = "120/120"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="RiskLabel" type="Label" parent="VBox/StatsRow"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 text = "R:5%"
 
 [node name="InfoLabel" type="Label" parent="VBox"]
+visible = false
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 text = "Tank / obrońca"
 text_overrun_behavior = 3
 
@@ -84,18 +96,18 @@ theme_override_constants/separation = 2
 [node name="PrimaryBtn" type="Button" parent="VBox/ActionsBox/Row1"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 text = "Wycofaj"
 
 [node name="SwapBtn" type="Button" parent="VBox/ActionsBox/Row1"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 text = "Zamień"
 
 [node name="StoolBtn" type="Button" parent="VBox/ActionsBox/Row1"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 text = "Stołek"
 
 [node name="Row2" type="HBoxContainer" parent="VBox/ActionsBox"]
@@ -104,13 +116,13 @@ theme_override_constants/separation = 2
 
 [node name="TeaBtn" type="Button" parent="VBox/ActionsBox/Row2"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 text = "Herbata"
 
 [node name="AbilityBtn" type="Button" parent="VBox/ActionsBox/Row2"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 text = "A ja tu stałam!"
 text_overrun_behavior = 3
 
