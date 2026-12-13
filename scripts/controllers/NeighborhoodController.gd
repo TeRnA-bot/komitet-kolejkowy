@@ -1,136 +1,228 @@
 class_name NeighborhoodController
 extends Node2D
-## Główna scena gry v0.3 – Realistyczne Osiedle z roku 1984.
-## Integruje: wspólny Y-sort (YSortWorld), izometryczny ruch uliczny 1984 (TrafficSystem),
-## pieszych na grafie AStar2D (AmbientNPCSystem), 15 rzadkich scenek w tle (AmbientVignetteSystem),
-## lekkie znaczniki lokacji z dymkiem hover i podświetleniem budynku, panel postępu dnia
-## spięty z GameState.can_advance_day(), pieczątki ZAŁATWIONE/NIEZAŁATWIONE oraz debug ścieżek [F3].
+## Główna scena gry v0.4 – „Prawdziwe Życie Osiedla” (Kampania „Zima idzie”, jesień 1984).
+## • Rozbudowane osiedle 1280×720 z 24 lokacjami w 5 strefach i płynną kamerą Camera2D
+##   (WASD/strzałki/przeciąganie myszą + przełącznik [M] Całe osiedle ↔ Zbliżenie 1:1).
+## • PEŁNE NAZWY wszystkich 24 lokacji — ZERO skrótów literowych (KR/HQ/TRZ/GAR/BUS/B14/B16/SP/WAR).
+## • 3-wyborowe wydarzenia fabularne i realne decyzje lokacyjne (zero pustych klik-nagród).
+## • Kartoteka 8 mieszkańców z historiami i relacjami, widget Radia Unitra oraz debug ścieżek [F3].
 
+const WORLD_SIZE := Vector2(1280.0, 720.0)
+
+## 24 lokacje w 5 strefach — WYŁĄCZNIE pełne polskie nazwy (bez żadnych skrótów w UI!).
 const LOCATIONS := [
+	# --- STREFА MIESZKALNA ---
 	{
 		"id": &"block_flats",
-		"name": "Blok 14",
-		"tag": "B14",
-		"pos": Vector2(182, 84),
-		"npc": "Wujek z wąsem",
+		"zone": "Strefa mieszkalna",
+		"name": "Blok mieszkalny nr 14",
+		"pos": Vector2(565, 220),
 		"portrait": "res://assets/portraits/uncle.png",
-		"desc": "Nasz blok z wielkiej płyty. Klatki schodowe, maszynownia windy i mieszkania sąsiadów.",
-		"side_label": "Obchód klatki (+3 Zaufania)",
+		"desc": "Nasz blok z wielkiej płyty. Klatki schodowe, maszynownia windy, mieszkanie Babci z radiem Unitra i sąsiedzi czekający na zimę.",
 	},
 	{
 		"id": &"cellar_hq",
-		"name": "Piwnica (Baza)",
-		"tag": "HQ",
-		"pos": Vector2(154, 134),
-		"npc": "Sąsiad ze stołkiem",
+		"zone": "Strefa mieszkalna",
+		"name": "Siedziba Komitetu Osiedlowego – piwnica",
+		"pos": Vector2(555, 255),
 		"portrait": "res://assets/portraits/neighbor.png",
-		"desc": "Siedziba Komitetu Osiedlowego. Powielacz, termosy, stołki, archiwum zapisów i plany rozwoju.",
-		"side_label": "",
+		"desc": "Podziemna baza naszego Komitetu w Bloku mieszkalnym nr 14. Powielacz, termosy, stołki, piony wodne, archiwum zapisów i plany rozwoju.",
 	},
 	{
-		"id": &"courtyard",
-		"name": "Podwórko / Trzepak",
-		"tag": "TRZ",
-		"pos": Vector2(326, 48),
-		"npc": "Babcia z siatką",
-		"portrait": "res://assets/portraits/grandma.png",
-		"desc": "Centrum życia towarzyskiego między blokami. Tu rodzą się plotki i gasną sąsiedzkie spory.",
-		"side_label": "Spotkanie przy ławce (+3 Zaufania)",
-	},
-	{
-		"id": &"playground",
-		"name": "Plac zabaw",
-		"tag": "PL",
-		"pos": Vector2(398, 66),
-		"npc": "Dzieciak z trzepaka",
-		"portrait": "res://assets/portraits/kid.png",
-		"desc": "Piaskownica i wkopane opony. Dzieciak zbiera tu informacje z całego podwórka.",
-		"side_label": "Turniej w kapsle (+6 Zaufania, +10 XP Dzieciak)",
-	},
-	{
-		"id": &"grocery_shop",
-		"name": "Sklep spożywczy",
-		"tag": "SP",
-		"pos": Vector2(464, 96),
-		"npc": "Kierowniczka sklepu",
-		"portrait": "res://assets/portraits/manager.png",
-		"desc": "Lewa część pawilonu handlowego. Rzucają tu mąkę, kawę, cukier i papier toaletowy.",
-		"side_label": "Zagadaj kierowniczkę (+1 Mąka i kawa)",
-	},
-	{
-		"id": &"butcher_shop",
-		"name": "Sklep mięsny",
-		"tag": "M",
-		"pos": Vector2(538, 118),
-		"npc": "Kierowniczka sklepu",
-		"portrait": "res://assets/portraits/manager.png",
-		"desc": "Prawa część pawilonu. Szynka przed 1 Maja i świętami – tu toczą się bitwy kolejkowe.",
-		"side_label": "Porozmawiaj z kierowniczką (-4 Podejrzeń)",
-	},
-	{
-		"id": &"kiosk",
-		"name": "Kiosk Ruchu",
-		"tag": "KR",
-		"pos": Vector2(400, 146),
-		"npc": "Babcia z siatką",
-		"portrait": "res://assets/portraits/grandma.png",
-		"desc": "Gazety, bilety, sznurowadła i najlepsza osiedlowa giełda informacji.",
-		"side_label": "Uspokój plotki w kiosku (-8 Podejrzeń, +4 Zaufania)",
-	},
-	{
-		"id": &"garages",
-		"name": "Garaże",
-		"tag": "GAR",
-		"pos": Vector2(180, 184),
-		"npc": "Kuzyn-kombinator",
-		"portrait": "res://assets/portraits/cousin.png",
-		"desc": "Blaszaki i murowane boksy. Zawsze znajdzie się bezpiecznik, pasek klinowy albo znajomy mechanik.",
-		"side_label": "Poszukaj zapasowych części (+2 Części)",
-	},
-	{
-		"id": &"repair_point",
-		"name": "Punkt napraw",
-		"tag": "WAR",
-		"pos": Vector2(66, 224),
-		"npc": "Wujek z wąsem",
-		"portrait": "res://assets/portraits/uncle.png",
-		"desc": "Warsztat i szopa z narzędziami. Stąd bierzemy materiały do remontów i napraw w bloku.",
-		"side_label": "Zbierz materiały remontowe (+2 Materiały)",
-	},
-	{
-		"id": &"bus_stop",
-		"name": "Przystanek",
-		"tag": "BUS",
-		"pos": Vector2(326, 230),
-		"npc": "Sąsiad ze stołkiem",
-		"portrait": "res://assets/portraits/neighbor.png",
-		"desc": "Zatrzymują się tu autobusy Jelcz PR110 i Ikarus 280. Czasem kierowca PKS podrzuci paczkę ze wsi.",
-		"side_label": "Odbierz paczkę z PKS (+1 Mąka, +2 Podejrzeń)",
+		"id": &"drying_room",
+		"zone": "Strefa mieszkalna",
+		"name": "Suszarnia osiedlowa",
+		"pos": Vector2(640, 200),
+		"portrait": "res://assets/portraits/resident_halinka.png",
+		"desc": "Wspólna suszarnia przy klatce Bloku nr 14. Jesienią toczy się tu nieustanna walka o klucz i wolny sznur na pranie.",
 	},
 	{
 		"id": &"rival_block",
-		"name": "Blok 16 (Rywal)",
-		"tag": "B16",
-		"pos": Vector2(582, 220),
-		"npc": "Rywal z sąsiedniego bloku",
+		"zone": "Strefa mieszkalna",
+		"name": "Blok mieszkalny nr 16 – konkurencyjny Komitet",
+		"pos": Vector2(792, 572),
 		"portrait": "res://assets/portraits/rival.png",
-		"desc": "Teren Konkurencyjnego Komitetu z Bloku 16 oraz przejście do kolejnych części dzielnicy.",
-		"side_label": "Pokaż siłę naszego Komitetu (Rywal -6, +3 Podejrzeń)",
+		"desc": "Siedziba ambitnego, konkurencyjnego Komitetu Osiedlowego po drugiej stronie alei. Rywalizują z nami o dostawy, fachowców i uznanie dzielnicy.",
+	},
+	{
+		"id": &"block_18",
+		"zone": "Strefa mieszkalna",
+		"name": "Blok mieszkalny nr 18",
+		"pos": Vector2(232, 240),
+		"portrait": "res://assets/portraits/resident_marek.png",
+		"desc": "Zachodni blok z wielkiej płyty. Jego lokatorzy bacznie przyglądają się, który Komitet lepiej poradzi sobie z zimą 1984.",
+	},
+	{
+		"id": &"block_20",
+		"zone": "Strefa mieszkalna",
+		"name": "Blok mieszkalny nr 20",
+		"pos": Vector2(1048, 460),
+		"portrait": "res://assets/portraits/manager.png",
+		"desc": "Wschodni blok osiedla przy drodze na targowisko. Mieszka tu m.in. Kierowniczka Pani Jadwiga.",
+	},
+	# --- STREFA REKREACYJNA ---
+	{
+		"id": &"courtyard",
+		"zone": "Strefa rekreacyjna",
+		"name": "Podwórko i trzepak",
+		"pos": Vector2(675, 218),
+		"portrait": "res://assets/portraits/grandma.png",
+		"desc": "Serce życia osiedlowego między blokami: żelazny trzepak, ławki z plotkami, sznury z praniem i spotkania mieszkańców.",
+	},
+	{
+		"id": &"playground",
+		"zone": "Strefa rekreacyjna",
+		"name": "Plac zabaw",
+		"pos": Vector2(762, 204),
+		"portrait": "res://assets/portraits/kid.png",
+		"desc": "Piaskownica, metalowe huśtawki i wkopane opony. Dzieci grają tu w kapsle, a Dzieciak z trzepaka zawsze słyszy najświeższe wieści.",
+	},
+	{
+		"id": &"sports_field",
+		"zone": "Strefa rekreacyjna",
+		"name": "Boisko osiedlowe",
+		"pos": Vector2(970, 134),
+		"portrait": "res://assets/portraits/kid.png",
+		"desc": "Klepisko z bramkami za pawilonem handlowym. Po południu chłopcy z okolicznych bloków rozgrywają tu mecze piłkarskie.",
+	},
+	# --- STREFA HANDLOWA ---
+	{
+		"id": &"grocery_shop",
+		"zone": "Strefa handlowa",
+		"name": "Sklep spożywczy",
+		"pos": Vector2(805, 304),
+		"portrait": "res://assets/portraits/manager.png",
+		"desc": "Lewa część pawilonu handlowego „Społem”. Dostawy mąki, cukru, masła, kawy i papieru toaletowego.",
+	},
+	{
+		"id": &"butcher_shop",
+		"zone": "Strefa handlowa",
+		"name": "Sklep mięsny",
+		"pos": Vector2(866, 298),
+		"portrait": "res://assets/portraits/manager.png",
+		"desc": "Prawa część pawilonu z zatoką dostawczą. Kiedy podjeżdża Żuk, Nysa 522 lub Star 200, natychmiast ustawia się tu kolejka.",
+	},
+	{
+		"id": &"kiosk",
+		"zone": "Strefa handlowa",
+		"name": "Kiosk Ruchu",
+		"pos": Vector2(592, 392),
+		"portrait": "res://assets/portraits/resident_stefan.png",
+		"desc": "Prasa poranna, bilety komunikacji miejskiej i najpewniejsza giełda osiedlowych informacji u Pana Stefana.",
+	},
+	{
+		"id": &"bakery",
+		"zone": "Strefa handlowa",
+		"name": "Piekarnia",
+		"pos": Vector2(1010, 232),
+		"portrait": "res://assets/portraits/grandma.png",
+		"desc": "Osiedlowa piekarnia z kominem pachnącym chlebem. Tu można zdobyć pieczywo lub pomóc starszym sąsiadom.",
+	},
+	{
+		"id": &"milk_bar",
+		"zone": "Strefa handlowa",
+		"name": "Bar mleczny „Społem”",
+		"pos": Vector2(1110, 194),
+		"portrait": "res://assets/portraits/resident_stefan.png",
+		"desc": "Tanie obiady, zupa pomidorowa, gorąca herbata w termosie i cicho grające w rogu sali radio Unitra.",
+	},
+	{
+		"id": &"pharmacy",
+		"zone": "Strefa handlowa",
+		"name": "Apteka osiedlowa",
+		"pos": Vector2(1180, 344),
+		"portrait": "res://assets/portraits/resident_halinka.png",
+		"desc": "Narożna apteka z niebieskim krzyżem. Jesienią lokatorzy polują tu na witaminy i krople przed nadchodzącymi mrozami.",
+	},
+	{
+		"id": &"bottle_return",
+		"zone": "Strefa handlowa",
+		"name": "Punkt skupu butelek",
+		"pos": Vector2(270, 558),
+		"portrait": "res://assets/portraits/resident_zdzislaw.png",
+		"desc": "Stosy skrzynek po mleku i piwie. Oddając zebrane szkło, Komitet może zdobyć potrzebne materiały budowlane.",
+	},
+	# --- STREFA USŁUGOWA ---
+	{
+		"id": &"garages",
+		"zone": "Strefa usługowa",
+		"name": "Garaże osiedlowe",
+		"pos": Vector2(458, 456),
+		"portrait": "res://assets/portraits/resident_zdzislaw.png",
+		"desc": "Szereg murowanych boksów. Pan Zdzisław naprawia tu swojego Fiata 126p i trzyma zapas rzadkich części.",
+	},
+	{
+		"id": &"repair_point",
+		"zone": "Strefa usługowa",
+		"name": "Warsztat naprawczy",
+		"pos": Vector2(348, 482),
+		"portrait": "res://assets/portraits/resident_mietek.png",
+		"desc": "Warsztat Pana Mietka z kanałem, narzędziami i grającym radiem. Najlepsze źródło części zamiennych i wsparcia technicznego.",
+	},
+	{
+		"id": &"boiler_house",
+		"zone": "Strefa usługowa",
+		"name": "Węzeł cieplny – kotłownia",
+		"pos": Vector2(438, 120),
+		"portrait": "res://assets/portraits/resident_kazimierz.png",
+		"desc": "Serce ogrzewania czterech bloków z wysokim ceglanym kominem. Sprawność kotłowni decyduje, czy Blok nr 14 przetrwa zimę!",
+	},
+	{
+		"id": &"housing_admin",
+		"zone": "Strefa usługowa",
+		"name": "Administracja spółdzielni mieszkaniowej",
+		"pos": Vector2(334, 330),
+		"portrait": "res://assets/portraits/resident_krawczyk.png",
+		"desc": "Biuro spółdzielni i Inspektora Krawczyka. Tu trafiają raporty z napraw, skargi oraz protokół jesiennej kontroli.",
+	},
+	{
+		"id": &"post_office",
+		"zone": "Strefa usługowa",
+		"name": "Poczta osiedlowa",
+		"pos": Vector2(132, 372),
+		"portrait": "res://assets/portraits/resident_marek.png",
+		"desc": "Urząd pocztowy z czerwoną skrzynką i bazą Listonosza Marka. Pierwsze miejsce, gdzie docierają pisma ze spółdzielni.",
+	},
+	{
+		"id": &"clinic",
+		"zone": "Strefa usługowa",
+		"name": "Przychodnia rejonowa",
+		"pos": Vector2(176, 614),
+		"portrait": "res://assets/portraits/resident_halinka.png",
+		"desc": "Przychodnia z podjazdem. Pomoc starszym lokatorom w dotarciu do lekarza buduje trwałe zaufanie na osiedlu.",
+	},
+	# --- STREFA TRANSPORTOWA ---
+	{
+		"id": &"bus_stop",
+		"zone": "Strefa transportowa",
+		"name": "Przystanek autobusowy",
+		"pos": Vector2(582, 434),
+		"portrait": "res://assets/portraits/neighbor.png",
+		"desc": "Zatoka autobusowa z czerwoną tablicą i wiatą. Zatrzymują się tu Jelcz PR110 i przegubowy Ikarus 280.",
+	},
+	{
+		"id": &"market_edge",
+		"zone": "Strefa transportowa",
+		"name": "Targowisko na obrzeżach",
+		"pos": Vector2(1196, 588),
+		"portrait": "res://assets/portraits/cousin.png",
+		"desc": "Polna droga wylotowa i stoiska ze skrzynkami. Okazjonalnie zajeżdża tu chłopska furmanka konna z towarami ze wsi.",
 	},
 ]
 
-# Warstwy żyjącego świata (wspólny Y-sort!)
+# --- Warstwy żyjącego świata 1280×720 ---
 @onready var world_modulate: CanvasModulate = $WorldModulate
+@onready var map_camera: Camera2D = $MapWorld/MapCamera
 @onready var ambient_npcs: AmbientNPCSystem = $MapWorld/YSortWorld/AmbientNPCs
 @onready var traffic: TrafficSystem = $MapWorld/YSortWorld/Traffic
 @onready var vignettes: AmbientVignetteSystem = $MapWorld/YSortWorld/AmbientVignettes
+@onready var location_anims: LocationAnimationController = $MapWorld/LocationAnims
+@onready var world_pins: Control = $MapWorld/WorldPins
 @onready var debug_overlay: DebugPathsOverlay = $MapWorld/DebugPathsOverlay
-@onready var location_anims: LocationAnimationController = $EffectsLayer/EffectsRoot/LocationAnims
-@onready var weather_overlay: WeatherOverlay = $EffectsLayer/EffectsRoot/WeatherOverlay
+@onready var weather_overlay: WeatherOverlay = $EffectsLayer/WeatherOverlay
 
-# Warstwa interfejsu PRL
+# --- Warstwa interfejsu PRL ---
 @onready var top_bar: TopStatusBar = $UILayer/UIRoot/TopStatusBar
-@onready var pins_layer: Control = $UILayer/UIRoot/PinsLayer
 @onready var hover_tooltip: PanelContainer = $UILayer/UIRoot/HoverTooltip
 @onready var hover_name_lbl: Label = $UILayer/UIRoot/HoverTooltip/VBox/NameLbl
 @onready var hover_info_lbl: Label = $UILayer/UIRoot/HoverTooltip/VBox/InfoLbl
@@ -142,8 +234,16 @@ const LOCATIONS := [
 @onready var opt_missions_lbl: Label = $UILayer/UIRoot/DayProgressCard/VBox/OptMissionsLbl
 @onready var event_card_btn: Button = $UILayer/UIRoot/DayProgressCard/VBox/GoEventBtn
 
+@onready var radio_widget: PanelContainer = $UILayer/UIRoot/RadioWidget
+@onready var radio_source_lbl: Label = $UILayer/UIRoot/RadioWidget/HBox/InfoCol/SourceLbl
+@onready var radio_track_lbl: Label = $UILayer/UIRoot/RadioWidget/HBox/InfoCol/TrackLbl
+@onready var radio_next_btn: Button = $UILayer/UIRoot/RadioWidget/HBox/NextTrackBtn
+@onready var radio_mute_btn: Button = $UILayer/UIRoot/RadioWidget/HBox/MuteRadioBtn
+
 @onready var ap_lbl: Label = $UILayer/UIRoot/BottomBar/HBox/StatsCol/ApLbl
 @onready var rival_lbl: Label = $UILayer/UIRoot/BottomBar/HBox/StatsCol/RivalLbl
+@onready var zoom_btn: Button = $UILayer/UIRoot/BottomBar/HBox/ZoomBtn
+@onready var residents_btn: Button = $UILayer/UIRoot/BottomBar/HBox/ResidentsBtn
 @onready var committee_btn: Button = $UILayer/UIRoot/BottomBar/HBox/CommitteeBtn
 @onready var upgrades_btn: Button = $UILayer/UIRoot/BottomBar/HBox/UpgradesBtn
 @onready var save_btn: Button = $UILayer/UIRoot/BottomBar/HBox/SaveBtn
@@ -156,8 +256,9 @@ const LOCATIONS := [
 @onready var loc_title: Label = $UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/Header/Title
 @onready var loc_portrait: TextureRect = $UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/Body/Portrait
 @onready var loc_npc_lbl: Label = $UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/Body/InfoCol/NpcLbl
+@onready var loc_situation_lbl: Label = $UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/Body/InfoCol/SituationLbl
 @onready var loc_desc_lbl: Label = $UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/Body/InfoCol/DescLbl
-@onready var loc_actions_box: VBoxContainer = $UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/ActionsBox
+@onready var loc_actions_box: VBoxContainer = $UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/ActionsScroll/ActionsBox
 @onready var loc_close_btn: Button = $UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/Header/CloseBtn
 
 @onready var modal_overlay: ColorRect = $UILayer/UIRoot/ModalOverlay
@@ -172,24 +273,31 @@ var _toast_timer := 0.0
 var _pulse_time := 0.0
 var _service_spawned_for_day := -1
 
+# Kamera 1280×720
+var overview_mode: bool = false
+var _cam_target := Vector2(615.0, 320.0)
+var _dragging := false
+var _drag_start_mouse := Vector2.ZERO
+var _drag_start_cam := Vector2.ZERO
+
 
 func _ready() -> void:
 	if not GameState.campaign_mode:
 		GameState.start_new_campaign()
 	GameState.begin_phase(&"hub")
 
-	# Połącz żyjące warstwy świata
 	ambient_npcs.bind_traffic(traffic)
 	vignettes.bind_traffic(traffic)
 	debug_overlay.traffic_ref = traffic
 	debug_overlay.npc_ref = ambient_npcs
 	debug_overlay.set_enabled(bool(GameState.settings.get("debug_paths", false)))
 
-	# Papierowy styl dymku hover i powiadomień (notatki administracyjne!)
 	hover_tooltip.add_theme_stylebox_override("panel", ThemeBuilder.make_paper_form())
 	toast_panel.add_theme_stylebox_override("panel", ThemeBuilder.make_paper_form())
 	ThemeBuilder.style_alert_button(event_card_btn)
 
+	zoom_btn.pressed.connect(toggle_overview_zoom)
+	residents_btn.pressed.connect(_open_residents_modal)
 	committee_btn.pressed.connect(_open_committee_modal)
 	upgrades_btn.pressed.connect(_open_upgrades_modal)
 	save_btn.pressed.connect(_open_save_modal)
@@ -197,6 +305,8 @@ func _ready() -> void:
 	end_day_btn.pressed.connect(_on_end_day_pressed)
 	loc_close_btn.pressed.connect(func() -> void: loc_overlay.visible = false)
 	modal_close_btn.pressed.connect(func() -> void: modal_overlay.visible = false)
+	radio_next_btn.pressed.connect(_on_radio_next_pressed)
+	radio_mute_btn.pressed.connect(_on_radio_mute_pressed)
 	traffic.delivery_truck_arrived.connect(_on_delivery_truck_arrived)
 
 	loc_overlay.visible = false
@@ -204,6 +314,8 @@ func _ready() -> void:
 	toast_panel.visible = false
 	hover_tooltip.visible = false
 
+	map_camera.position = _cam_target
+	map_camera.make_current()
 	_create_map_pins()
 	_refresh()
 
@@ -214,6 +326,31 @@ func _process(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0:
 			toast_panel.visible = false
+
+	# Płynne panoramowanie kamery klawiszami WASD / strzałkami
+	if not loc_overlay.visible and not modal_overlay.visible and not overview_mode:
+		var pan := Vector2.ZERO
+		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+			pan.x -= 1.0
+		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+			pan.x += 1.0
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+			pan.y -= 1.0
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+			pan.y += 1.0
+		if pan != Vector2.ZERO:
+			_set_camera_target(_cam_target + pan.normalized() * 320.0 * delta)
+
+	map_camera.position = map_camera.position.lerp(_cam_target, minf(1.0, delta * 10.0))
+
+	# Przestrzenne Audio (pozycja słuchacza + Radio Unitra przy mieszkaniu Babci i lokacjach!)
+	if AudioManager != null:
+		if AudioManager.has_method("set_listener_position"):
+			AudioManager.set_listener_position(map_camera.position)
+		if AudioManager.has_method("get_radio_status"):
+			var rstat: Dictionary = AudioManager.get_radio_status()
+			_update_radio_widget(rstat)
+
 	var pulse := 0.84 + 0.16 * sin(_pulse_time * 4.8)
 	for loc_id in _pin_buttons:
 		var btn: Button = _pin_buttons[loc_id]
@@ -224,7 +361,23 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE:
+			_dragging = mb.pressed and not overview_mode and not loc_overlay.visible and not modal_overlay.visible
+			_drag_start_mouse = mb.position
+			_drag_start_cam = _cam_target
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and not loc_overlay.visible and not modal_overlay.visible:
+			if not overview_mode:
+				set_overview_mode(true)
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP and not loc_overlay.visible and not modal_overlay.visible:
+			if overview_mode:
+				set_overview_mode(false)
+	elif event is InputEventMouseMotion and _dragging:
+		var mm := event as InputEventMouseMotion
+		var delta_m := _drag_start_mouse - mm.position
+		_set_camera_target(_drag_start_cam + delta_m)
+	elif event is InputEventKey and event.pressed and not event.echo:
 		var kc := (event as InputEventKey).keycode
 		if kc == KEY_ESCAPE:
 			if loc_overlay.visible:
@@ -233,6 +386,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif modal_overlay.visible:
 				modal_overlay.visible = false
 				get_viewport().set_input_as_handled()
+		elif kc == KEY_M and not loc_overlay.visible and not modal_overlay.visible:
+			toggle_overview_zoom()
+			get_viewport().set_input_as_handled()
 		elif kc == KEY_F3:
 			var next_val := not debug_overlay.enabled
 			debug_overlay.set_enabled(next_val)
@@ -241,26 +397,94 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+func _set_camera_target(pos: Vector2) -> void:
+	_cam_target = Vector2(clampf(pos.x, 320.0, 960.0), clampf(pos.y, 146.0, 610.0))
+
+
+func focus_camera_on(world_pos: Vector2, force_zoom_in: bool = true) -> void:
+	if force_zoom_in and overview_mode:
+		set_overview_mode(false)
+	_set_camera_target(world_pos)
+	map_camera.position = _cam_target
+
+
+func toggle_overview_zoom() -> void:
+	set_overview_mode(not overview_mode)
+
+
+func set_overview_mode(enabled: bool) -> void:
+	overview_mode = enabled
+	if overview_mode:
+		map_camera.zoom = Vector2(0.5, 0.5)
+		map_camera.limit_top = -120
+		map_camera.limit_bottom = 840
+		_cam_target = Vector2(640.0, 360.0)
+		map_camera.position = _cam_target
+		zoom_btn.text = "Zbliżenie 1:1"
+	else:
+		map_camera.zoom = Vector2(1.0, 1.0)
+		map_camera.limit_top = -54
+		map_camera.limit_bottom = 810
+		_set_camera_target(_cam_target)
+		zoom_btn.text = "Całe osiedle"
+	if AudioManager != null:
+		AudioManager.play_click()
+
+
+func _update_radio_widget(rstat: Dictionary) -> void:
+	var audible := bool(rstat.get("audible", false))
+	var enabled := bool(rstat.get("enabled", true))
+	var src_name := String(rstat.get("source_name", "Mieszkanie Babci"))
+	var track_title := String(rstat.get("track_title", "Melancholia Jesieni"))
+	var artist := String(rstat.get("artist", ""))
+	if not enabled:
+		radio_source_lbl.text = "RADIO UNITRA · WYCISZONE"
+		radio_track_lbl.text = "Kliknij ♪ aby włączyć odbiór"
+		radio_widget.modulate = Color(0.75, 0.75, 0.75, 0.85)
+	elif audible:
+		radio_source_lbl.text = "♪ RADIO UNITRA · %s" % src_name.to_upper()
+		radio_track_lbl.text = ("%s — %s" % [artist, track_title]) if artist != "" else track_title
+		radio_widget.modulate = Color.WHITE
+	else:
+		radio_source_lbl.text = "RADIO UNITRA · DALEKO OD ODBIORNIKA"
+		radio_track_lbl.text = "Zbliż kamerę do Bloku nr 14 lub Warsztatu"
+		radio_widget.modulate = Color(0.84, 0.84, 0.84, 0.86)
+
+
+func _on_radio_next_pressed() -> void:
+	if AudioManager != null and AudioManager.has_method("radio_next_track"):
+		AudioManager.radio_next_track()
+		var st: Dictionary = AudioManager.get_radio_status()
+		_show_toast("Radio Unitra: %s" % String(st.get("track_title", "")))
+
+
+func _on_radio_mute_pressed() -> void:
+	if AudioManager != null and AudioManager.has_method("radio_toggle_enabled"):
+		var en: bool = AudioManager.radio_toggle_enabled()
+		radio_mute_btn.text = "♪" if en else "✕"
+
+
 func _create_map_pins() -> void:
-	for ch in pins_layer.get_children():
-		pins_layer.remove_child(ch)
+	for ch in world_pins.get_children():
+		world_pins.remove_child(ch)
 		ch.queue_free()
 	_pin_buttons.clear()
 
-	# Małe, dyskretne znaczniki ikonowe (24x18 px), żeby mapa osiedla była w pełni widoczna!
+	# 24 malutkie znaczniki ikonowe (18×14 px) — ZERO skrótów literowych!
+	# Pełna nazwa lokacji zawsze pojawia się na dymku hover i w oknie lokacji.
 	for loc in LOCATIONS:
 		var btn := Button.new()
-		btn.add_theme_font_size_override("font_size", 6)
-		btn.text = String(loc["tag"])
+		btn.add_theme_font_size_override("font_size", 7)
+		btn.text = "▪"
 		var pos: Vector2 = loc["pos"]
-		btn.position = pos - Vector2(11, 7)
-		btn.custom_minimum_size = Vector2(22, 14)
-		btn.size = Vector2(22, 14)
+		btn.position = pos - Vector2(9, 7)
+		btn.custom_minimum_size = Vector2(18, 14)
+		btn.size = Vector2(18, 14)
 		btn.clip_text = true
 		btn.pressed.connect(_open_location.bind(loc))
 		btn.mouse_entered.connect(_on_pin_hover.bind(loc, btn))
 		btn.mouse_exited.connect(_on_pin_unhover)
-		pins_layer.add_child(btn)
+		world_pins.add_child(btn)
 		_pin_buttons[loc["id"]] = btn
 
 
@@ -273,14 +497,22 @@ func _apply_pin_style(btn: Button, bg: Color, border: Color, font_col: Color) ->
 	btn.add_theme_stylebox_override("pressed", p_sb)
 	btn.add_theme_stylebox_override("disabled", n_sb)
 	btn.add_theme_color_override("font_color", font_col)
-	btn.size = Vector2(22, 14)
+	btn.size = Vector2(18, 14)
 
 
 func _on_pin_hover(loc: Dictionary, btn: Button) -> void:
 	var lid: StringName = loc["id"]
-	location_anims.set_hovered_location(lid)
+	location_anims.set_hovered_pos(loc["pos"])
 	hover_name_lbl.text = String(loc["name"]).to_upper()
-	var details: PackedStringArray = ["Na miejscu: %s" % loc["npc"]]
+
+	var details: PackedStringArray = [String(loc.get("zone", "Osiedle"))]
+	var res_list := GameState.relationships.get_residents_at_location(lid)
+	if not res_list.is_empty():
+		var rnames: PackedStringArray = []
+		for rp in res_list:
+			rnames.append(String(rp["name"]))
+		details.append("Mieszkańcy: %s" % ", ".join(rnames))
+
 	for m in GameState.missions.get_missions_at_location(lid):
 		var st := GameState.missions.get_status(m.id)
 		var tag := "[GŁÓWNE]" if m.is_main else "[OPCJ.]"
@@ -290,21 +522,24 @@ func _on_pin_hover(loc: Dictionary, btn: Button) -> void:
 			details.append("✓ ZAŁATWIONE: %s" % m.title)
 		else:
 			details.append("✗ NIEZAŁATWIONE: %s" % m.title)
+
 	if GameState.random_events.has_unresolved_event():
 		var ev := GameState.random_events.active_event
 		if StringName(ev.get("location_id", &"")) == lid:
 			details.append("! WYDARZENIE: %s" % ev.get("title", ""))
+
 	hover_info_lbl.text = "\n".join(details)
 	hover_tooltip.visible = true
-	hover_tooltip.reset_size()
-	var screen_pos := btn.global_position + Vector2(-56, -hover_tooltip.size.y - 6)
+	hover_tooltip.size = hover_tooltip.get_combined_minimum_size()
+	var screen_pt := get_viewport().get_canvas_transform() * (btn.position + Vector2(9, 0))
+	var screen_pos := screen_pt + Vector2(-hover_tooltip.size.x * 0.5, -hover_tooltip.size.y - 10)
 	screen_pos.x = clampf(screen_pos.x, 4.0, 636.0 - hover_tooltip.size.x)
 	screen_pos.y = clampf(screen_pos.y, 28.0, 310.0 - hover_tooltip.size.y)
 	hover_tooltip.position = screen_pos
 
 
 func _on_pin_unhover() -> void:
-	location_anims.set_hovered_location(&"")
+	location_anims.set_hovered_pos(Vector2(-999, -999))
 	hover_tooltip.visible = false
 
 
@@ -317,7 +552,6 @@ func _refresh() -> void:
 	top_bar.set_phase_title("DZ.%d · %s · %s" % [GameState.campaign.day_number, clock_txt, period_name])
 	top_bar.refresh()
 
-	# Oświetlenie pory dnia (CanvasModulate) + pogoda + żyjące warstwy!
 	var w_tint: Color = GameState.weather.get_info().get("tint", Color.WHITE)
 	world_modulate.color = GameState.time_of_day.get_modulate(w_tint)
 	weather_overlay.set_weather(weather)
@@ -333,7 +567,6 @@ func _refresh() -> void:
 	traffic.set_delivery_active(has_delivery, truck_kind)
 	vignettes.set_environment_state(int(period), int(weather), GameState.campaign.day_number, GameState.suspicion)
 
-	# Pojazdy służb 1984 pojawiają się WYŁĄCZNIE przy odpowiednich wydarzeniach dnia!
 	if _service_spawned_for_day != GameState.campaign.day_number:
 		_service_spawned_for_day = GameState.campaign.day_number
 		if GameState.campaign.day_number == 6 or GameState.suspicion >= 60.0:
@@ -341,21 +574,18 @@ func _refresh() -> void:
 		elif GameState.campaign.day_number == 2:
 			traffic.spawn_service_vehicle("smieciarka_mpo", true, 14.0)
 
-	# Aktywne lokacje dla LocationAnimationController
+	# Aktywne lokacje dla LocationAnimationController (kluczowane Vector2 pozycji na mapie 1280×720)
 	var active_map: Dictionary = {}
 	var has_ev := GameState.random_events.has_unresolved_event()
 	var ev_loc: StringName = StringName(GameState.random_events.active_event.get("location_id", &"")) if has_ev else &""
 	if has_ev and ev_loc != &"":
-		active_map[ev_loc] = &"event"
+		active_map[_location_pos(ev_loc)] = &"event"
 	for m in GameState.missions.today_missions:
 		if GameState.missions.is_available(m.id):
-			var kind := &"queue"
-			if m.type == MissionData.MissionType.REPAIR:
-				kind = &"repair"
-			elif m.type == MissionData.MissionType.CONFLICT:
-				kind = &"conflict"
-			active_map[m.location_id] = kind
+			var kind := &"main" if m.is_main else &"optional"
+			active_map[_location_pos(m.location_id)] = kind
 	location_anims.set_state(active_map, lights_a)
+	location_anims.set_active_radio_pos(Vector2(560, 198))
 
 	# Panel Postępu Dnia + Bramka can_advance_day()
 	var gate := GameState.can_advance_day()
@@ -375,27 +605,26 @@ func _refresh() -> void:
 			main_col = Color("f2a89b")
 	var opt_prog := GameState.missions.get_optional_progress()
 
-	day_header_lbl.text = "DZIEŃ %d/%d · ROK %d" % [day_disp, CampaignManager.CHAPTER_1_DAYS, GameState.CANON_YEAR]
+	day_header_lbl.text = "DZIEŃ %d/%d · ZIMA IDZIE · %d" % [day_disp, CampaignManager.CHAPTER_1_DAYS, GameState.CANON_YEAR]
 	ap_progress_lbl.text = "Wykorzystane punkty akcji: %d/%d" % [spent, max_ap]
 	ap_progress_lbl.add_theme_color_override("font_color", Color("9cd184") if spent >= GameState.MIN_ACTIONS_PER_DAY else Palette.AMBER_LAMP)
 	main_mission_lbl.text = "Zadanie główne: %s" % main_st_txt
 	main_mission_lbl.add_theme_color_override("font_color", main_col)
 	event_status_lbl.text = "Wydarzenie dnia: %s" % GameState.random_events.get_status_text()
 	event_status_lbl.add_theme_color_override("font_color", Color("f2a89b") if has_ev else Color("9cd184"))
-	opt_missions_lbl.text = "Misje opcjonalne: %d/%d" % [opt_prog.x, opt_prog.y]
+	opt_missions_lbl.text = "Misje opcjonalne: %d/%d · Stan Tech.: %d%%" % [opt_prog.x, opt_prog.y, GameState.building_condition]
 
 	event_card_btn.visible = has_ev
 	if has_ev:
-		event_card_btn.text = "Wydarzenie: %s >>" % _location_name(ev_loc)
+		event_card_btn.text = "! %s >>" % _location_name(ev_loc)
 
 	ap_lbl.text = "WYKORZYSTANE PUNKTY AKCJI: %d/%d (min. %d)  ·  %s" % [
 		spent, max_ap, GameState.MIN_ACTIONS_PER_DAY, GameState.campaign.get_day_script().get("title", "")
 	]
-	rival_lbl.text = "Blok 16 (Rywal): %d%%  |  Pogoda: %s  |  [F3] Debug ścieżek" % [
-		GameState.relationships.rival_influence, GameState.weather.get_name_pl()
+	rival_lbl.text = "Blok nr 16: %d%% | Stan Tech.: %d%% | WASD/PPM kamera | [M] Mapa" % [
+		GameState.relationships.rival_influence, GameState.building_condition
 	]
 
-	# Przycisk ZAKOŃCZ DZIEŃ — blokowany przez GameState.can_advance_day()!
 	var can_end := bool(gate["ok"])
 	if can_end:
 		end_day_btn.text = "ZAKOŃCZ DZIEŃ >>"
@@ -410,7 +639,7 @@ func _refresh() -> void:
 		end_day_btn.add_theme_color_override("font_color", Color("9c9f9a"))
 		end_day_btn.modulate = Color(0.85, 0.85, 0.85, 1.0)
 
-	# Dyskretne znaczniki ikonowe na mapie (nie zasłaniają budynków ani ruchu!)
+	# Aktualizacja 24 dyskretnych pinów ikonowych (ZERO skrótów literowych!)
 	for loc in LOCATIONS:
 		var lid: StringName = loc["id"]
 		var btn: Button = _pin_buttons.get(lid)
@@ -451,8 +680,8 @@ func _refresh() -> void:
 			btn.text = "✗"
 			_apply_pin_style(btn, Color("422220"), Palette.STAMP_RED, Color("f2a89b"))
 		else:
-			btn.text = String(loc["tag"])
-			_apply_pin_style(btn, Color("222524cc"), Palette.UI_BORDER_LIGHT, Palette.CREAM)
+			btn.text = "▪"
+			_apply_pin_style(btn, Color("222524c4"), Palette.UI_BORDER_LIGHT, Palette.CREAM)
 
 
 func _on_end_day_pressed() -> void:
@@ -473,9 +702,16 @@ func _location_name(loc_id: StringName) -> String:
 	return String(loc_id)
 
 
+func _location_pos(loc_id: StringName) -> Vector2:
+	for loc in LOCATIONS:
+		if loc["id"] == loc_id:
+			return loc["pos"]
+	return Vector2(-999, -999)
+
+
 func _on_delivery_truck_arrived(kind: String) -> void:
 	var truck_label := "ciężarówka Star 200" if kind == "star200" else ("dostawczy Żuk" if kind == "zuk" else "dostawcza Nysa 522")
-	_show_toast("Pod pawilon podjechał %s! Sprawdź dostawę w sklepie." % truck_label)
+	_show_toast("Pod Sklep mięsny podjechał %s! Sprawdź dostawę." % truck_label)
 
 
 func _open_location(loc: Dictionary) -> void:
@@ -483,29 +719,43 @@ func _open_location(loc: Dictionary) -> void:
 		AudioManager.play_click()
 	_selected_loc = loc
 	hover_tooltip.visible = false
-	location_anims.set_hovered_location(&"")
+	location_anims.set_hovered_pos(Vector2(-999, -999))
 	modal_overlay.visible = false
 	loc_overlay.visible = true
 	ThemeBuilder.animate_document_open(loc_panel)
 
-	loc_title.text = "LOKACJA: %s" % loc["name"].to_upper()
-	loc_npc_lbl.text = "Na miejscu: %s" % loc["npc"]
-	loc_desc_lbl.text = loc["desc"]
+	var lid: StringName = loc["id"]
+	loc_title.text = "%s  (%s)" % [String(loc["name"]).to_upper(), String(loc.get("zone", ""))]
+	loc_desc_lbl.text = String(loc["desc"])
 	loc_portrait.texture = load(loc["portrait"]) as Texture2D
+
+	# Obecni mieszkańcy i ich relacje
+	var res_here := GameState.relationships.get_residents_at_location(lid)
+	if not res_here.is_empty():
+		var parts: PackedStringArray = []
+		for rp in res_here:
+			var rid: StringName = rp["id"]
+			parts.append("%s (%d/100 – %s)" % [rp["name"], GameState.relationships.get_npc_affinity(rid), GameState.relationships.get_npc_relation_label(rid)])
+		loc_npc_lbl.text = "Obecni mieszkańcy: " + ", ".join(parts)
+		loc_portrait.texture = load(res_here[0]["portrait"]) as Texture2D
+	else:
+		loc_npc_lbl.text = "Obecni mieszkańcy: spokojny ruch osiedlowy"
+
+	# Aktualna sytuacja lokacji
+	loc_situation_lbl.text = _build_location_situation(lid)
 
 	for ch in loc_actions_box.get_children():
 		loc_actions_box.remove_child(ch)
 		ch.queue_free()
 
-	var lid: StringName = loc["id"]
-
-	# 1. Misje w tej lokacji (z pieczątką ZAŁATWIONE / NIEZAŁATWIONE i awaryjnym zamknięciem)
+	# 1. Prawdziwe misje w tej lokacji
 	for m in GameState.missions.get_missions_at_location(lid):
 		var status := GameState.missions.get_status(m.id)
-		var main_prefix := "[GŁÓWNE] " if m.is_main else "[OPCJ.] "
+		var main_prefix := "[MISJA GŁÓWNA] " if m.is_main else "[MISJA OPCJONALNA] "
 		if status == &"available":
 			var btn := Button.new()
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			btn.add_theme_font_size_override("font_size", 8)
 			var assigned_names: PackedStringArray = []
 			var has_spec := false
@@ -517,17 +767,17 @@ func _open_location(loc: Dictionary) -> void:
 					has_spec = true
 			var crew_txt := ", ".join(assigned_names) if not assigned_names.is_empty() else "BRAK SKŁADU (trudniej!)"
 			var warn := "" if has_spec else " [brak specjalisty]"
-			btn.text = "► %s%s (%d AP)%s\n   Skład: %s — %s" % [main_prefix, m.title, m.action_cost, warn, crew_txt, m.summary]
+			var b_hint := (" · Stan Tech. %+d/%d" % [m.building_condition_reward, m.building_condition_penalty]) if m.building_condition_reward != 0 else ""
+			btn.text = "► %s%s (%d AP)%s\n   Skład: %s%s — %s" % [main_prefix, m.title, m.action_cost, warn, crew_txt, b_hint, m.summary]
 			ThemeBuilder.style_primary_action_button(btn)
 			btn.disabled = GameState.day_ap < m.action_cost
 			btn.pressed.connect(_start_mission.bind(m))
 			loc_actions_box.add_child(btn)
 
-			# Opcja jawnego zamknięcia zadania jako porażki (brak softlocku!)
 			var forfeit_btn := Button.new()
 			forfeit_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			forfeit_btn.add_theme_font_size_override("font_size", 7)
-			forfeit_btn.text = "   [Odstąp / Zamknij jako NIEZAŁATWIONE (0 AP — kara Zaufania i Rywala)]"
+			forfeit_btn.text = "   [Odstąp / Zamknij jako NIEZAŁATWIONE (0 AP — konsekwencje dla Zaufania i Stanu Tech.)]"
 			forfeit_btn.pressed.connect(_forfeit_mission_here.bind(m))
 			loc_actions_box.add_child(forfeit_btn)
 		else:
@@ -549,70 +799,128 @@ func _open_location(loc: Dictionary) -> void:
 			row.add_child(stamp)
 			loc_actions_box.add_child(row)
 
-	# 2. Aktywne wydarzenie w tej lokacji (z opcją rozwiązania LUB jawnego zamknięcia z konsekwencją)
+	# 2. Wydarzenie fabularne dnia (3 realne decyzje z konsekwencjami!)
 	if GameState.random_events.has_unresolved_event():
 		var ev := GameState.random_events.active_event
 		if StringName(ev.get("location_id", &"")) == lid:
-			var ev_btn := Button.new()
-			ev_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			ev_btn.add_theme_font_size_override("font_size", 8)
-			ThemeBuilder.style_alert_button(ev_btn)
-			ev_btn.text = "! WYDARZENIE DNIA (1 AP): %s\n   %s" % [ev.get("title", ""), ev.get("resolve_label", "")]
-			ev_btn.disabled = GameState.day_ap < 1
-			ev_btn.pressed.connect(_resolve_event_here)
-			loc_actions_box.add_child(ev_btn)
+			var ev_box := PanelContainer.new()
+			ev_box.add_theme_stylebox_override("panel", ThemeBuilder.make_cork_panel())
+			var ev_v := VBoxContainer.new()
+			ev_v.add_theme_constant_override("separation", 3)
+			ev_box.add_child(ev_v)
 
-			var dis_btn := Button.new()
-			dis_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			dis_btn.add_theme_font_size_override("font_size", 7)
-			dis_btn.text = "   [Zignoruj wydarzenie / Zamknij jako NIEZAŁATWIONE (0 AP — konsekwencje)]"
-			dis_btn.pressed.connect(_dismiss_event_here)
-			loc_actions_box.add_child(dis_btn)
+			var ev_hdr := Label.new()
+			ev_hdr.add_theme_font_size_override("font_size", 8)
+			ev_hdr.add_theme_color_override("font_color", Color("f2a89b"))
+			ev_hdr.text = "! WYDARZENIE FABULARNE DNIA: %s" % ev.get("title", "")
+			ev_v.add_child(ev_hdr)
 
-	# 3. Specjalne akcje Piwnicy (bazy Komitetu)
+			var ev_desc := Label.new()
+			ev_desc.add_theme_font_size_override("font_size", 7)
+			ev_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			ev_desc.text = String(ev.get("description", ""))
+			ev_v.add_child(ev_desc)
+
+			var choices: Array = ev.get("choices", [])
+			for idx in range(choices.size()):
+				var ch_dict: Dictionary = choices[idx]
+				var cbtn := Button.new()
+				cbtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+				cbtn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				cbtn.add_theme_font_size_override("font_size", 7)
+				cbtn.text = "► %s" % ch_dict.get("label", "Wybierz")
+				var ap_need := int(ch_dict.get("ap_cost", 1))
+				if ap_need > 0 and GameState.day_ap < ap_need:
+					cbtn.disabled = true
+				elif not bool(ch_dict.get("is_dismiss", false)):
+					ThemeBuilder.style_alert_button(cbtn)
+				cbtn.pressed.connect(_resolve_event_choice_here.bind(idx))
+				ev_v.add_child(cbtn)
+			loc_actions_box.add_child(ev_box)
+
+	# 3. Specjalne akcje Siedziby Komitetu – piwnicy LUB realne decyzje lokacyjne (ZERO pustych klik-nagród!)
 	if lid == &"cellar_hq":
 		var prep_btn := Button.new()
 		prep_btn.add_theme_font_size_override("font_size", 8)
-		prep_btn.text = "Stół w piwnicy (Przygotowania i zmiana składu, AP rano: %d/%d)" % [GameState.morning_ap, GameState.morning_ap_max]
+		prep_btn.text = "Stół w piwnicy (Przygotowania i przydział składu, AP rano: %d/%d)" % [GameState.morning_ap, GameState.morning_ap_max]
 		prep_btn.pressed.connect(func() -> void: GameManager.go_to_morning_planning())
 		loc_actions_box.add_child(prep_btn)
 
 		var save_here_btn := Button.new()
 		save_here_btn.add_theme_font_size_override("font_size", 8)
-		save_here_btn.text = "Archiwum Komitetu — Zapisz stan gry (Teczki 1–3)"
+		save_here_btn.text = "Archiwum Komitetu — Zapisz stan kampanii (Teczki 1–3)"
 		save_here_btn.pressed.connect(_open_save_modal)
 		loc_actions_box.add_child(save_here_btn)
 
 		var com_btn := Button.new()
 		com_btn.add_theme_font_size_override("font_size", 8)
-		com_btn.text = "Kartoteka Komitetu (5 członków, XP, poziomy i statusy)"
+		com_btn.text = "Kartoteka Komitetu (5 członków, poziomy XP i statusy)"
 		com_btn.pressed.connect(_open_committee_modal)
 		loc_actions_box.add_child(com_btn)
 
 		var up_btn := Button.new()
 		up_btn.add_theme_font_size_override("font_size", 8)
-		up_btn.text = "Rozwój osiedla (ulepszenia piwnicy i warsztatu)"
+		up_btn.text = "Rozwój osiedla (ulepszenia piwnicy, warsztatu i bloku)"
 		up_btn.pressed.connect(_open_upgrades_modal)
 		loc_actions_box.add_child(up_btn)
 	else:
-		var side_lbl: String = loc.get("side_label", "")
-		if side_lbl != "":
-			var side_btn := Button.new()
-			side_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			side_btn.add_theme_font_size_override("font_size", 8)
+		var dec := GameState.random_events.get_location_decision(lid)
+		if not dec.is_empty():
 			if GameState.visited_side_actions.has(lid):
-				side_btn.text = "✓ ZAŁATWIONE — dzisiejsza akcja lokalna wykonana"
-				side_btn.disabled = true
+				var done_lbl := Label.new()
+				done_lbl.add_theme_font_size_override("font_size", 7)
+				done_lbl.add_theme_color_override("font_color", Palette.PATIENCE_HIGH)
+				done_lbl.text = "✓ Dzisiejsza sprawa decyzyjna w tym miejscu została już rozstrzygnięta."
+				loc_actions_box.add_child(done_lbl)
 			else:
-				side_btn.text = "• Akcja na miejscu (1 AP): %s" % side_lbl
-				side_btn.disabled = GameState.day_ap < 1
-				side_btn.pressed.connect(_do_side_action.bind(lid))
-			loc_actions_box.add_child(side_btn)
+				var d_hdr := Label.new()
+				d_hdr.add_theme_font_size_override("font_size", 7)
+				d_hdr.add_theme_color_override("font_color", Palette.CREAM)
+				d_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				d_hdr.text = "SPRAWA NA MIEJSCU: " + String(dec.get("prompt", ""))
+				loc_actions_box.add_child(d_hdr)
+				var d_choices: Array = dec.get("choices", [])
+				for c_idx in range(d_choices.size()):
+					var ch_d: Dictionary = d_choices[c_idx]
+					var dbtn := Button.new()
+					dbtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+					dbtn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					dbtn.add_theme_font_size_override("font_size", 7)
+					dbtn.text = "• %s" % ch_d.get("label", "")
+					dbtn.disabled = GameState.day_ap < 1
+					dbtn.pressed.connect(_do_location_decision.bind(lid, c_idx))
+					loc_actions_box.add_child(dbtn)
+		elif loc_actions_box.get_child_count() == 0:
+			var calm := Label.new()
+			calm.add_theme_font_size_override("font_size", 7)
+			calm.add_theme_color_override("font_color", Color("b5b2a6"))
+			calm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			calm.text = "Spokojny zakątek osiedla — obserwuj tutejsze życie mieszkańców i scenki z 1984 roku. Brak otwartych zadań."
+			loc_actions_box.add_child(calm)
+
+
+func _build_location_situation(lid: StringName) -> String:
+	var bits: PackedStringArray = []
+	if lid in [&"block_flats", &"cellar_hq", &"boiler_house"]:
+		bits.append("Stan Techniczny Budynku: %d/100 (%s)" % [GameState.building_condition, GameState.get_building_condition_tier()])
+	if lid == &"block_flats":
+		bits.append("♪ W mieszkaniu Babci gra radio Unitra")
+	elif lid in [&"cellar_hq", &"repair_point", &"milk_bar", &"grocery_shop"]:
+		bits.append("♪ Odbiornik Radia Unitra na miejscu")
+	if lid == &"rival_block":
+		bits.append("Wpływy Bloku nr 16: %d/100 (%s)" % [GameState.relationships.rival_influence, GameState.relationships.get_rival_status_text()])
+	if GameState.random_events.has_unresolved_event():
+		var ev := GameState.random_events.active_event
+		if StringName(ev.get("location_id", &"")) == lid:
+			bits.append("PILNE: %s" % ev.get("title", ""))
+	if bits.is_empty():
+		bits.append("Pogoda: %s · Pora dnia: %s" % [GameState.weather.get_name_pl(), GameState.time_of_day.get_name_pl()])
+	return "Aktualna sytuacja: " + " | ".join(bits)
 
 
 func _start_mission(mission: MissionData) -> void:
 	if not GameManager.launch_mission(mission):
-		_show_toast("Nie można uruchomić misji (brak Punktów Dnia lub już rozliczona).")
+		_show_toast("Nie można uruchomić misji (brak Punktów Akcji lub już rozliczona).")
 
 
 func _forfeit_mission_here(mission: MissionData) -> void:
@@ -624,29 +932,20 @@ func _forfeit_mission_here(mission: MissionData) -> void:
 	_refresh()
 
 
-func _resolve_event_here() -> void:
+func _resolve_event_choice_here(choice_idx: int) -> void:
 	if AudioManager != null:
 		AudioManager.play_stamp()
-	var res := GameState.resolve_random_event()
+	var res := GameState.resolve_random_event_choice(choice_idx)
 	_show_toast(res.get("message", ""))
 	if res.get("ok", false):
 		loc_overlay.visible = false
 	_refresh()
 
 
-func _dismiss_event_here() -> void:
-	if AudioManager != null:
-		AudioManager.play_stamp()
-	var res := GameState.dismiss_random_event()
-	_show_toast(res.get("message", ""))
-	loc_overlay.visible = false
-	_refresh()
-
-
-func _do_side_action(loc_id: StringName) -> void:
+func _do_location_decision(loc_id: StringName, choice_idx: int) -> void:
 	if AudioManager != null:
 		AudioManager.play_click()
-	var res := GameState.perform_location_side_action(loc_id)
+	var res := GameState.resolve_location_decision(loc_id, choice_idx)
 	_show_toast(res.get("message", ""))
 	if res.get("ok", false):
 		loc_overlay.visible = false
@@ -659,15 +958,78 @@ func _on_event_btn_pressed() -> void:
 	var target_id := StringName(GameState.random_events.active_event.get("location_id", &""))
 	for loc in LOCATIONS:
 		if loc["id"] == target_id:
+			focus_camera_on(loc["pos"], true)
 			_open_location(loc)
 			return
 
 
-func _open_committee_modal() -> void:
+## NOWY MODAL v0.4: Kartoteka 8 mieszkańców osiedla (historie, harmonogramy, relacje i skutki!).
+func _open_residents_modal() -> void:
+	if AudioManager != null:
+		AudioManager.play_click()
 	loc_overlay.visible = false
 	modal_overlay.visible = true
 	ThemeBuilder.animate_document_open(modal_panel)
-	modal_title.text = "KARTOTEKA KOMITETU (5 CZŁONKÓW · XP I STATUSY)"
+	modal_title.text = "KARTOTEKA MIESZKAŃCÓW OSIEDLA (8 HISTORII I RELACJI · ROK 1984)"
+	for ch in modal_content.get_children():
+		modal_content.remove_child(ch)
+		ch.queue_free()
+
+	for rid in RelationshipSystem.RESIDENTS_CATALOG:
+		var prof: Dictionary = RelationshipSystem.RESIDENTS_CATALOG[rid]
+		var aff := GameState.relationships.get_npc_affinity(rid)
+		var rel_lbl := GameState.relationships.get_npc_relation_label(rid)
+
+		var panel := PanelContainer.new()
+		panel.add_theme_stylebox_override("panel", ThemeBuilder.make_metal_panel(Palette.UI_PANEL_LIGHT))
+		var hbox := HBoxContainer.new()
+		hbox.add_theme_constant_override("separation", 6)
+		panel.add_child(hbox)
+
+		var pic := TextureRect.new()
+		pic.custom_minimum_size = Vector2(36, 36)
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.texture = load(prof["portrait"]) as Texture2D
+		hbox.add_child(pic)
+
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_theme_constant_override("separation", 1)
+		hbox.add_child(col)
+
+		var head := Label.new()
+		head.add_theme_font_size_override("font_size", 8)
+		head.add_theme_color_override("font_color", Palette.AMBER_LAMP)
+		head.text = "%s (%s) · %s · Relacja: %d/100 (%s)" % [
+			prof["name"], prof["age"], prof["home_label"], aff, rel_lbl.to_upper()
+		]
+		col.add_child(head)
+
+		var body := Label.new()
+		body.add_theme_font_size_override("font_size", 7)
+		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		body.text = "%s\nHarmonogram: %s · Sprawa: %s\nPowiązania: %s" % [
+			prof["character"], prof["schedule"], prof["problem"], prof["ties"]
+		]
+		col.add_child(body)
+
+		var eff := Label.new()
+		eff.add_theme_font_size_override("font_size", 7)
+		eff.add_theme_color_override("font_color", Color("9cd184"))
+		eff.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		eff.text = "Skutek w rozgrywce: %s" % prof["effect_hint"]
+		col.add_child(eff)
+
+		modal_content.add_child(panel)
+
+
+func _open_committee_modal() -> void:
+	if AudioManager != null:
+		AudioManager.play_click()
+	loc_overlay.visible = false
+	modal_overlay.visible = true
+	ThemeBuilder.animate_document_open(modal_panel)
+	modal_title.text = "KARTOTEKA KOMITETU (5 CZŁONKÓW · XP I STATUSY · ROK 1984)"
 	for ch in modal_content.get_children():
 		modal_content.remove_child(ch)
 		ch.queue_free()
@@ -725,6 +1087,8 @@ func _open_committee_modal() -> void:
 
 
 func _open_upgrades_modal() -> void:
+	if AudioManager != null:
+		AudioManager.play_click()
 	loc_overlay.visible = false
 	modal_overlay.visible = true
 	ThemeBuilder.animate_document_open(modal_panel)
@@ -787,6 +1151,8 @@ func _open_upgrades_modal() -> void:
 
 
 func _open_save_modal() -> void:
+	if AudioManager != null:
+		AudioManager.play_click()
 	loc_overlay.visible = false
 	modal_overlay.visible = true
 	ThemeBuilder.animate_document_open(modal_panel)
@@ -802,18 +1168,16 @@ func _open_save_modal() -> void:
 		btn.add_theme_font_size_override("font_size", 8)
 		if info.get("valid", false):
 			var meta: Dictionary = info.get("meta", {})
-			btn.text = "Zapisz w: %s  (nadpisze: %s, Zaufanie %d%%, %s)" % [
-				info["label"], meta.get("day_title", ""), int(meta.get("trust", 50)), info.get("saved_at", "")
+			btn.text = "Zapisz w: %s  [obecnie: %s, Stan Tech. %d%%, %s]" % [
+				info["label"], meta.get("day_title", ""), int(meta.get("building", 52)), info.get("saved_at", "")
 			]
-		elif info.get("exists", false):
-			btn.text = "Zapisz w: %s  (uszkodzony plik — nadpisz)" % info["label"]
 		else:
 			btn.text = "Zapisz w: %s  (pusta teczka)" % info["label"]
 		btn.pressed.connect(func() -> void:
 			AudioManager.play_stamp()
 			var res := SaveSystem.save_to_slot(slot_id)
 			_show_toast(res.get("message", ""))
-			_open_save_modal()
+			modal_overlay.visible = false
 		)
 		modal_content.add_child(btn)
 
@@ -823,5 +1187,13 @@ func _show_toast(msg: String) -> void:
 		return
 	toast_lbl.text = msg
 	toast_panel.visible = true
-	ThemeBuilder.animate_document_open(toast_panel)
-	_toast_timer = 5.5
+	_toast_timer = 4.2
+
+
+## Pomocnicze do automatycznego testu weryfikacji braku skrótów w UI.
+func get_all_pin_texts() -> Array[String]:
+	var out: Array[String] = []
+	for lid in _pin_buttons:
+		var btn: Button = _pin_buttons[lid]
+		out.append(btn.text)
+	return out

@@ -50,21 +50,22 @@ func _ready() -> void:
 
 func _setup_speakers() -> void:
 	if scenario_id == &"rival_committee":
-		title_lbl.text = "SPÓR Z KOMITETEM Z BLOKU 16"
+		title_lbl.text = "SPÓR Z KOMITETEM Z BLOKU NR 16"
 		left_portrait.texture = load("res://assets/portraits/rival.png") as Texture2D
-		left_name.text = "Rywal z Bloku 16"
+		left_name.text = "Rywal z Bloku nr 16"
 		right_portrait.texture = load("res://assets/portraits/manager.png") as Texture2D
-		right_name.text = "Kierowniczka sklepu"
-		tension = 65
-		mood = 35
+		right_name.text = "Kierowniczka Jadwiga"
+		tension = 65 - (8 if GameState.relationships.get_npc_affinity(&"jadwiga") >= 65 else 0)
+		mood = 35 + (8 if GameState.relationships.get_npc_affinity(&"jadwiga") >= 65 else 0)
 	else:
 		title_lbl.text = "KONFLIKT SĄSIEDZKI: SĄSIAD ZZA ŚCIANY"
 		left_portrait.texture = load("res://assets/portraits/resident_zdzislaw.png") as Texture2D
 		left_name.text = "Pan Zdzisław (m. 12)"
 		right_portrait.texture = load("res://assets/portraits/resident_mietek.png") as Texture2D
 		right_name.text = "Pan Mietek (m. 14)"
-		tension = 60
-		mood = 40
+		var rel_bonus := 8 if (GameState.relationships.get_npc_affinity(&"mietek") >= 60 or GameState.relationships.get_npc_affinity(&"zdzislaw") >= 60) else 0
+		tension = 60 - rel_bonus
+		mood = 40 + rel_bonus
 
 
 func _build_mediator_bar() -> void:
@@ -337,6 +338,11 @@ func _conclude_conflict(last_reply: String) -> void:
 		"mediator": mediator_id,
 	}
 	var res := GameState.complete_active_mission(victory, headline, details)
+	if scenario_id == &"rival_committee":
+		GameState.relationships.change_npc_affinity(&"jadwiga", 10 if victory else -8, "Spór pod sklepem")
+	else:
+		GameState.relationships.change_npc_affinity(&"mietek", 8 if victory else -6, "Mediacja sąsiedzka")
+		GameState.relationships.change_npc_affinity(&"zdzislaw", 8 if victory else -6, "Mediacja sąsiedzka")
 	AudioManager.play_stamp()
 
 	speaker_lbl.text = headline

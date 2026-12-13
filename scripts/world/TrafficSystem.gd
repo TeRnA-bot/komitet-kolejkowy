@@ -1,13 +1,12 @@
 class_name TrafficSystem
 extends Node2D
-## Realistyczny system ruchu ulicznego z roku 1984 (v0.3).
-## - Prawdziwe trasy Path2D/Curve2D dopasowane do jezdni mapy izometrycznej 2:1.
-## - Wyłącznie kierunkowe sprite'y izometryczne 3/4 z góry (NE/SW/NW/SE) — ZERO obracania płaskich sprite'ów!
-## - Rzadki ruch odpowiadający osiedlu PRL w 1984 r. (0 aut na starcie, zwykle 0–1 osobówka).
-## - Rozkładowe autobusy Jelcz PR110 i Ikarus 280 zatrzymujące się przy przystanku z obsługą pasażerów.
-## - Dostawy pod sklep (Żuk, Nysa 522, Star 200), pojazdy służb TYLKO przy wydarzeniach
-##   (Nysa MO, Fiat 125p karetka, Star straż pożarna, śmieciarka MPO) oraz rzadka furmanka konna na obrzeżu.
-## - Wspólny Y-sort (y_sort_enabled = true) oraz wsparcie wizualizacji tras w trybie debug.
+## Realistyczny system ruchu ulicznego z roku 1984 (v0.4 – mapa 1280 x 720).
+## - 8 precyzyjnie skalibrowanych tras Path2D/Curve2D wyznaczonych ze wzorów jezdni.
+## - Dedykowana trasa autobusowa (bus_lane_sw) z wjazdem w poszerzoną zatokę przystankową
+##   — 100% kół na asfalcie (weryfikowane matematycznie na masce asfaltu!).
+## - ZERO obracania płaskich sprite'ów (wyłącznie kierunkowe sprite'y 3/4 NE/SW/NW/SE).
+## - Rzadki ruch 1984, autobusy Jelcz PR110 i Ikarus 280, dostawy pod Sklep mięsny,
+##   służby wyłącznie przy wydarzeniach oraz furmanka konna na polnej drodze przy Targowisku.
 
 signal delivery_truck_arrived(kind: String)
 signal bus_arrived_at_stop(stop_pos: Vector2, bus_kind: String)
@@ -15,94 +14,135 @@ signal bus_departed_stop(bus_kind: String)
 signal service_vehicle_arrived(kind: String, pos: Vector2)
 signal service_vehicle_departed(kind: String)
 
-const BUS_STOP_POINT := Vector2(374, 261)
-const SHOP_DELIVERY_STOP := Vector2(536, 144)
-const GARAGE_SERVICE_STOP := Vector2(186, 246)
-const STREET_SERVICE_STOP := Vector2(468, 215)
-const CART_REST_POINT := Vector2(176, 252)
+const BUS_STOP_POINT := Vector2(585, 474)
+const SHOP_DELIVERY_STOP := Vector2(872, 326)
+const GARAGE_SERVICE_STOP := Vector2(360, 530)
+const STREET_SERVICE_STOP := Vector2(705, 422)
+const CART_REST_POINT := Vector2(1156, 612)
 
-## Węzły ścieżek (współrzędne MapWorld 640x290 skalibrowane co do piksela do asfaltu)
+## Precyzyjne punkty środków pasów ruchu (zgodne ze wzorami generate_v04_estate_map.py!)
+## Główna aleja: y_main(x) = 470 - 0.5*(x - 640); asfalt ±30 px; zatoka x=510..650 do -46 px.
 const LANE_SW_PTS: Array[Vector2] = [
-	Vector2(674, 114),
-	Vector2(576, 162),
-	Vector2(516, 192),
-	Vector2(448, 226),
-	Vector2(374, 261),
-	Vector2(308, 294),
-	Vector2(256, 320),
+	Vector2(1310, 120),
+	Vector2(1100, 225),
+	Vector2(900, 325),
+	Vector2(740, 405),
+	Vector2(585, 482),
+	Vector2(430, 560),
+	Vector2(220, 665),
+	Vector2(70, 740),
+]
+
+## Osobna trasa autobusowa z płynnym zjazdem w poszerzoną zatokę przystankową (x=510..650)
+const BUS_LANE_SW_PTS: Array[Vector2] = [
+	Vector2(1310, 120),
+	Vector2(1100, 225),
+	Vector2(900, 325),
+	Vector2(740, 405),
+	Vector2(660, 445),
+	Vector2(620, 458),
+	Vector2(585, 474),
+	Vector2(545, 496),
+	Vector2(500, 525),
+	Vector2(430, 560),
+	Vector2(220, 665),
+	Vector2(70, 740),
 ]
 
 const LANE_NE_PTS: Array[Vector2] = [
-	Vector2(298, 320),
-	Vector2(386, 276),
-	Vector2(464, 237),
-	Vector2(552, 193),
-	Vector2(610, 164),
-	Vector2(678, 130),
+	Vector2(100, 755),
+	Vector2(300, 655),
+	Vector2(520, 545),
+	Vector2(740, 435),
+	Vector2(960, 325),
+	Vector2(1160, 225),
+	Vector2(1310, 150),
 ]
 
+## Ulica poprzeczna NW <-> SE: y_cross(x) = 420 + 0.5*(x - 740); pasy ±12 px
+const CROSS_SE_PTS: Array[Vector2] = [
+	Vector2(-30, 47),
+	Vector2(200, 162),
+	Vector2(460, 292),
+	Vector2(740, 432),
+	Vector2(960, 542),
+	Vector2(1180, 652),
+	Vector2(1310, 717),
+]
+
+const CROSS_NW_PTS: Array[Vector2] = [
+	Vector2(1310, 693),
+	Vector2(1180, 628),
+	Vector2(960, 518),
+	Vector2(740, 408),
+	Vector2(460, 268),
+	Vector2(200, 138),
+	Vector2(-30, 23),
+]
+
+## Zjazd dostawczy pod Sklep mięsny (zatoka x=835..915, y_main-44..y_main-16)
 const DELIVERY_SHOP_PTS: Array[Vector2] = [
-	Vector2(674, 114),
-	Vector2(576, 162),
-	Vector2(554, 152),
-	Vector2(536, 144),
+	Vector2(1310, 120),
+	Vector2(1060, 245),
+	Vector2(915, 317),
+	Vector2(892, 322),
+	Vector2(872, 326),
 ]
 
+## Podjazd służb/śmieciarki MPO w drogę garażowo-warsztatową (y_garage = 575 + 0.5*(x-430))
 const SERVICE_GARAGE_PTS: Array[Vector2] = [
-	Vector2(674, 114),
-	Vector2(576, 162),
-	Vector2(448, 226),
-	Vector2(374, 261),
-	Vector2(308, 294),
-	Vector2(264, 286),
-	Vector2(218, 262),
-	Vector2(186, 246),
+	Vector2(1310, 120),
+	Vector2(900, 325),
+	Vector2(740, 405),
+	Vector2(585, 482),
+	Vector2(430, 560),
+	Vector2(396, 548),
+	Vector2(360, 530),
 ]
 
+## Gruntowa droga obrzeżna przy Targowisku na obrzeżach (wyłącznie furmanka!)
 const HORSE_CART_PTS: Array[Vector2] = [
-	Vector2(302, 314),
-	Vector2(258, 284),
-	Vector2(206, 256),
-	Vector2(176, 252),
-	Vector2(138, 268),
-	Vector2(88, 306),
+	Vector2(930, 725),
+	Vector2(1050, 665),
+	Vector2(1156, 612),
+	Vector2(1235, 572),
+	Vector2(1315, 532),
 ]
 
-## Konfiguracja modeli roku 1984
 const VEHICLE_SPECS := {
-	"fiat126p": {"speed": 42.0, "frames": 1, "weight": 40, "role": "car", "sound": &"veh_maluch", "anchor_y": 21.0},
-	"fiat125p": {"speed": 45.0, "frames": 1, "weight": 28, "role": "car", "sound": &"veh_fiat125p", "anchor_y": 24.0},
-	"polonez": {"speed": 46.0, "frames": 1, "weight": 16, "role": "car", "sound": &"veh_polonez", "anchor_y": 24.0},
-	"syrena": {"speed": 36.0, "frames": 1, "weight": 6, "role": "car", "sound": &"veh_syrena", "anchor_y": 24.0},
-	"zuk": {"speed": 34.0, "frames": 1, "weight": 6, "role": "van", "sound": &"veh_zuk", "anchor_y": 27.0},
-	"nysa": {"speed": 35.0, "frames": 1, "weight": 4, "role": "van", "sound": &"veh_nysa", "anchor_y": 27.0},
-	"star200": {"speed": 28.0, "frames": 1, "weight": 0, "role": "delivery", "sound": &"veh_star", "anchor_y": 32.0},
-	"jelcz_pr110": {"speed": 26.0, "frames": 2, "weight": 0, "role": "bus", "sound": &"veh_jelcz", "anchor_y": 38.0},
-	"ikarus_280": {"speed": 24.0, "frames": 2, "weight": 0, "role": "bus", "sound": &"veh_ikarus", "anchor_y": 46.0},
-	"nysa_mo": {"speed": 38.0, "frames": 2, "weight": 0, "role": "service", "sound": &"veh_nysa", "anchor_y": 27.0},
-	"fiat125p_karetka": {"speed": 42.0, "frames": 2, "weight": 0, "role": "service", "sound": &"veh_fiat125p", "anchor_y": 24.0},
-	"star_straz": {"speed": 32.0, "frames": 2, "weight": 0, "role": "service", "sound": &"veh_star", "anchor_y": 32.0},
-	"smieciarka_mpo": {"speed": 23.0, "frames": 1, "weight": 0, "role": "service", "sound": &"veh_star", "anchor_y": 32.0},
-	"horse_cart": {"speed": 13.5, "frames": 4, "weight": 0, "role": "cart", "sound": &"veh_horse_cart", "anchor_y": 34.0},
+	"fiat126p": {"speed": 46.0, "frames": 1, "weight": 40, "role": "car", "sound": &"veh_maluch", "anchor_y": 21.0},
+	"fiat125p": {"speed": 50.0, "frames": 1, "weight": 28, "role": "car", "sound": &"veh_fiat125p", "anchor_y": 24.0},
+	"polonez": {"speed": 52.0, "frames": 1, "weight": 16, "role": "car", "sound": &"veh_polonez", "anchor_y": 24.0},
+	"syrena": {"speed": 40.0, "frames": 1, "weight": 6, "role": "car", "sound": &"veh_syrena", "anchor_y": 24.0},
+	"zuk": {"speed": 38.0, "frames": 1, "weight": 6, "role": "van", "sound": &"veh_zuk", "anchor_y": 28.0},
+	"nysa": {"speed": 40.0, "frames": 1, "weight": 4, "role": "van", "sound": &"veh_nysa", "anchor_y": 28.0},
+	"star200": {"speed": 32.0, "frames": 1, "weight": 0, "role": "delivery", "sound": &"veh_star", "anchor_y": 33.0},
+	"jelcz_pr110": {"speed": 30.0, "frames": 2, "weight": 0, "role": "bus", "sound": &"veh_jelcz", "anchor_y": 40.0},
+	"ikarus_280": {"speed": 28.0, "frames": 2, "weight": 0, "role": "bus", "sound": &"veh_ikarus", "anchor_y": 48.0},
+	"nysa_mo": {"speed": 44.0, "frames": 2, "weight": 0, "role": "service", "sound": &"veh_nysa", "anchor_y": 28.0},
+	"fiat125p_karetka": {"speed": 48.0, "frames": 2, "weight": 0, "role": "service", "sound": &"veh_fiat125p", "anchor_y": 24.0},
+	"star_straz": {"speed": 36.0, "frames": 2, "weight": 0, "role": "service", "sound": &"veh_star", "anchor_y": 33.0},
+	"smieciarka_mpo": {"speed": 26.0, "frames": 1, "weight": 0, "role": "service", "sound": &"veh_star", "anchor_y": 33.0},
+	"horse_cart": {"speed": 15.0, "frames": 4, "weight": 0, "role": "cart", "sound": &"veh_horse_cart", "anchor_y": 35.0},
 }
 
-var _paths: Dictionary = {}      # path_name -> Path2D
-var _textures: Dictionary = {}   # "model_dir" -> Texture2D
+var _paths: Dictionary = {}
+var _textures: Dictionary = {}
 var _vehicles: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 
-var _car_spawn_timer := 5.5      # 0 aut na samym starcie — pierwsze dopiero po chwili!
-var _bus_schedule_timer := 14.0  # Rozkładowy autobus
-var _cart_cooldown := 65.0       # Furmanka jako bardzo rzadkie wydarzenie
+var _car_spawn_timer := 6.0
+var _bus_schedule_timer := 15.0
+var _cart_cooldown := 55.0
 
 var delivery_active := false
 var _delivery_vehicle_ref: Dictionary = {}
 var _delivery_kind := "zuk"
 
-var time_traffic_mult := 1.0     # Zależność od pory dnia (wieczorem mniejszy ruch)
-var weather_speed_mult := 1.0    # Deszcz/śnieg spowalniają pojazdy
-var headlights_alpha := 0.0      # Wieczorem reflektory
-var traffic_density := 1         # 0 = bardzo rzadki, 1 = realistyczny 1984, 2 = wzmożony
+var time_traffic_mult := 1.0
+var weather_speed_mult := 1.0
+var headlights_alpha := 0.0
+var traffic_density := 1
 var debug_paths := false
 
 
@@ -116,7 +156,10 @@ func _ready() -> void:
 
 func _build_paths() -> void:
 	_create_path(&"lane_sw", LANE_SW_PTS)
+	_create_path(&"bus_lane_sw", BUS_LANE_SW_PTS)
 	_create_path(&"lane_ne", LANE_NE_PTS)
+	_create_path(&"cross_se", CROSS_SE_PTS)
+	_create_path(&"cross_nw", CROSS_NW_PTS)
 	_create_path(&"delivery_shop", DELIVERY_SHOP_PTS)
 	_create_path(&"service_garage", SERVICE_GARAGE_PTS)
 	_create_path(&"horse_cart", HORSE_CART_PTS)
@@ -174,11 +217,9 @@ func set_delivery_active(active: bool, truck_kind: String = "zuk") -> void:
 		_delivery_vehicle_ref = {}
 
 
-## Uruchamia pojazd służb (Nysa MO, karetka, straż, MPO) wyłącznie przy odpowiednim wydarzeniu!
 func spawn_service_vehicle(kind: String, stop_at_garage: bool = false, stay_seconds: float = 16.0) -> Dictionary:
 	if not VEHICLE_SPECS.has(kind):
 		return {}
-	# Unikaj duplikowania tego samego pojazdu służb na mapie
 	for v in _vehicles:
 		if String(v.get("kind", "")) == kind:
 			return v
@@ -196,20 +237,18 @@ func spawn_service_vehicle(kind: String, stop_at_garage: bool = false, stay_seco
 	return veh
 
 
-## Okazjonalna furmanka konna na obrzeżu osiedla (może też być wywołana przez system scenek).
 func spawn_horse_cart() -> Dictionary:
 	for v in _vehicles:
 		if String(v.get("kind", "")) == "horse_cart":
 			return v
-	_cart_cooldown = _rng.randf_range(85.0, 140.0)
+	_cart_cooldown = _rng.randf_range(75.0, 125.0)
 	return _spawn_on_path("horse_cart", &"horse_cart", {
 		"stop_point": CART_REST_POINT,
-		"stop_duration": _rng.randf_range(4.5, 8.0),
+		"stop_duration": _rng.randf_range(5.0, 9.0),
 		"is_cart": true,
 	})
 
 
-## Wymusza natychmiastowy przyjazd autobusu (np. do testów lub rozkładu porannego).
 func spawn_scheduled_bus(kind: String = "") -> Dictionary:
 	for v in _vehicles:
 		if String(v.get("role", "")) == "bus":
@@ -217,10 +256,10 @@ func spawn_scheduled_bus(kind: String = "") -> Dictionary:
 	var bus_kind := kind
 	if bus_kind == "" or not VEHICLE_SPECS.has(bus_kind):
 		bus_kind = "jelcz_pr110" if _rng.randf() < 0.65 else "ikarus_280"
-	_bus_schedule_timer = _rng.randf_range(34.0, 52.0)
-	return _spawn_on_path(bus_kind, &"lane_sw", {
+	_bus_schedule_timer = _rng.randf_range(34.0, 50.0)
+	return _spawn_on_path(bus_kind, &"bus_lane_sw", {
 		"stop_point": BUS_STOP_POINT,
-		"stop_duration": 4.2,
+		"stop_duration": 4.4,
 		"is_bus": true,
 	})
 
@@ -243,7 +282,7 @@ func get_path_node(path_id: StringName) -> Path2D:
 	return _paths.get(path_id) as Path2D
 
 
-func is_vehicle_near(point: Vector2, radius: float = 34.0) -> bool:
+func is_vehicle_near(point: Vector2, radius: float = 42.0) -> bool:
 	for v in _vehicles:
 		var pos: Vector2 = v.get("pos", Vector2(-999, -999))
 		if pos.distance_to(point) <= radius:
@@ -258,14 +297,65 @@ func has_bus_at_stop() -> bool:
 	return false
 
 
-func _pick_1984_car() -> String:
+## Weryfikuje wszystkie trasy asfaltowe (w tym szerokość kół autobusu!) względem binarnej maski asfaltu.
+func verify_asphalt_paths(mask_img: Image) -> Dictionary:
+	var asphalt_ids: Array[StringName] = [
+		&"lane_sw", &"bus_lane_sw", &"lane_ne", &"cross_se", &"cross_nw", &"delivery_shop", &"service_garage"
+	]
+	var total_samples := 0
+	var off_asphalt := 0
+	var details: Array[String] = []
+	var mw := mask_img.get_width()
+	var mh := mask_img.get_height()
+
+	for pid in asphalt_ids:
+		var p_node: Path2D = _paths.get(pid)
+		if p_node == null:
+			continue
+		var curve := p_node.curve
+		var clen := curve.get_baked_length()
+		var wheel_half_w := 8.0 if pid == &"bus_lane_sw" else 6.0
+		var steps := int(clen / 8.0)
+		for i in range(steps + 1):
+			var off := (float(i) / float(maxi(steps, 1))) * clen
+			var pt := curve.sample_baked(off)
+			if pt.x < 12.0 or pt.x >= mw - 12.0 or pt.y < 12.0 or pt.y >= mh - 12.0:
+				continue
+			# Sprawdź środek oraz lewą i prawą krawędź kół pojazdu!
+			var look := curve.sample_baked(minf(off + 4.0, clen))
+			var t := (look - pt).normalized()
+			var perp := Vector2(-t.y, t.x)
+			for side: float in [0.0, -wheel_half_w, wheel_half_w]:
+				var sample_p: Vector2 = pt + perp * side
+				var sx := clampi(int(round(sample_p.x)), 0, mw - 1)
+				var sy := clampi(int(round(sample_p.y)), 0, mh - 1)
+				total_samples += 1
+				if mask_img.get_pixel(sx, sy).r < 0.5:
+					off_asphalt += 1
+					if details.size() < 12:
+						details.append("%s @(%.0f,%.0f)" % [String(pid), sample_p.x, sample_p.y])
+	return {
+		"ok": off_asphalt == 0,
+		"checked": total_samples,
+		"total": total_samples,
+		"off": off_asphalt,
+		"off_samples": details,
+		"details": details,
+	}
+
+
+func _pick_1984_car(allow_cross_only: bool = false) -> String:
 	var total_w := 0
 	var pool: Array[String] = []
 	for k in VEHICLE_SPECS:
 		var w := int(VEHICLE_SPECS[k].get("weight", 0))
 		if w > 0:
+			if allow_cross_only and not _textures.has("%s_nw" % k):
+				continue
 			total_w += w
 			pool.append(k)
+	if pool.is_empty():
+		return "fiat126p"
 	var roll := _rng.randi_range(1, maxi(total_w, 1))
 	var acc := 0
 	for k in pool:
@@ -286,7 +376,6 @@ func _spawn_on_path(kind: String, path_id: StringName, opts: Dictionary = {}) ->
 	var next_pos := curve.sample_baked(minf(6.0, total_len))
 	var dir_code := _dir_from_tangent(next_pos - start_pos, kind)
 
-	# Własny węzeł Node2D w Y-sortowanym TrafficSystem (rotation ZAWSZE 0.0!)
 	var holder := Node2D.new()
 	holder.name = "Veh_%s_%d" % [kind, _rng.randi() % 9999]
 	holder.position = start_pos
@@ -303,7 +392,7 @@ func _spawn_on_path(kind: String, path_id: StringName, opts: Dictionary = {}) ->
 	var tex := _get_texture(kind, dir_code)
 	if tex != null:
 		spr.texture = tex
-		var anchor_y := float(spec.get("anchor_y", tex.get_height() * 0.72))
+		var anchor_y := float(spec.get("anchor_y", tex.get_height() * 0.78))
 		spr.offset = Vector2(0.0, tex.get_height() * 0.5 - anchor_y)
 	holder.add_child(spr)
 	add_child(holder)
@@ -324,13 +413,13 @@ func _spawn_on_path(kind: String, path_id: StringName, opts: Dictionary = {}) ->
 		"pos": start_pos,
 		"tangent": (next_pos - start_pos).normalized(),
 		"dir_code": dir_code,
-		"speed": float(spec.get("speed", 36.0)),
+		"speed": float(spec.get("speed", 40.0)),
 		"frames": frames,
 		"node": holder,
 		"sprite": spr,
 		"stop_offset": stop_offset,
 		"stop_duration": float(opts.get("stop_duration", 0.0)),
-		"stop_state": 0, # 0 = jedzie, 1 = stoi, 2 = po postoju
+		"stop_state": 0,
 		"stop_timer": 0.0,
 		"park_at_end": bool(opts.get("park_at_end", false)),
 		"reverse_exit": false,
@@ -353,10 +442,8 @@ func _get_texture(kind: String, dir_code: String) -> Texture2D:
 	var key := "%s_%s" % [kind, dir_code]
 	if _textures.has(key):
 		return _textures[key] as Texture2D
-	# Fallback kierunkowy dla modeli, które mają tylko główną parę NE/SW
 	var alt := "sw" if dir_code in ["sw", "nw"] else "ne"
-	var alt_key := "%s_%s" % [kind, alt]
-	return _textures.get(alt_key, null) as Texture2D
+	return _textures.get("%s_%s" % [kind, alt], null) as Texture2D
 
 
 func _dir_from_tangent(t: Vector2, kind: String) -> String:
@@ -382,28 +469,26 @@ func _process(delta: float) -> void:
 
 
 func _update_spawners(delta: float) -> void:
-	# Intensywność ruchu 1984: zwykle 0 lub 1 osobówka na ulicy, sporadycznie 2.
 	var density_mult := 0.55 if traffic_density == 0 else (1.0 if traffic_density == 1 else 1.65)
-	var max_cars := 1 if traffic_density == 0 else 2
+	var max_cars := 1 if traffic_density == 0 else (2 if traffic_density == 1 else 3)
 	var rate := density_mult * time_traffic_mult
 
 	_car_spawn_timer -= delta * rate
 	if _car_spawn_timer <= 0.0:
 		if get_active_regular_car_count() < max_cars:
-			var lane_id: StringName = &"lane_sw" if _rng.randf() < 0.5 else &"lane_ne"
-			if _lane_entry_clear(lane_id, 95.0):
-				var kind := _pick_1984_car()
-				_spawn_on_path(kind, lane_id)
-		var base_min := 14.0 if traffic_density <= 1 else 8.0
-		var base_max := 26.0 if traffic_density <= 1 else 15.0
+			var roll := _rng.randf()
+			var lane_id: StringName = &"lane_sw" if roll < 0.4 else (&"lane_ne" if roll < 0.8 else (&"cross_se" if roll < 0.9 else &"cross_nw"))
+			var cross_only := lane_id in [&"cross_se", &"cross_nw"]
+			if _lane_entry_clear(lane_id, 110.0):
+				_spawn_on_path(_pick_1984_car(cross_only), lane_id)
+		var base_min := 13.0 if traffic_density <= 1 else 7.5
+		var base_max := 24.0 if traffic_density <= 1 else 14.0
 		_car_spawn_timer = _rng.randf_range(base_min, base_max)
 
-	# Rozkładowy autobus (Jelcz PR110 / Ikarus 280)
 	_bus_schedule_timer -= delta * maxf(0.45, time_traffic_mult)
-	if _bus_schedule_timer <= 0.0 and _lane_entry_clear(&"lane_sw", 130.0):
+	if _bus_schedule_timer <= 0.0 and _lane_entry_clear(&"bus_lane_sw", 140.0):
 		spawn_scheduled_bus()
 
-	# Bardzo rzadka furmanka konna na obrzeżu (tylko w dzień/rano/popołudnie, nie w ulewie)
 	if headlights_alpha < 0.5 and weather_speed_mult >= 0.8:
 		_cart_cooldown -= delta
 		if _cart_cooldown <= 0.0:
@@ -416,7 +501,7 @@ func _lane_entry_clear(path_id: StringName, min_dist: float) -> bool:
 		return false
 	var entry_pt := p_node.curve.sample_baked(0.0)
 	for v in _vehicles:
-		if v["path_id"] == path_id and (v["pos"] as Vector2).distance_to(entry_pt) < min_dist:
+		if (v["pos"] as Vector2).distance_to(entry_pt) < min_dist:
 			return false
 	return true
 
@@ -432,11 +517,9 @@ func _update_vehicles(delta: float) -> void:
 		var speed: float = float(v["speed"]) * weather_speed_mult
 		v["anim_t"] = float(v["anim_t"]) + delta
 
-		# Animacja koguta służb
 		if bool(v["beacon_on"]) and int(v["frames"]) == 2:
 			spr.frame = 1 if fmod(float(v["anim_t"]), 0.5) < 0.25 else 0
 
-		# Obsługa postoju (przystanek autobusu / sklep / służby / furmanka)
 		var stop_off: float = float(v["stop_offset"])
 		var stop_state: int = int(v["stop_state"])
 		if stop_state == 0 and stop_off >= 0.0 and offset >= stop_off:
@@ -445,7 +528,7 @@ func _update_vehicles(delta: float) -> void:
 			v["stop_state"] = 1
 			v["stop_timer"] = float(v["stop_duration"])
 			if bool(v["is_bus"]):
-				spr.frame = 1 # Otwarte drzwi + rozświetlone wnętrze + kierunkowskaz
+				spr.frame = 1
 				bus_arrived_at_stop.emit(v["pos"], v["kind"])
 				if AudioManager != null:
 					AudioManager.play_bus_stop()
@@ -458,7 +541,6 @@ func _update_vehicles(delta: float) -> void:
 			continue
 
 		if stop_state == 1:
-			# Drobny wyjazd lub stały postój dostawy
 			if bool(v["park_at_end"]) and not bool(v.get("leaving", false)) and bool(v["notify_delivery"]):
 				keep.append(v)
 				continue
@@ -466,42 +548,40 @@ func _update_vehicles(delta: float) -> void:
 			if float(v["stop_timer"]) <= 0.0:
 				v["stop_state"] = 2
 				if bool(v["is_bus"]):
-					spr.frame = 0 # Zamknięcie drzwi i odjazd
+					spr.frame = 0
 					bus_departed_stop.emit(v["kind"])
 				elif bool(v["is_service"]) and bool(v["park_at_end"]):
 					v["reverse_exit"] = true
 			keep.append(v)
 			continue
 
-		# Zachowaj bezpieczny odstęp za pojazdem na tym samym pasie!
+		# Bezpieczny odstęp za innym pojazdem przed sobą
 		var blocked := false
 		if not bool(v["reverse_exit"]):
+			var my_pos: Vector2 = v["pos"]
+			var my_dir: Vector2 = v["tangent"]
 			for other in _vehicles:
-				if other == v or other["path_id"] != v["path_id"]:
+				if other == v:
 					continue
-				var gap := float(other["offset"]) - offset
-				var min_gap := 92.0 if (bool(v["is_bus"]) or bool(other["is_bus"])) else 56.0
-				if gap > 0.0 and gap < min_gap:
+				var rel: Vector2 = (other["pos"] as Vector2) - my_pos
+				var dist := rel.length()
+				var min_gap := 92.0 if (bool(v["is_bus"]) or bool(other["is_bus"])) else 62.0
+				if dist < min_gap and rel.normalized().dot(my_dir) > 0.65:
 					blocked = true
 					break
 		if blocked:
 			keep.append(v)
 			continue
 
-		# Łagodne hamowanie przed punktem zatrzymania
 		if stop_state == 0 and stop_off >= 0.0:
 			var rem := stop_off - offset
-			if rem > 0.0 and rem < 38.0:
-				speed *= clampf(rem / 38.0, 0.35, 1.0)
+			if rem > 0.0 and rem < 44.0:
+				speed *= clampf(rem / 44.0, 0.32, 1.0)
 
 		var step := speed * delta
-		if bool(v["reverse_exit"]):
-			offset -= step * 0.72
-		else:
-			offset += step
+		offset += -step * 0.72 if bool(v["reverse_exit"]) else step
 		v["offset"] = offset
 
-		# Koniec trasy — usuń węzeł
 		if (not bool(v["reverse_exit"]) and offset >= total_len) or (bool(v["reverse_exit"]) and offset <= 0.0):
 			if bool(v["is_service"]):
 				service_vehicle_departed.emit(v["kind"])
@@ -510,11 +590,9 @@ func _update_vehicles(delta: float) -> void:
 
 		var new_pos := curve.sample_baked(clampf(offset, 0.0, total_len))
 		var look_off := clampf(offset + (-4.0 if bool(v["reverse_exit"]) else 4.0), 0.0, total_len)
-		var look_pos := curve.sample_baked(look_off)
-		var tangent := (look_pos - new_pos)
+		var tangent := curve.sample_baked(look_off) - new_pos
 		if tangent.length_squared() > 0.001:
 			v["tangent"] = tangent.normalized()
-			# Przy cofaniu nie obracamy pojazdu tyłem do przodu, tylko gdy jedzie przodem aktualizujemy kierunek!
 			if not bool(v["reverse_exit"]):
 				var new_dir := _dir_from_tangent(tangent, v["kind"])
 				if new_dir != String(v["dir_code"]):
@@ -527,17 +605,15 @@ func _update_vehicles(delta: float) -> void:
 		holder.rotation = 0.0
 		spr.rotation = 0.0
 
-		# Animacja 4-klatkowego stępu konia i obrotu kół furmanki
 		if bool(v["is_cart"]) and int(v["frames"]) == 4:
 			spr.frame = int(float(v["anim_t"]) * 5.2) % 4
 			v["step_sfx_timer"] = float(v["step_sfx_timer"]) - delta
 			if float(v["step_sfx_timer"]) <= 0.0:
-				v["step_sfx_timer"] = 2.6
+				v["step_sfx_timer"] = 2.8
 				if AudioManager != null and AudioManager.has_method("play_vehicle_pass"):
 					AudioManager.play_vehicle_pass(&"veh_horse_cart", new_pos)
 
-		# Jednorazowy dźwięk przejazdu pojazdu po wejściu w kadr mapy
-		if not bool(v["sound_played"]) and not bool(v["is_cart"]) and new_pos.x > 60.0 and new_pos.x < 600.0 and new_pos.y > 40.0 and new_pos.y < 275.0:
+		if not bool(v["sound_played"]) and not bool(v["is_cart"]) and new_pos.x > 80.0 and new_pos.x < 1200.0 and new_pos.y > 60.0 and new_pos.y < 680.0:
 			v["sound_played"] = true
 			if AudioManager != null and AudioManager.has_method("play_vehicle_pass"):
 				AudioManager.play_vehicle_pass(v["sound_id"], new_pos)
@@ -548,7 +624,6 @@ func _update_vehicles(delta: float) -> void:
 
 
 func _draw() -> void:
-	# Wieczorne stożki reflektorów przed jadącymi pojazdami
 	if headlights_alpha > 0.15:
 		for v in _vehicles:
 			if bool(v["is_cart"]):
@@ -557,16 +632,14 @@ func _draw() -> void:
 			var t: Vector2 = v["tangent"]
 			var perp := Vector2(-t.y, t.x)
 			var head_start := pos + t * 14.0
-			var head_end := pos + t * 38.0
+			var head_end := pos + t * 40.0
 			var poly := PackedVector2Array([
 				head_start - perp * 4.0,
 				head_start + perp * 4.0,
 				head_end + perp * 11.0,
 				head_end - perp * 11.0,
 			])
-			draw_colored_polygon(poly, Color(1.0, 0.92, 0.65, 0.17 * headlights_alpha))
-
-	# Tryb debugowania ścieżek pojazdów (wywoływany także z DebugPathsOverlay na wierzchu)
+			draw_colored_polygon(poly, Color(1.0, 0.92, 0.65, 0.18 * headlights_alpha))
 	if debug_paths:
 		draw_debug_on(self)
 
@@ -574,10 +647,13 @@ func _draw() -> void:
 func draw_debug_on(canvas: CanvasItem) -> void:
 	var colors := {
 		&"lane_sw": Color(0.25, 0.85, 1.0, 0.85),
+		&"bus_lane_sw": Color(1.0, 0.55, 0.20, 0.95),
 		&"lane_ne": Color(0.35, 1.0, 0.55, 0.85),
-		&"delivery_shop": Color(1.0, 0.72, 0.25, 0.90),
+		&"cross_se": Color(0.55, 0.80, 1.0, 0.75),
+		&"cross_nw": Color(0.65, 1.0, 0.75, 0.75),
+		&"delivery_shop": Color(1.0, 0.82, 0.25, 0.90),
 		&"service_garage": Color(0.95, 0.35, 0.35, 0.85),
-		&"horse_cart": Color(0.82, 0.62, 0.35, 0.90),
+		&"horse_cart": Color(0.82, 0.62, 0.35, 0.95),
 	}
 	for pid in _paths:
 		var p_node: Path2D = _paths[pid]
@@ -588,20 +664,18 @@ func draw_debug_on(canvas: CanvasItem) -> void:
 		for i in range(p_node.curve.point_count):
 			canvas.draw_circle(p_node.curve.get_point_position(i), 2.5, col)
 
-	# Punkty zatrzymania
 	for pt_info in [
-		[BUS_STOP_POINT, "STOP:BUS"],
-		[SHOP_DELIVERY_STOP, "STOP:DOSTAWA"],
-		[GARAGE_SERVICE_STOP, "STOP:SLUZBY"],
-		[CART_REST_POINT, "STOP:WÓZ"],
+		[BUS_STOP_POINT, "PRZYSTANEK AUTOBUSOWY"],
+		[SHOP_DELIVERY_STOP, "ZATOKA DOSTAWCZA"],
+		[GARAGE_SERVICE_STOP, "POSTÓJ SŁUŻB"],
+		[CART_REST_POINT, "POSTÓJ FURMANKI"],
 	]:
 		var pt: Vector2 = pt_info[0]
-		canvas.draw_rect(Rect2(pt.x - 4, pt.y - 4, 8, 8), Color(1.0, 0.85, 0.2, 0.95), false, 1.0)
-		PixelArt.draw_text_centered(canvas, pt.x, pt.y - 7, pt_info[1], 6, Color(1.0, 0.9, 0.3))
+		canvas.draw_rect(Rect2(pt.x - 5, pt.y - 5, 10, 10), Color(1.0, 0.85, 0.2, 0.95), false, 1.0)
+		PixelArt.draw_text_centered(canvas, pt.x, pt.y - 8, pt_info[1], 6, Color(1.0, 0.9, 0.3))
 
-	# Kierunek jazdy aktywnych pojazdów
 	for v in _vehicles:
 		var pos: Vector2 = v["pos"]
 		var t: Vector2 = v["tangent"]
-		canvas.draw_line(pos, pos + t * 22.0, Color.YELLOW, 1.5)
-		PixelArt.draw_text_centered(canvas, pos.x, pos.y - 24, "%s[%s]" % [v["kind"], String(v["dir_code"]).to_upper()], 6, Color.WHITE)
+		canvas.draw_line(pos, pos + t * 24.0, Color.YELLOW, 1.5)
+		PixelArt.draw_text_centered(canvas, pos.x, pos.y - 26, "%s[%s]" % [v["kind"], String(v["dir_code"]).to_upper()], 6, Color.WHITE)

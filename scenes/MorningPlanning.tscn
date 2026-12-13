@@ -79,35 +79,35 @@ layout_mode = 2
 size_flags_horizontal = 3
 tooltip_text = "Telefon stacjonarny — sprawdź pogłoski o dostawach w dzielnicy"
 theme_override_font_sizes/font_size = 7
-text = "TEL: Telefon"
+text = "Telefon"
 
 [node name="RadioBtn" type="Button" parent="MainArea/LeftCol/CellarPropsBar"]
 layout_mode = 2
 size_flags_horizontal = 3
 tooltip_text = "Stare radio Unitra — wysłuchaj komunikatu pogodowego 1984"
 theme_override_font_sizes/font_size = 7
-text = "RAD: Radio"
+text = "Radio Unitra"
 
 [node name="ClockBtn" type="Button" parent="MainArea/LeftCol/CellarPropsBar"]
 layout_mode = 2
 size_flags_horizontal = 3
 tooltip_text = "Zegar ścienny — sprawdź plan dnia i wymagane akcje"
 theme_override_font_sizes/font_size = 7
-text = "ZEG: Zegar"
+text = "Zegar"
 
 [node name="WallMapBtn" type="Button" parent="MainArea/LeftCol/CellarPropsBar"]
 layout_mode = 2
 size_flags_horizontal = 3
 tooltip_text = "Mapa osiedla na ścianie — wyjdź bezpośrednio na osiedle"
 theme_override_font_sizes/font_size = 7
-text = "MAP: Mapa"
+text = "Mapa osiedla"
 
 [node name="BinderBtn" type="Button" parent="MainArea/LeftCol/CellarPropsBar"]
 layout_mode = 2
 size_flags_horizontal = 3
 tooltip_text = "Segregatory Komitetu — archiwum zapisów (Teczki 1–3)"
 theme_override_font_sizes/font_size = 7
-text = "ARC: Teczki"
+text = "Archiwum"
 
 [node name="EventBox" type="PanelContainer" parent="MainArea/LeftCol"]
 layout_mode = 2

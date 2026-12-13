@@ -3,7 +3,7 @@ extends Node
 ## Obsługuje 3 sloty ręczne + automatyczny zapis po zakończeniu dnia, wersjonowanie
 ## formatu, walidację spójności oraz bezpieczną obsługę brakujących/uszkodzonych plików.
 
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
 const MIN_COMPAT_VERSION := 2
 const SAVE_DIR := "user://saves"
 const AUTOSAVE_SLOT := "autosave"
@@ -47,6 +47,7 @@ func save_to_slot(slot_id: String) -> Dictionary:
 		"chapter_roman": GameState.campaign.get_chapter_info().get("roman", "I"),
 		"phase": String(GameState.current_phase),
 		"trust": GameState.relationships.resident_trust,
+		"building": GameState.building_condition,
 		"suspicion": roundi(GameState.suspicion),
 		"weather": GameState.weather.get_name_pl(),
 	}

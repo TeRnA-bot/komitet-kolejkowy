@@ -227,6 +227,8 @@ func _get_part_cost() -> int:
 	var cost := 1
 	if specialist_id == &"uncle":
 		cost = 0
+	if GameState.relationships.get_npc_affinity(&"mietek") >= 65:
+		cost = 0
 	cost = maxi(0, cost - GameState.get_repair_part_discount())
 	return cost
 
@@ -332,12 +334,15 @@ func _finish_mission(victory: bool) -> void:
 	result_title.text = "NAPRAWA UDANA!" if victory else "AWARIA — ZWARCIE!"
 	result_title.add_theme_color_override("font_color", Palette.PATIENCE_HIGH if victory else Palette.PATIENCE_LOW)
 	var extra_text := ""
+	var b_delta := int(res.get("building_delta", 0))
+	if b_delta != 0:
+		extra_text += "\nStan Techniczny Budynku: %+d (obecnie %d/100)" % [b_delta, GameState.building_condition]
 	if res.get("goods_note", "") != "":
 		extra_text += "\nZdobyto: %s" % res["goods_note"]
 	var xp_list: Array = res.get("xp_notes", [])
 	if not xp_list.is_empty():
 		extra_text += "\nDoświadczenie: %s" % ", ".join(xp_list)
-	result_body.text = "%s\n\nZaufanie mieszkańców: %+d (obecnie %d/100)\nWpływy Bloku 16: %+d%s" % [
+	result_body.text = "%s\n\nZaufanie mieszkańców: %+d (obecnie %d/100)\nWpływy Bloku nr 16: %+d%s" % [
 		summary,
 		int(res.get("trust_delta", 0)),
 		GameState.relationships.resident_trust,

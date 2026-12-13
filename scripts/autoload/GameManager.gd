@@ -8,6 +8,8 @@ const SCENE_HUB := "res://scenes/NeighborhoodHub.tscn"
 const SCENE_DAY_QUEUE := "res://scenes/DayPhase.tscn"
 const SCENE_REPAIR := "res://scenes/RepairMission.tscn"
 const SCENE_CONFLICT := "res://scenes/ResidentConflict.tscn"
+const SCENE_WATER_LEAK := "res://scenes/WaterLeakMission.tscn"
+const SCENE_INVESTIGATION := "res://scenes/InvestigationMission.tscn"
 const SCENE_EVENING := "res://scenes/EveningSummary.tscn"
 const SCENE_CHAPTER_SUMMARY := "res://scenes/ChapterSummary.tscn"
 const SCENE_RESULTS := "res://scenes/ResultsScreen.tscn"
@@ -96,6 +98,12 @@ func launch_mission(mission: MissionData) -> bool:
 		MissionData.MissionType.CONFLICT:
 			GameState.begin_phase(&"conflict")
 			_change_scene(SCENE_CONFLICT)
+		MissionData.MissionType.WATER_LEAK:
+			GameState.begin_phase(&"water_leak")
+			_change_scene(SCENE_WATER_LEAK)
+		MissionData.MissionType.INVESTIGATION:
+			GameState.begin_phase(&"investigation")
+			_change_scene(SCENE_INVESTIGATION)
 	return true
 
 
@@ -179,6 +187,10 @@ func _scene_for_phase(phase: StringName) -> String:
 			return SCENE_REPAIR
 		&"conflict":
 			return SCENE_CONFLICT
+		&"water_leak":
+			return SCENE_WATER_LEAK
+		&"investigation":
+			return SCENE_INVESTIGATION
 		&"evening":
 			return SCENE_EVENING
 		&"results":

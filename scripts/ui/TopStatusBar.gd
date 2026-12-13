@@ -1,10 +1,13 @@
 class_name TopStatusBar
 extends PanelContainer
-## Brutalistyczny górny panel administracji osiedlowej (Rano / Mapa / Wieczór):
-## Zaufanie, Podejrzenia, zasoby, pogoda (ikona + nazwa + efekt), zegar / pora dnia i Menu.
+## Brutalistyczny górny panel administracji osiedlowej (v0.4):
+## Zaufanie, Stan Techniczny Budynku, Podejrzenia, zasoby, pogoda, zegar i Menu.
 
 @onready var trust_bar: SegmentedBar = $HBox/TrustBox/TrustBar
 @onready var trust_val: Label = $HBox/TrustBox/TrustVal
+@onready var build_bar: SegmentedBar = $HBox/BuildBox/BuildBar
+@onready var build_val: Label = $HBox/BuildBox/BuildVal
+@onready var build_box: HBoxContainer = $HBox/BuildBox
 @onready var susp_bar: SegmentedBar = $HBox/SuspBox/SuspBar
 @onready var susp_val: Label = $HBox/SuspBox/SuspVal
 @onready var meat_lbl: Label = $HBox/ResBox/MeatLbl
@@ -18,7 +21,7 @@ extends PanelContainer
 @onready var menu_btn: Button = $HBox/MenuBtn
 
 var phase_title := "DZ.1 · RANO"
-var _last_vals := {"meat": -1, "flour": -1, "parts": -1, "mat": -1}
+var _last_vals := {"meat": -1, "flour": -1, "parts": -1, "mat": -1, "build": -1}
 
 
 func _pulse_if_changed(key: String, new_val: int, lbl: Label) -> void:
@@ -40,6 +43,7 @@ func _ready() -> void:
 	GameState.resources_changed.connect(refresh)
 	GameState.suspicion_changed.connect(_on_suspicion_changed)
 	GameState.trust_changed.connect(_on_trust_changed)
+	GameState.building_condition_changed.connect(_on_building_changed)
 	GameState.weather_or_time_changed.connect(refresh)
 	refresh()
 
@@ -53,6 +57,8 @@ func _exit_tree() -> void:
 		GameState.suspicion_changed.disconnect(_on_suspicion_changed)
 	if GameState.trust_changed.is_connected(_on_trust_changed):
 		GameState.trust_changed.disconnect(_on_trust_changed)
+	if GameState.building_condition_changed.is_connected(_on_building_changed):
+		GameState.building_condition_changed.disconnect(_on_building_changed)
 	if GameState.weather_or_time_changed.is_connected(refresh):
 		GameState.weather_or_time_changed.disconnect(refresh)
 
@@ -71,6 +77,10 @@ func _on_trust_changed(_v: int) -> void:
 	refresh()
 
 
+func _on_building_changed(_v: int) -> void:
+	refresh()
+
+
 func refresh() -> void:
 	if not is_node_ready():
 		return
@@ -79,6 +89,13 @@ func refresh() -> void:
 	trust_bar.fill_color = Palette.PATIENCE_HIGH if trust >= 50 else (Palette.PATIENCE_MID if trust >= 30 else Palette.PATIENCE_LOW)
 	trust_val.text = "%d" % trust
 	trust_bar.tooltip_text = "Zaufanie mieszkańców: %d/100 (%s)" % [trust, GameState.relationships.get_trust_tier_name()]
+
+	var bcond := GameState.building_condition
+	build_bar.ratio = float(bcond) / 100.0
+	build_bar.fill_color = GameState.get_building_condition_color()
+	build_val.text = "%d" % bcond
+	build_box.tooltip_text = "Stan Techniczny Budynku (Blok nr 14): %d/100\n%s" % [bcond, GameState.get_building_condition_tier()]
+	_pulse_if_changed("build", bcond, build_val)
 
 	var tier := GameState.get_suspicion_tier()
 	susp_bar.ratio = GameState.suspicion / 100.0

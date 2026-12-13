@@ -1,8 +1,8 @@
 extends Node
-## Autoload v0.3: wielokanałowy system audio z 7 magistralami (Master, Ambience,
-## Vehicles, NPC, SFX, UI, Music), pulą 10 równoczesnych odtwarzaczy, bezszwowym
-## krzyżowym wygaszaniem (crossfade) 60-sekundowych ambientów osiedla i pogody,
-## tłumieniem odległościowym dla mapy 640x360, wariacją pitch/volume oraz anti-spamem.
+## Autoload v0.4: wielokanałowy system audio z 7 magistralami (Master, Ambience,
+## Vehicles, NPC, SFX, UI, Music), melancholijną ścieżką dźwiękową PRL 1984,
+## przestrzennym systemem Radia Unitra (mieszkanie Babci, piwnica, warsztat, bar, sklep +
+## legalna playlista gracza), dynamiczną pozycją słuchacza z kamery 1280×720 oraz pulą 10 SFX.
 
 const BUS_NAMES := {
 	"bus_master": &"Master",
@@ -15,11 +15,12 @@ const BUS_NAMES := {
 }
 
 const SFX_POOL_SIZE := 10
-const MAP_LISTENER_CENTER := Vector2(320.0, 155.0)
 const MIN_REPEAT_MS := 140
 
+var listener_position := Vector2(615.0, 320.0)
 var music_volume: float = 0.65
 var sfx_volume: float = 0.80
+var radio_unitra: RadioUnitraSystem
 
 var _streams: Dictionary = {}
 var _amb_players: Array[AudioStreamPlayer] = []
@@ -31,6 +32,10 @@ var _weather_active_idx := 0
 var _current_weather_amb: StringName = &""
 
 var _music_player: AudioStreamPlayer
+var _music_playlist: Array[StringName] = [&"music_melancholia_jesieni", &"music_szare_bloki_1984", &"music_prl"]
+var _music_idx := 0
+var _current_phase: StringName = &""
+
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _pool_cursor := 0
 var _last_play_ms: Dictionary = {}
@@ -45,10 +50,12 @@ func _ready() -> void:
 	_ensure_buses()
 	_create_players()
 	_preload_all_streams()
+	radio_unitra = RadioUnitraSystem.new()
+	radio_unitra.name = "RadioUnitraSystem"
+	add_child(radio_unitra)
 
 
 func _ensure_buses() -> void:
-	# Upewnij się, że wszystkie 7 magistral istnieje (nawet gdyby layout nie został załadowany)
 	for bus_name in [&"Ambience", &"Vehicles", &"NPC", &"SFX", &"UI", &"Music"]:
 		if AudioServer.get_bus_index(bus_name) == -1:
 			var idx := AudioServer.bus_count
@@ -76,10 +83,7 @@ func _create_players() -> void:
 	_music_player = AudioStreamPlayer.new()
 	_music_player.name = "MusicPlayer"
 	_music_player.bus = &"Music"
-	_music_player.finished.connect(func() -> void:
-		if not _is_headless and _music_player.stream != null:
-			_music_player.play()
-	)
+	_music_player.finished.connect(_on_music_finished)
 	add_child(_music_player)
 
 	for i in range(SFX_POOL_SIZE):
@@ -98,7 +102,9 @@ func _preload_all_streams() -> void:
 	_preload(&"amb_weather_rain", "res://assets/audio/ambient/amb_weather_rain.wav")
 	_preload(&"amb_weather_storm", "res://assets/audio/ambient/amb_weather_storm.wav")
 	_preload(&"amb_weather_snow", "res://assets/audio/ambient/amb_weather_snow.wav")
-	# Muzyka
+	# Nowe melancholijne kompozycje PRL 1984 (60+ s) + oryginalny temat
+	_preload(&"music_melancholia_jesieni", "res://assets/audio/music/music_melancholia_jesieni.wav")
+	_preload(&"music_szare_bloki_1984", "res://assets/audio/music/music_szare_bloki_1984.wav")
 	_preload(&"music_prl", "res://assets/audio/music/music_prl_nostalgia.wav")
 	# Pojazdy 1984
 	for v_id in [
@@ -107,10 +113,10 @@ func _preload_all_streams() -> void:
 		&"veh_bus_stop", &"veh_horn", &"veh_siren_mo", &"veh_horse_cart",
 	]:
 		_preload(v_id, "res://assets/audio/vehicles/%s.wav" % String(v_id))
-	# Dźwięki osiedla i NPC
+	# Dźwięki osiedla, klatki, piwnicy i NPC
 	for e_id in [
 		&"env_carpet", &"env_ball", &"env_dog_bark", &"env_pigeons",
-		&"env_tools", &"env_radio", &"env_phone",
+		&"env_tools", &"env_radio", &"env_phone", &"env_water_drip", &"env_tv_mumble",
 		&"npc_whistle", &"npc_newspaper", &"npc_chatter",
 	]:
 		_preload(e_id, "res://assets/audio/sfx/%s.wav" % String(e_id))
@@ -147,7 +153,32 @@ func has_stream(id: StringName) -> bool:
 	return _streams.has(id)
 
 
-## Ustawia głośność wszystkich 7 magistral z GameState.settings.
+func set_listener_position(world_pos: Vector2) -> void:
+	listener_position = world_pos
+	if radio_unitra != null:
+		var radio_aud := radio_unitra.update_listener_pos(world_pos, _current_phase in [&"morning", &"evening"])
+		# Kiedy kamera jest blisko grającego Radia Unitra (np. u Babci), delikatnie ścisz główny podkład
+		if not _is_headless and _music_player != null:
+			_music_player.volume_db = lerpf(-13.5, -26.0, radio_aud)
+
+
+func get_radio_status() -> Dictionary:
+	if radio_unitra == null:
+		return {"enabled": false, "audible": false, "source_name": "", "track_title": "", "artist": ""}
+	return radio_unitra.get_status()
+
+
+func radio_next_track() -> void:
+	if radio_unitra != null:
+		radio_unitra.next_track()
+
+
+func radio_toggle_enabled() -> bool:
+	if radio_unitra == null:
+		return false
+	return radio_unitra.toggle_enabled()
+
+
 func apply_bus_settings(cfg: Dictionary) -> void:
 	music_volume = float(cfg.get("bus_music", cfg.get("music_volume", 0.55)))
 	sfx_volume = float(cfg.get("bus_sfx", cfg.get("sfx_volume", 0.80)))
@@ -161,7 +192,6 @@ func apply_bus_settings(cfg: Dictionary) -> void:
 		AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(lin, 0.0001)))
 
 
-## Kompatybilność wsteczna dla wywołań dwukanałowych.
 func set_volumes(music_vol: float, sfx_vol: float) -> void:
 	music_volume = clampf(music_vol, 0.0, 1.0)
 	sfx_volume = clampf(sfx_vol, 0.0, 1.0)
@@ -176,16 +206,18 @@ func set_volumes(music_vol: float, sfx_vol: float) -> void:
 	})
 
 
-## Pełne środowisko dźwiękowe zależne od pogody, pory dnia i lokacji/fazy (z płynnym crossfadem!).
 func set_environment_audio(weather: int, period: int, phase: StringName) -> void:
+	_current_phase = phase
 	var target_base: StringName = &"amb_estate_day"
 	if phase in [&"morning", &"evening"]:
 		target_base = &"amb_cellar"
+	elif phase == &"water_leak":
+		target_base = &"env_water_drip" if _streams.has(&"env_water_drip") else &"amb_cellar"
 	elif period == TimeOfDaySystem.Period.EVENING:
 		target_base = &"amb_estate_evening"
 
 	var target_weather: StringName = &""
-	if phase not in [&"morning", &"evening"]:
+	if phase not in [&"morning", &"evening", &"water_leak"]:
 		match weather:
 			WeatherSystem.Weather.LIGHT_RAIN:
 				target_weather = &"amb_weather_rain"
@@ -197,14 +229,29 @@ func set_environment_audio(weather: int, period: int, phase: StringName) -> void
 	_crossfade_layer(_amb_players, true, target_base, -8.0)
 	_crossfade_layer(_weather_players, false, target_weather, -6.5)
 
-	# Delikatna muzyka tła
-	if not _is_headless and _streams.has(&"music_prl") and not _music_player.playing:
-		_music_player.stream = _streams[&"music_prl"]
-		_music_player.volume_db = -14.0
-		_music_player.play()
+	# Melancholijna muzyka tła PRL 1984 (rotacja między nowymi utworami!)
+	if not _is_headless and not _music_player.playing:
+		_play_next_melancholic_music()
+	if radio_unitra != null:
+		radio_unitra.update_listener_pos(listener_position, phase in [&"morning", &"evening"])
 
 
-## Kompatybilność wsteczna.
+func _play_next_melancholic_music() -> void:
+	for i in range(_music_playlist.size()):
+		var mid: StringName = _music_playlist[(_music_idx + i) % _music_playlist.size()]
+		if _streams.has(mid):
+			_music_idx = (_music_idx + i + 1) % _music_playlist.size()
+			_music_player.stream = _streams[mid]
+			_music_player.volume_db = -13.5
+			_music_player.play()
+			return
+
+
+func _on_music_finished() -> void:
+	if not _is_headless:
+		_play_next_melancholic_music()
+
+
 func set_ambient_for_weather(is_rainy: bool) -> void:
 	var w := WeatherSystem.Weather.LIGHT_RAIN if is_rainy else WeatherSystem.Weather.CLOUDY
 	set_environment_audio(w, TimeOfDaySystem.Period.DAY, &"hub")
@@ -260,9 +307,7 @@ func stop_ambient() -> void:
 		_music_player.stop()
 
 
-## Odtwarza dźwięk z puli równoczesnych odtwarzaczy z tłumieniem odległościowym,
-## delikatną wariacją pitch/volume i blokadą spamu identycznego dźwięku.
-func play_world_sfx(id: StringName, world_pos: Vector2 = MAP_LISTENER_CENTER, bus_name: StringName = &"SFX", base_db: float = -4.0) -> bool:
+func play_world_sfx(id: StringName, world_pos: Vector2 = Vector2(-1, -1), bus_name: StringName = &"SFX", base_db: float = -4.0) -> bool:
 	if not _streams.has(id):
 		return false
 	var now_ms := Time.get_ticks_msec()
@@ -271,10 +316,11 @@ func play_world_sfx(id: StringName, world_pos: Vector2 = MAP_LISTENER_CENTER, bu
 		return false
 	_last_play_ms[id] = now_ms
 
+	var pos := listener_position if world_pos.x < 0.0 else world_pos
 	var p := _acquire_pool_player()
 	p.bus = bus_name
 	p.stream = _streams[id]
-	var dist_db := _distance_attenuation_db(world_pos)
+	var dist_db := _distance_attenuation_db(pos)
 	var jitter_db := _rng.randf_range(-1.4, 0.8)
 	p.volume_db = base_db + dist_db + jitter_db
 	p.pitch_scale = _rng.randf_range(0.94, 1.06)
@@ -289,7 +335,6 @@ func play_vehicle_pass(sound_id: StringName, world_pos: Vector2) -> void:
 
 
 func play_service_arrival(kind: String, world_pos: Vector2) -> void:
-	# Sygnał służb odtwarzany wyłącznie przy wezwaniu (i cicho, z epoki 1984!)
 	if kind in ["nysa_mo", "fiat125p_karetka", "star_straz"]:
 		play_world_sfx(&"veh_siren_mo", world_pos, &"Vehicles", -9.0)
 	else:
@@ -297,7 +342,7 @@ func play_service_arrival(kind: String, world_pos: Vector2) -> void:
 
 
 func play_sfx(id: StringName, bus_name: StringName = &"SFX") -> void:
-	play_world_sfx(id, MAP_LISTENER_CENTER, bus_name, -3.5)
+	play_world_sfx(id, listener_position, bus_name, -3.5)
 
 
 func play_click() -> void:
@@ -309,7 +354,7 @@ func play_stamp() -> void:
 
 
 func play_bus_stop() -> void:
-	play_world_sfx(&"veh_bus_stop", Vector2(374, 261), &"Vehicles", -4.0)
+	play_world_sfx(&"veh_bus_stop", Vector2(585, 474), &"Vehicles", -4.0)
 
 
 func play_door_creak() -> void:
@@ -317,7 +362,6 @@ func play_door_creak() -> void:
 
 
 func _acquire_pool_player() -> AudioStreamPlayer:
-	# Preferuj wolny odtwarzacz, żeby nigdy nie przerywać trwających dźwięków!
 	for i in range(_sfx_pool.size()):
 		var idx := (_pool_cursor + i) % _sfx_pool.size()
 		if not _sfx_pool[idx].playing:
@@ -329,9 +373,9 @@ func _acquire_pool_player() -> AudioStreamPlayer:
 
 
 func _distance_attenuation_db(world_pos: Vector2) -> float:
-	var d := world_pos.distance_to(MAP_LISTENER_CENTER)
-	var ratio := clampf(d / 340.0, 0.0, 1.0)
-	return -ratio * 10.5
+	var d := world_pos.distance_to(listener_position)
+	var ratio := clampf(d / 460.0, 0.0, 1.0)
+	return -ratio * 14.0
 
 
 func _on_loop_player_finished(player: AudioStreamPlayer, kind: String, idx: int) -> void:

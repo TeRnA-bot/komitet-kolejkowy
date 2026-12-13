@@ -1,48 +1,34 @@
-# Raport Testów – Komitet Kolejkowy v0.3 (Realistyczne Osiedle, 1984)
+# Raport testów i weryfikacji wizualnej — Komitet Kolejkowy v0.4
 
-- **Środowisko uruchomieniowe:** Godot Engine `v4.8.stable.official.6b1d9928d` (Windows x64, OpenGL 3.3 Compatibility / Headless).
-- **Data weryfikacji:** 2026-12-13.
+- **Silnik:** Godot Engine `v4.8.stable.official.6b1d9928d` (Windows 64-bit)
+- **Import zasobów (`--headless --import`):** `EXIT=0`, czysty `stderr`
+- **Testy automatyczne (`res://tests/SmokeTest.tscn`):** **`74 PASS, 0 FAIL`**, `EXIT=0`, pusty `stderr`
 
-## 1. Import zasobów i kompilacja projektu
+## Podsumowanie bloków testowych (`tests/smoke_test.gd`)
 
-Polecenie:
-```powershell
-Godot_v4.8-stable_win64.exe --headless --path . --import
-```
-- **Wynik:** `EXIT = 0`, brak błędów parsowania GDScript, brak brakujących odniesień w scenach `.tscn` i zasobach `.tres`.
+1. **Sceny i assety v0.4 (25 PASS):** wszystkie 20 scen `.tscn`, mapa `bg_estate_1280x720.png` (`1280×720`), 5 odświeżonych bohaterów 1984 (`192×32` + portrety), 8 nowych mieszkańców (`144×32`), 5 nowych rekwizytów (kot, wózek, Wigry 3, roboty, Unitra) oraz 26 kierunkowych sprite'ów 3/4 pojazdów 1984.
+2. **Audio, melancholijna muzyka i Radio Unitra (11 PASS):** 7 magistral audio, 38 załadowanych strumieni, długość nowych melancholijnych kompozycji `63,5 s` i `66,0 s` (`≥ 60 s`), przestrzenne Radio Unitra (słyszalne przy mieszkaniu Babci `(560, 198)`, niesłyszalne na końcu mapy `(1240, 700)`), przełączanie utworów i obecność `user://radio_playlist/playlist_example.json`.
+3. **Pełne nazwy lokacji, brak skrótów i kamera 1280×720 (4 PASS):** 24 lokacje na mapie, **ZERO** zakazanych skrótów (`KR`, `HQ`, `TRZ`, `GAR`, `BUS`, `B14`, `B16`, `SP`, `WAR`, `PL`, `M`) w UI i kodzie lokacji, płynne przełączanie `Camera2D` `0.5× ↔ 1.0×`.
+4. **Twardy test kalibracji asfaltu (3 PASS):**
+   - Weryfikacja `TrafficSystem.verify_asphalt_paths()` na masce asfaltu `res://data/road_mask_1280x720.png`:
+   - **`checked = 3006, off = 0` (100,0% punktów tras i obu krawędzi kół autobusu na asfalcie!)**
+   - `rotation == 0.0` dla 100% pojazdów; 36-węzłowy graf `AStar2D` przeprowadza 13 pieszych między Blokiem nr 14 a Blokiem nr 16 przez pasy zebra.
+5. **22 scenki środowiskowe 1984 (2 PASS):** wszystkie 22 scenki rejestrują się i uruchamiają bez błędów.
+6. **Nowe minigry, Stan Techniczny i decyzje fabularne (12 PASS):**
+   - `WaterLeakMission.tscn` (*Woda w piwnicy*) — ocalenie kartonów, zawór, opaska, wzrost Stanu Technicznego i flaga `leak_fixed`.
+   - `InvestigationMission.tscn` (*Wigry 3* i *Kontrola administracji*) — tropy, dedukcja (`wigry_found`), 4 punkty kontroli (`inspection_passed`).
+   - Pamięć konsekwencji między dniami (`elevator_ignored` obniża Stan Techniczny w Dniu 2).
+   - 3-wyborowe wydarzenie *„Uszkodzone drzwi do piwnicy”* i decyzje lokacyjne z wymianą zasobów.
+7. **Kartoteka 8 Mieszkańców, SaveSystem v4 i 7-dniowa kampania „Zima idzie” (15 PASS):** zapis i odtworzenie Stanu Technicznego, relacji 8 mieszkańców i `story_flags`; wszystkie 7 dni przechodzą przez `can_advance_day()` aż do Protokołu Końcowego „ZIMA IDZIE”.
+8. **Regresja balansu kolejki (2 PASS):** aktywny gracz wygrywa `4/4`, AFK przegrywa `0/4`.
 
-## 2. Zestaw testów automatycznych (`res://tests/SmokeTest.tscn`)
+## Zweryfikowane zrzuty ekranu (`docs/screenshots/`)
 
-Polecenie:
-```powershell
-Godot_v4.8-stable_win64.exe --headless --path . --fixed-fps 60 res://tests/SmokeTest.tscn
-```
-- **Wynik końcowy:** **`109 PASS, 0 FAIL`**, `EXIT = 0`, **`stderr` w 100% czysty (zero błędów i ostrzeżeń)**.
-
-### Zweryfikowane obszary:
-1. **Ładowanie scen i zasobów 1984 (22 testy):** wszystkie 18 scen `.tscn`, 26 kierunkowych sprite'ów 3/4 z góry dla 13 pojazdów roku 1984 (`NE`/`SW`), 4-klatkowa furmanka konna (`NE`/`SW`/`NW`/`SE`), 10 arkuszy 6-klatkowych (przód+tył) pieszych oraz 8 rekwizytów lat 80.
-2. **System Audio (12 testów):** obecność wszystkich 7 magistral (`Master`, `Ambience`, `Vehicles`, `NPC`, `SFX`, `UI`, `Music`), pula 10 równoczesnych odtwarzaczy, 34 załadowane strumienie, długość głównego ambientu (`60.0 s >= 55 s`) i muzyki tła (`61.0 s >= 55 s`), równoczesne odtwarzanie efektów z tłumieniem odległościowym.
-3. **Menu Główne i Opcje (3 testy):** 5 przycisków menu, 7 oddzielnych suwaków głośności magistral audio, wybór gęstości ruchu 1984 oraz przełącznik debugowania ścieżek.
-4. **Postacie, XP i brak konfliktów składu (4 testy):** brak duplikatów przydziału, blokada przydzielenia zajętej postaci, awanse poziomów 2 i 3 oraz ich wpływ w kolejce i naprawie.
-5. **Obowiązkowy postęp dnia i brak softlocków (7 testów):** blokada `can_advance_day()` i `GameManager.go_to_evening_summary()` przed spełnieniem warunków, odblokowanie po min. 2 AP + zadaniu głównym + wydarzeniu, jawne zamykanie zadania (`forfeit_mission`) i wydarzenia (`dismiss_random_event`) jako porażki z zapisem konsekwencji.
-6. **Ruch uliczny 1984 i piesi `AStar2D` (12 testów):** 0 aut osobowych na starcie (rzadki ruch), 5 ścieżek `Path2D`/`Curve2D`, **`rotation == 0.0` dla 100% pojazdów** (zero obracania płaskich sprite'ów), ruch autobusu Jelcz PR110, Nysy MO i furmanki po krzywych, 26-węzłowy graf `AStar2D` przez przejście dla pieszych (węzeł 18), 9 zindywidualizowanych mieszkańców, parasole w deszczu, wieczorne oświetlenie `CanvasModulate` + okna/TV/latarnie, działanie `DebugPathsOverlay`.
-7. **15 rzadkich scenek środowiskowych w tle (2 testy):** rejestracja i bezbłędne uruchomienie wszystkich 15 typów scenek z `AmbientVignetteSystem`.
-8. **3 minigry, `SaveSystem` v3, 7-dniowa kampania i balans (47 testów):** ukończenie Kolejki, Naprawy windy i Konfliktu sąsiedzkiego; zapis/wczytanie v3 (3 sloty + autosave + bezpieczne odrzucanie uszkodzonego JSON); pełne przejście 7 unikalnych dni z 6 wariantami pogody i protokołem `ChapterSummary` z osiągnięciami; balans minigry kolejkowej: **AFK `0/4` wygranych | Aktywny gracz `3/4`–`4/4` wygranych**.
-
-## 3. Weryfikacja wizualna (zrzuty ekranu `640 × 360`, OpenGL 3.3 GPU)
-
-Przechwycono i ręcznie sprawdzono 9 zrzutów ekranu w `docs/screenshots/`:
-- `01_menu_v03.png` — Menu Główne v0.3 (Rok 1984).
-- `02_options_7bus_v03.png` — Ustawienia z 7 magistralami audio, ruchem 1984 i debugowaniem ścieżek.
-- `03_morning_cellar_v03.png` — Siedziba Komitetu z paskiem wyposażenia (Telefon, Radio, Zegar, Mapa, Teczki).
-- `04_map_1984_traffic.png` — Mapa 1984 z lekkimi pinami (`22 × 14 px`), Panelem Postępu Dnia, Jelczem na przystanku, Maluchem, Fiatem 125p i plotkami na ławce.
-- `05_map_vignettes_cart_mo.png` — Furmanka konna przy garażach, Nysa MO, pościg milicjanta i papierowy dymek hover nad Kioskiem Ruchu.
-- `06_map_debug_paths.png` — Nakładka debugowania ścieżek `[F3]` (`Path2D` pojazdów + `AStar2D` pieszych).
-- `07_map_evening_rain.png` — Wieczór i deszcz: parasole pieszych, oświetlone okna, niebieskie TV i reflektory.
-- `08_location_stamp_v03.png` — Karta lokacji z pieczątką `ZAŁATWIONE`.
-- `09_chapter_summary_v03.png` — Protokół podsumowania 7 dni Rozdziału I (1984) z osiągnięciami.
-
-## 4. Jawne ograniczenia środowiska testowego
-
-- **Odsłuch akustyczny (subiektywna ocena barwy dźwięku):** w zautomatyzowanym środowisku zweryfikowano obecność magistral, puli odtwarzaczy, długości próbek (45–61 s) i brak błędów odtwarzania, natomiast rzeczywiste odsłuchanie balansu głośności na głośnikach wymaga uruchomienia gry przez użytkownika (suwaki wszystkich 7 grup są dostępne od ręki w Opcjach).
-- **Pochodzenie próbek audio:** wszystkie 36 plików `.wav` powstało w procesie wielowarstwowej syntezy DSP w Pythonie (CC0) zamiast nagrań terenowych; architekturę opisano w [AUDIO_LICENCJE.md](AUDIO_LICENCJE.md).
+Wszystkie 7 zrzutów (`640 × 360`) przechwycono w rzeczywistym oknie OpenGL Godot 4.8 i poddano ręcznej inspekcji wizualnej:
+- `v04_01_full_estate_overview.png` — całe rozbudowane osiedle `1280×720` (tryb `0.5×`), 24 piny bez skrótów, `TopStatusBar` ze Stanem Technicznym i widget Radia Unitra.
+- `v04_02_bus_asphalt_debug.png` — zbliżenie `1:1` z nakładką `[F3]`: **autobus Jelcz PR110 stoi wszystkimi kołami na asfalcie w zatoce przystankowej**, Fiat 126p na pasie przeciwnym również 100% na asfalcie.
+- `v04_03_location_and_decisions.png` — okno *„Siedziba Komitetu Osiedlowego – piwnica”* z pełną nazwą, Dozorcą Kazimierzem i 3-wyborowym wydarzeniem *„Uszkodzone drzwi do piwnicy”*.
+- `v04_04_residents_roster_1984.png` — Kartoteka 8 Mieszkańców z portretami 1984, harmonogramami i skutkami w rozgrywce.
+- `v04_05_water_leak_minigame.png` — nowa minigra *„Woda w piwnicy”* (pęknięta rura, krople, kałuża, kartony na regale, sąsiedzi, 3 zawory).
+- `v04_06_wigry_investigation.png` — nowa minigra *„Zaginiony rower Wigry 3”* (Dzieciak 1984, Pan Stefan, zeznania i notatnik tropów).
+- `v04_07_radio_unitra_vignettes.png` — Blok nr 14 z aktywnym Radio Unitra, kompaktowym papierowym dymkiem hover z pełną nazwą lokacji (poprawionym po pierwszej inspekcji!), rowerem Wigry 3 i autobusem na asfalcie.

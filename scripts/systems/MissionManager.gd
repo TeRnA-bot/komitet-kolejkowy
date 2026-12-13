@@ -1,8 +1,9 @@
 class_name MissionManager
 extends RefCounted
-## Katalog misji dla całej 7-dniowej kampanii (6 zasobów .tres + dynamiczne misje Dni 2–7),
-## bezkonfliktowe przydzielanie członków Komitetu (1 postać = maks. 1 aktywna misja!)
-## oraz rozliczanie wyników do wieczornego raportu.
+## Katalog misji kampanii „Zima idzie” (v0.4):
+## 5 prawdziwych silników misji (Kolejka, Naprawa techniczna, Woda w piwnicy,
+## Śledztwo/Kontrola administracji, Konflikt sąsiedzki), powiązanych ze Stanem Technicznym Budynku,
+## indywidualnymi relacjami mieszkańców i pamięcią flag fabularnych.
 
 const MISSION_PATHS := [
 	"res://data/missions/mission_meat_queue.tres",
@@ -15,8 +16,8 @@ const MISSION_PATHS := [
 
 var all_missions: Array[MissionData] = []
 var today_missions: Array[MissionData] = []
-var mission_status: Dictionary = {}      # StringName -> &"available" | &"done_success" | &"done_fail"
-var assigned_members: Dictionary = {}    # StringName -> Array[StringName]
+var mission_status: Dictionary = {}
+var assigned_members: Dictionary = {}
 var today_log: Array[Dictionary] = []
 var active_mission: MissionData = null
 
@@ -26,93 +27,130 @@ func load_catalog() -> void:
 	for p in MISSION_PATHS:
 		var m := load(p) as MissionData
 		if m != null:
+			_enrich_base_mission(m)
 			all_missions.append(m)
 		else:
 			push_error("Nie udało się wczytać misji: %s" % p)
 	_register_extended_campaign_missions()
 
 
+func _enrich_base_mission(m: MissionData) -> void:
+	match m.id:
+		&"mission_meat_queue":
+			m.resident_id = &"jadwiga"
+			m.story_flag_win = &"day1_meat_ok"
+		&"mission_elevator_repair":
+			m.building_condition_reward = 14
+			m.building_condition_penalty = -10
+			m.resident_id = &"kazimierz"
+			m.story_flag_win = &"elevator_fixed"
+			m.story_flag_fail = &"elevator_ignored"
+		&"mission_neighbor_conflict":
+			m.resident_id = &"zdzislaw"
+			m.story_flag_win = &"neighbors_reconciled"
+		&"mission_grocery_queue":
+			m.resident_id = &"jadwiga"
+		&"mission_heating_repair":
+			m.location_id = &"boiler_house"
+			m.title = "Awaria w Węźle cieplnym – kotłowni"
+			m.summary = "Spadło ciśnienie w kotłowni — przywróć ogrzewanie Bloku nr 14 przed mrozami!"
+			m.building_condition_reward = 16
+			m.building_condition_penalty = -12
+			m.resident_id = &"kazimierz"
+			m.story_flag_win = &"heating_fixed"
+			m.story_flag_fail = &"heating_failed"
+		&"mission_rival_dispute":
+			m.resident_id = &"jadwiga"
+
+
 func _register_extended_campaign_missions() -> void:
-	# Unikalne misje dla Dni 2–7 kampanii Rozdziału I (korzystają z 3 silników minigier)
-	_add_runtime_mission(&"mission_drying_room_conflict", "Spór o klucz do suszarni", &"block_flats",
+	# NOWA MINIGRA: Dzień 2 (Główna) — Woda w piwnicy!
+	_add_runtime_mission(&"mission_water_leak", "Woda w piwnicy – ratowanie pionu", &"cellar_hq",
+			MissionData.MissionType.WATER_LEAK, 2, &"cellar_pipe", "",
+			"Pękła rura w piwnicy Bloku nr 14! Ocal kartony z zapasami, zakręć zawory i uszczelnij wyciek.",
+			PackedStringArray(["uncle", "neighbor"]), "materials", 1, 15, -10, 1, 16, -14, &"leak_fixed", &"leak_worsened", &"kazimierz")
+
+	# Dzień 2 opcjonalna — suszarnia
+	_add_runtime_mission(&"mission_drying_room_conflict", "Spór o klucz do suszarni", &"drying_room",
 			MissionData.MissionType.CONFLICT, 2, &"noisy_radio", "",
-			"Dwie sąsiadki pokłóciły się o grafik prania w suszarni na parterze.",
-			PackedStringArray(["grandma", "neighbor"]), "materials", 1, 13, -7)
+			"Sąsiadki spierają się o grafik suszenia prania przed jesienną słotą.",
+			PackedStringArray(["grandma", "neighbor"]), "materials", 1, 12, -7, 1, 4, -2, &"", &"", &"halinka")
 
-	_add_runtime_mission(&"mission_sugar_queue", "Bitwa o cukier i masło", &"grocery_shop",
+	# Dzień 3 opcjonalna — zakupy w Sklepie spożywczym
+	_add_runtime_mission(&"mission_sugar_queue", "Bitwa o cukier i masło przed zimą", &"grocery_shop",
 			MissionData.MissionType.QUEUE, 3, &"", "res://data/levels/level_02_grocery_supply.tres",
-			"W Spożywczym rzucili masło i cukier – Blok 16 już ustawia swoją kolejkę!",
-			PackedStringArray(["grandma", "cousin", "kid"]), "flour", 3, 14, -8)
+			"W Sklepie spożywczym rzucili masło i cukier — Blok nr 16 już zajmuje kolejkę!",
+			PackedStringArray(["grandma", "cousin", "kid"]), "flour", 3, 14, -8, 1, 0, 0, &"", &"", &"jadwiga")
 
-	_add_runtime_mission(&"mission_garage_gate_repair", "Zacięta brama garażowa", &"garages",
-			MissionData.MissionType.REPAIR, 3, &"elevator", "",
-			"Zablokowała się brama wspólnego garażu, w którym stoją zapasy węgla i części.",
-			PackedStringArray(["uncle", "neighbor"]), "parts", 2, 15, -9)
+	# NOWA MINIGRA ŚLEDCZA: Dzień 4 (Główna) — Zaginiony rower Wigry 3!
+	_add_runtime_mission(&"mission_wigry_investigation", "Zaginiony rower Wigry 3", &"courtyard",
+			MissionData.MissionType.INVESTIGATION, 4, &"wigry_3", "",
+			"Wyślij Dzieciaka po osiedlu: przepytaj Panią Halinkę, Pana Stefana i Zdzisława, skojarz tropy i odzyskaj rower!",
+			PackedStringArray(["kid", "grandma"]), "parts", 2, 18, -10, 1, 4, 0, &"wigry_found", &"wigry_lost", &"halinka")
 
-	_add_runtime_mission(&"mission_tp_queue", "Dostawa papieru toaletowego", &"grocery_shop",
+	_add_runtime_mission(&"mission_tp_queue", "Dostawa papieru i pieczywa", &"bakery",
 			MissionData.MissionType.QUEUE, 4, &"", "res://data/levels/level_02_grocery_supply.tres",
-			"Rarytas tygodnia! Ludzie biegną z sąsiednich ulic po sznurki papieru.",
-			PackedStringArray(["grandma", "cousin", "kid"]), "flour", 4, 15, -8)
+			"Rarytas tygodnia przy Piekarni i pawilonie — kolejka ustawia się od świtu.",
+			PackedStringArray(["grandma", "cousin", "kid"]), "flour", 4, 14, -8, 1, 0, 0, &"", &"", &"jadwiga")
 
-	_add_runtime_mission(&"mission_intercom_repair", "Naprawa domofonu i roweru", &"repair_point",
-			MissionData.MissionType.REPAIR, 4, &"heating", "",
-			"Trzeba zlutować domofon przy wejściu do klatki oraz wycentrować koło w Wigry 3.",
-			PackedStringArray(["uncle", "kid"]), "parts", 2, 15, -8)
-
-	_add_runtime_mission(&"mission_garage_conflict", "Kłótnia o miejsce pod garażem", &"garages",
+	_add_runtime_mission(&"mission_garage_conflict", "Kłótnia o miejsce przy garażach", &"garages",
 			MissionData.MissionType.CONFLICT, 4, &"noisy_radio", "",
-			"Właściciel Malucha zastawił wjazd sąsiadowi z Nysą – emocje sięgają zenitu.",
-			PackedStringArray(["grandma", "uncle"]), "materials", 1, 14, -8)
+			"Właściciel Malucha zastawił boks Zdzisławowi — emocje pod Garażami osiedlowymi sięgają zenitu.",
+			PackedStringArray(["grandma", "uncle"]), "parts", 1, 13, -8, 1, 2, 0, &"", &"", &"zdzislaw")
 
-	_add_runtime_mission(&"mission_big_delivery_queue", "Wielki rzut szynki ze Stara", &"butcher_shop",
+	# Dzień 5 (Główna, 2 AP) — Wielka dostawa przed zimą
+	_add_runtime_mission(&"mission_big_delivery_queue", "Wielka dostawa ze Stara 200", &"butcher_shop",
 			MissionData.MissionType.QUEUE, 5, &"", "res://data/levels/level_01_meat_delivery.tres",
-			"Ciężarówka Star 200 przywiozła największą dostawę tygodnia – wielka akcja Komitetu (2 AP)!",
-			PackedStringArray(["grandma", "cousin", "kid"]), "meat", 5, 20, -12, 2)
+			"Ciężarówka Star 200 przywiozła największy rzut towaru jesieni — wielka akcja Komitetu (2 AP)!",
+			PackedStringArray(["grandma", "cousin", "kid"]), "meat", 5, 20, -12, 2, 4, 0, &"big_delivery_ok", &"", &"jadwiga")
 
 	_add_runtime_mission(&"mission_transformer_repair", "Awaria zasilania pawilonu", &"repair_point",
 			MissionData.MissionType.REPAIR, 5, &"elevator", "",
-			"W ulewie zaiskrzyło w rozdzielnicy przy sklepie – jeśli zgaśnie prąd, zamkną chłodnie!",
-			PackedStringArray(["uncle", "neighbor"]), "materials", 2, 16, -10)
+			"W ulewie zaiskrzyło w rozdzielnicy przy Warsztacie — uratuj prąd w pawilonie!",
+			PackedStringArray(["uncle", "neighbor"]), "materials", 2, 14, -9, 1, 12, -10, &"power_fixed", &"", &"mietek")
 
-	_add_runtime_mission(&"mission_manager_talks", "Rozmowa z kierowniczką", &"butcher_shop",
+	_add_runtime_mission(&"mission_manager_talks", "Rozmowa z Kierowniczką Jadwigą", &"butcher_shop",
 			MissionData.MissionType.CONFLICT, 5, &"rival_committee", "",
-			"Blok 16 doniósł na nasz Komitet kierowniczce sklepu – czas obronić naszą reputację.",
-			PackedStringArray(["grandma", "cousin"]), "meat", 2, 15, -9)
+			"Blok nr 16 doniósł na nasz Komitet — obron naszą reputację przy Sklepie mięsnym.",
+			PackedStringArray(["grandma", "cousin"]), "meat", 2, 14, -9, 1, 0, 0, &"", &"", &"jadwiga")
 
-	_add_runtime_mission(&"mission_winter_queue", "Zimowa dostawa przed kontrolą", &"butcher_shop",
-			MissionData.MissionType.QUEUE, 6, &"", "res://data/levels/level_01_meat_delivery.tres",
-			"W śnieżycy ludzie marzną pod mięsnym – gorące termosy będą dziś na wagę złota!",
-			PackedStringArray(["grandma", "cousin", "kid"]), "meat", 3, 15, -8)
+	# NOWA MISJA: Dzień 6 (Główna) — Kontrola administracji spółdzielni!
+	_add_runtime_mission(&"mission_admin_inspection", "Kontrola administracji spółdzielni", &"housing_admin",
+			MissionData.MissionType.INVESTIGATION, 6, &"admin_inspection", "",
+			"Inspektor Krawczyk sprawdza Blok nr 14 przed zimą! Przydziel ekipę do klatki, kotłowni i piwnicy oraz obroń protokół.",
+			PackedStringArray(["uncle", "grandma", "neighbor"]), "materials", 2, 18, -12, 1, 12, -12, &"inspection_passed", &"inspection_failed", &"krawczyk")
 
 	_add_runtime_mission(&"mission_panel_repair", "Pilny remont instalacji klatki", &"block_flats",
 			MissionData.MissionType.REPAIR, 6, &"heating", "",
-			"Przed wizytą inspektora tablica bezpieczników na klatce musi działać bez zarzutu.",
-			PackedStringArray(["uncle", "neighbor"]), "materials", 2, 16, -10)
+			"Tablica bezpieczników w Bloku mieszkalnym nr 14 wymaga szybkiego przeglądu.",
+			PackedStringArray(["uncle", "neighbor"]), "parts", 2, 14, -9, 1, 12, -8, &"", &"", &"kazimierz")
 
-	_add_runtime_mission(&"mission_inspector_conflict", "Mediacja z inspektorem", &"block_flats",
+	_add_runtime_mission(&"mission_inspector_conflict", "Mediacja z Inspektorem Krawczykiem", &"housing_admin",
 			MissionData.MissionType.CONFLICT, 6, &"rival_committee", "",
-			"Inspektor administracji i dozorca spierają się o nasz nieformalny Komitet.",
-			PackedStringArray(["uncle", "grandma"]), "parts", 1, 16, -10)
+			"Inspektor spółdzielni i przedstawiciel Bloku nr 16 kwestionują nasz nieformalny Komitet.",
+			PackedStringArray(["uncle", "grandma"]), "parts", 1, 15, -10, 1, 6, -6, &"", &"", &"krawczyk")
 
-	_add_runtime_mission(&"mission_final_queue", "Finałowa dostawa świąteczna", &"butcher_shop",
-			MissionData.MissionType.QUEUE, 7, &"", "res://data/levels/level_01_meat_delivery.tres",
-			"Ostatnia wielka dostawa przed zebraniem osiedla – zapewnij zaopatrzenie dla całego bloku!",
-			PackedStringArray(["grandma", "cousin", "kid"]), "meat", 4, 18, -10)
-
-	_add_runtime_mission(&"mission_clubroom_repair", "Uruchomienie świetlicy na zebranie", &"block_flats",
-			MissionData.MissionType.REPAIR, 7, &"elevator", "",
-			"W świetlicy osiedlowej nie działa nagłośnienie i grzejniki – bez tego zebranie się nie odbędzie.",
-			PackedStringArray(["uncle", "neighbor"]), "materials", 2, 16, -9)
-
-	_add_runtime_mission(&"mission_final_assembly", "Wielkie zebranie Bloku 14 i 16", &"courtyard",
+	# Dzień 7 — Wielkie zebranie i podsumowanie
+	_add_runtime_mission(&"mission_final_assembly", "Wielkie zebranie mieszkańców osiedla", &"courtyard",
 			MissionData.MissionType.CONFLICT, 7, &"rival_committee", "",
-			"Finałowa debata sąsiedzka! Przekonaj mieszkańców, który Komitet lepiej dba o osiedle.",
-			PackedStringArray(["grandma", "cousin"]), "flour", 2, 20, -12)
+			"Finałowa debata na Podwórku i trzepaku! Przedstaw stan Bloku nr 14 przed zimą i przypieczętuj zwycięstwo.",
+			PackedStringArray(["grandma", "cousin", "uncle"]), "flour", 2, 22, -14, 1, 8, -6, &"assembly_won", &"", &"halinka")
+
+	_add_runtime_mission(&"mission_final_queue", "Finałowa dostawa zapasów na zimę", &"butcher_shop",
+			MissionData.MissionType.QUEUE, 7, &"", "res://data/levels/level_01_meat_delivery.tres",
+			"Ostatni rzut przed zimą — zaopatrz mieszkańców Bloku nr 14 na mrozy!",
+			PackedStringArray(["grandma", "cousin", "kid"]), "meat", 4, 16, -10, 1, 0, 0, &"", &"", &"jadwiga")
+
+	_add_runtime_mission(&"mission_clubroom_repair", "Ostatni przegląd grzejników i świetlicy", &"boiler_house",
+			MissionData.MissionType.REPAIR, 7, &"elevator", "",
+			"Doreguluj zawory przed wielkim zebraniem i nadchodzącymi mrozami.",
+			PackedStringArray(["uncle", "neighbor"]), "materials", 2, 15, -9, 1, 14, -8, &"", &"", &"kazimierz")
 
 
 func _add_runtime_mission(id: StringName, title: String, loc: StringName, mtype: MissionData.MissionType,
 		min_day: int, sub_scenario: StringName, level_path: String, summary: String,
-		recs: PackedStringArray, reward_key: String, reward_amt: int, r_trust: int, p_trust: int, ap_cost: int = 1) -> void:
+		recs: PackedStringArray, reward_key: String, reward_amt: int, r_trust: int, p_trust: int,
+		ap_cost: int = 1, b_rew: int = 0, b_pen: int = 0, flag_w: StringName = &"", flag_f: StringName = &"", res_id: StringName = &"") -> void:
 	if find_by_id(id) != null:
 		return
 	var m := MissionData.new()
@@ -126,14 +164,19 @@ func _add_runtime_mission(id: StringName, title: String, loc: StringName, mtype:
 	m.briefing = summary
 	m.recommended_members = recs
 	m.queue_level_path = level_path
-	if mtype == MissionData.MissionType.REPAIR:
+	if mtype == MissionData.MissionType.REPAIR or mtype == MissionData.MissionType.WATER_LEAK:
 		m.repair_scenario_id = sub_scenario
-	elif mtype == MissionData.MissionType.CONFLICT:
+	elif mtype == MissionData.MissionType.CONFLICT or mtype == MissionData.MissionType.INVESTIGATION:
 		m.conflict_scenario_id = sub_scenario
 	m.reward_goods_key = reward_key
 	m.reward_goods_amount = reward_amt
 	m.reward_trust = r_trust
 	m.penalty_trust = p_trust
+	m.building_condition_reward = b_rew
+	m.building_condition_penalty = b_pen
+	m.story_flag_win = flag_w
+	m.story_flag_fail = flag_f
+	m.resident_id = res_id
 	all_missions.append(m)
 
 
@@ -147,8 +190,6 @@ func reset() -> void:
 	active_mission = null
 
 
-## Przygotowuje misje dnia i automatycznie przydziela BEZKONFLIKTOWY skład początkowy
-## (każdy członek Komitetu może być przydzielony najwyżej do jednej misji!).
 func prepare_day(mission_ids: Array, progression: MemberProgressionSystem) -> void:
 	if all_missions.is_empty():
 		load_catalog()
@@ -168,7 +209,6 @@ func prepare_day(mission_ids: Array, progression: MemberProgressionSystem) -> vo
 		mission_status[m.id] = &"available"
 		assigned_members[m.id] = []
 
-	# Rozdziel wstępny, bezkonfliktowy skład (każda postać maks. w 1 misji!)
 	for m in today_missions:
 		var slots := 2 if m.type == MissionData.MissionType.QUEUE else 1
 		var list: Array[StringName] = []
@@ -211,7 +251,6 @@ func get_assigned(mid: StringName) -> Array[StringName]:
 	return arr
 
 
-## Bezkonfliktowe przypinanie/odpinanie postaci do misji z walidacją dostępności.
 func toggle_assigned(mid: StringName, member_id: StringName, progression: MemberProgressionSystem, max_count: int = 3) -> Dictionary:
 	if not is_available(mid):
 		return {"ok": false, "message": "Ta misja została już rozliczona."}
@@ -232,7 +271,7 @@ func toggle_assigned(mid: StringName, member_id: StringName, progression: Member
 		if other_id != mid:
 			var other_m := find_by_id(other_id)
 			var other_name := other_m.title if other_m != null else String(other_id)
-			return {"ok": false, "message": "Konflikt składu! Ta osoba jest już przydzielona do: „%s”. Najpierw ją tam zwolnij." % other_name}
+			return {"ok": false, "message": "Konflikt składu! Ta osoba jest już przydzielona do: „%s”." % other_name}
 
 	if list.size() >= max_count:
 		var removed: StringName = list.pop_front()
@@ -325,9 +364,9 @@ func from_dict(d: Dictionary) -> void:
 	mission_status.clear()
 	assigned_members.clear()
 	active_mission = null
-	for idx in range(d.get("today_ids", []).size()):
-		var raw_id = d["today_ids"][idx]
-		var m := find_by_id(StringName(String(raw_id)))
+	var today_raw: Array = d.get("today_ids", [])
+	for idx in range(today_raw.size()):
+		var m := find_by_id(StringName(String(today_raw[idx])))
 		if m != null:
 			m.is_main = (idx == 0)
 			today_missions.append(m)

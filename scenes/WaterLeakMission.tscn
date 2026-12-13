@@ -1,0 +1,288 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/controllers/WaterLeakMissionController.gd" id="1_ctrl"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/bg_cellar_hq.png" id="2_bg"]
+[ext_resource type="Script" path="res://scripts/ui/SegmentedBar.gd" id="3_seg"]
+[ext_resource type="Texture2D" path="res://assets/portraits/uncle.png" id="4_por"]
+[ext_resource type="Texture2D" path="res://assets/icons/materials.png" id="5_mat"]
+
+[node name="WaterLeakMission" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ctrl")
+
+[node name="Background" type="TextureRect" parent="."]
+modulate = Color(0.74, 0.78, 0.84, 1)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="DarkTint" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.08, 0.11, 0.54)
+
+[node name="TopBar" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 28.0
+grow_horizontal = 2
+
+[node name="HBox" type="HBoxContainer" parent="TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLbl" type="Label" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.65, 0.23, 1)
+theme_override_font_sizes/font_size = 9
+text = "WODA W PIWNICY — RATOWANIE PIONU BLOKU NR 14"
+
+[node name="Spacer" type="Control" parent="TopBar/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="FloodLbl" type="Label" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 0.78, 0.96, 1)
+theme_override_font_sizes/font_size = 8
+text = "Zalanie: 18%"
+
+[node name="FloodBar" type="Control" parent="TopBar/HBox"]
+custom_minimum_size = Vector2(68, 10)
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("3_seg")
+segments = 10
+
+[node name="MatLbl" type="Label" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "Materiały: 3"
+
+[node name="BackBtn" type="Button" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "Wróć"
+
+[node name="MainArea" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = 34.0
+offset_right = -8.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 8
+
+[node name="LeftCol" type="VBoxContainer" parent="MainArea"]
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="VisualPanel" type="PanelContainer" parent="MainArea/LeftCol"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="LeakCanvas" type="Control" parent="MainArea/LeftCol/VisualPanel"]
+custom_minimum_size = Vector2(344, 178)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="LogPanel" type="PanelContainer" parent="MainArea/LeftCol"]
+custom_minimum_size = Vector2(0, 96)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="MainArea/LeftCol/LogPanel"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="HintLbl" type="Label" parent="MainArea/LeftCol/LogPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.72, 0.34, 1)
+theme_override_font_sizes/font_size = 8
+text = "1. Ocal kartony  2. Podstaw wiadro  3. Zakręć właściwy zawór  4. Załóż opaskę!"
+autowrap_mode = 3
+
+[node name="LogLbl" type="RichTextLabel" parent="MainArea/LeftCol/LogPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/normal_font_size = 7
+bbcode_enabled = true
+scroll_following = true
+
+[node name="RightCol" type="VBoxContainer" parent="MainArea"]
+custom_minimum_size = Vector2(256, 0)
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="CrewPanel" type="PanelContainer" parent="MainArea/RightCol"]
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="MainArea/RightCol/CrewPanel"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Row" type="HBoxContainer" parent="MainArea/RightCol/CrewPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Portrait" type="TextureRect" parent="MainArea/RightCol/CrewPanel/VBox/Row"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+texture = ExtResource("4_por")
+stretch_mode = 5
+
+[node name="Info" type="VBoxContainer" parent="MainArea/RightCol/CrewPanel/VBox/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="LeaderLbl" type="Label" parent="MainArea/RightCol/CrewPanel/VBox/Row/Info"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.65, 0.23, 1)
+theme_override_font_sizes/font_size = 8
+text = "Dowódca ekipy: Wujek z wąsem"
+
+[node name="BonusLbl" type="Label" parent="MainArea/RightCol/CrewPanel/VBox/Row/Info"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 7
+text = "Zna oznaczenie właściwego zaworu!"
+autowrap_mode = 3
+
+[node name="LeaderBtns" type="HBoxContainer" parent="MainArea/RightCol/CrewPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="ActionsPanel" type="PanelContainer" parent="MainArea/RightCol"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="VBox" type="VBoxContainer" parent="MainArea/RightCol/ActionsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Hdr" type="Label" parent="MainArea/RightCol/ActionsPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.81, 0.78, 0.68, 1)
+theme_override_font_sizes/font_size = 8
+text = "DZIAŁANIA RATUNKOWE W PIWNICY"
+
+[node name="MoveBoxesBtn" type="Button" parent="MainArea/RightCol/ActionsPanel/VBox"]
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "1. Przenieś moknące kartony na półkę (0/3)"
+
+[node name="BucketBtn" type="Button" parent="MainArea/RightCol/ActionsPanel/VBox"]
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "2. Podstaw wiadro i wylej wodę (-16% zalania)"
+
+[node name="ValvesHdr" type="Label" parent="MainArea/RightCol/ActionsPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.76, 0.74, 0.68, 1)
+theme_override_font_sizes/font_size = 7
+text = "3. Odetnij dopływ wody (wybierz właściwy zawór):"
+
+[node name="ValvesRow" type="HBoxContainer" parent="MainArea/RightCol/ActionsPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ValveABtn" type="Button" parent="MainArea/RightCol/ActionsPanel/VBox/ValvesRow"]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 8
+text = "Zawór A"
+
+[node name="ValveBBtn" type="Button" parent="MainArea/RightCol/ActionsPanel/VBox/ValvesRow"]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 8
+text = "Zawór B"
+
+[node name="ValveCBtn" type="Button" parent="MainArea/RightCol/ActionsPanel/VBox/ValvesRow"]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 8
+text = "Zawór C"
+
+[node name="SealBtn" type="Button" parent="MainArea/RightCol/ActionsPanel/VBox"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+icon = ExtResource("5_mat")
+text = "4. Załóż opaskę uszczelniającą (wymaga zaworu!)"
+
+[node name="StatusLbl" type="Label" parent="MainArea/RightCol/ActionsPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.78, 0.62, 1)
+theme_override_font_sizes/font_size = 7
+text = "Sąsiedzi czekają na polecenia w korytarzu."
+autowrap_mode = 3
+
+[node name="ResultOverlay" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.04, 0.05, 0.06, 0.8)
+
+[node name="Center" type="CenterContainer" parent="ResultOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="ResultOverlay/Center"]
+custom_minimum_size = Vector2(360, 175)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="ResultOverlay/Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="ResultOverlay/Center/Panel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "WYCIEK OPANOWANY!"
+horizontal_alignment = 1
+
+[node name="Body" type="Label" parent="ResultOverlay/Center/Panel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 8
+autowrap_mode = 3
+
+[node name="ReturnBtn" type="Button" parent="ResultOverlay/Center/Panel/VBox"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+text = "WRÓĆ NA MAPĘ OSIEDLA >>"

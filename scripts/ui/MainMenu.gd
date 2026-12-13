@@ -149,13 +149,13 @@ func _open_load_menu() -> void:
 		btn.add_theme_font_size_override("font_size", 8)
 		if info.get("valid", false):
 			var meta: Dictionary = info.get("meta", {})
-			btn.text = "%s — %s (Rozdz. %s)\nZaufanie %d%% · Podejrzenia %d%% · %s · %s" % [
+			btn.text = "%s — %s (Rozdz. %s)\nZaufanie %d%% · Stan Tech. %d%% · Podejrzenia %d%% · %s" % [
 				info["label"],
 				meta.get("day_title", "Dzień %d" % int(meta.get("day", 1))),
 				meta.get("chapter_roman", "I"),
 				int(meta.get("trust", 50)),
+				int(meta.get("building", 52)),
 				int(meta.get("suspicion", 15)),
-				meta.get("weather", "Pochmurno"),
 				info.get("saved_at", ""),
 			]
 			btn.pressed.connect(_on_load_slot_pressed.bind(slot_id))

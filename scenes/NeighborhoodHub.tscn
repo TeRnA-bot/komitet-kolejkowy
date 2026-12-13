@@ -1,7 +1,7 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/controllers/NeighborhoodController.gd" id="1_ctrl"]
-[ext_resource type="Texture2D" path="res://assets/backgrounds/bg_neighborhood_map.png" id="2_map"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/bg_estate_1280x720.png" id="2_map"]
 [ext_resource type="Script" path="res://scripts/world/AmbientNPCSystem.gd" id="3_npc"]
 [ext_resource type="Script" path="res://scripts/world/TrafficSystem.gd" id="4_traffic"]
 [ext_resource type="Script" path="res://scripts/world/AmbientVignetteSystem.gd" id="11_vignettes"]
@@ -13,6 +13,9 @@
 [ext_resource type="Texture2D" path="res://assets/icons/parts.png" id="9_parts"]
 [ext_resource type="Texture2D" path="res://assets/icons/save.png" id="10_save"]
 
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_unshaded"]
+light_mode = 1
+
 [node name="NeighborhoodHub" type="Node2D"]
 script = ExtResource("1_ctrl")
 
@@ -20,11 +23,19 @@ script = ExtResource("1_ctrl")
 color = Color(1, 1, 1, 1)
 
 [node name="MapWorld" type="Node2D" parent="."]
-position = Vector2(0, 26)
+
+[node name="MapCamera" type="Camera2D" parent="MapWorld"]
+position = Vector2(640, 320)
+limit_left = 0
+limit_top = -54
+limit_right = 1280
+limit_bottom = 810
+position_smoothing_enabled = true
+position_smoothing_speed = 9.0
 
 [node name="MapTexture" type="TextureRect" parent="MapWorld"]
-offset_right = 640.0
-offset_bottom = 290.0
+offset_right = 1280.0
+offset_bottom = 720.0
 mouse_filter = 2
 texture = ExtResource("2_map")
 expand_mode = 1
@@ -45,21 +56,31 @@ script = ExtResource("4_traffic")
 y_sort_enabled = true
 script = ExtResource("11_vignettes")
 
+[node name="LocationAnims" type="Node2D" parent="MapWorld"]
+z_index = 10
+material = SubResource("CanvasItemMaterial_unshaded")
+script = ExtResource("5_locanim")
+
+[node name="WorldPins" type="Control" parent="MapWorld"]
+z_index = 16
+material = SubResource("CanvasItemMaterial_unshaded")
+layout_mode = 3
+anchors_preset = 0
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+
 [node name="DebugPathsOverlay" type="Node2D" parent="MapWorld"]
 visible = false
 z_index = 25
+material = SubResource("CanvasItemMaterial_unshaded")
 script = ExtResource("12_debug")
 
 [node name="EffectsLayer" type="CanvasLayer" parent="."]
 layer = 1
 
-[node name="EffectsRoot" type="Node2D" parent="EffectsLayer"]
+[node name="WeatherOverlay" type="Node2D" parent="EffectsLayer"]
 position = Vector2(0, 26)
-
-[node name="LocationAnims" type="Node2D" parent="EffectsLayer/EffectsRoot"]
-script = ExtResource("5_locanim")
-
-[node name="WeatherOverlay" type="Node2D" parent="EffectsLayer/EffectsRoot"]
 script = ExtResource("6_weather")
 
 [node name="UILayer" type="CanvasLayer" parent="."]
@@ -74,22 +95,12 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="PinsLayer" type="Control" parent="UILayer/UIRoot"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = 26.0
-offset_bottom = -44.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-
 [node name="HoverTooltip" type="PanelContainer" parent="UILayer/UIRoot"]
 visible = false
+custom_minimum_size = Vector2(180, 0)
 layout_mode = 0
-offset_right = 152.0
-offset_bottom = 34.0
+offset_right = 180.0
+offset_bottom = 36.0
 mouse_filter = 2
 
 [node name="VBox" type="VBoxContainer" parent="UILayer/UIRoot/HoverTooltip"]
@@ -101,7 +112,7 @@ theme_override_constants/separation = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.11, 0.12, 0.11, 1)
 theme_override_font_sizes/font_size = 7
-text = "LOKACJA"
+text = "PEŁNA NAZWA LOKACJI"
 
 [node name="InfoLbl" type="Label" parent="UILayer/UIRoot/HoverTooltip/VBox"]
 layout_mode = 2
@@ -116,8 +127,8 @@ layout_mode = 1
 layout_mode = 1
 offset_left = 4.0
 offset_top = 28.0
-offset_right = 186.0
-offset_bottom = 104.0
+offset_right = 192.0
+offset_bottom = 112.0
 
 [node name="VBox" type="VBoxContainer" parent="UILayer/UIRoot/DayProgressCard"]
 layout_mode = 2
@@ -127,7 +138,7 @@ theme_override_constants/separation = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
 theme_override_font_sizes/font_size = 7
-text = "DZIEŃ 1/7 · ROK 1984"
+text = "DZIEŃ 1/7 · ZIMA IDZIE · 1984"
 
 [node name="ApProgressLbl" type="Label" parent="UILayer/UIRoot/DayProgressCard/VBox"]
 layout_mode = 2
@@ -156,6 +167,54 @@ text = "Misje opcjonalne: 0/2"
 layout_mode = 2
 theme_override_font_sizes/font_size = 6
 text = "Idź do wydarzenia >>"
+
+[node name="RadioWidget" type="PanelContainer" parent="UILayer/UIRoot"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -212.0
+offset_top = 28.0
+offset_right = -4.0
+offset_bottom = 60.0
+grow_horizontal = 0
+
+[node name="HBox" type="HBoxContainer" parent="UILayer/UIRoot/RadioWidget"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="InfoCol" type="VBoxContainer" parent="UILayer/UIRoot/RadioWidget/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="SourceLbl" type="Label" parent="UILayer/UIRoot/RadioWidget/HBox/InfoCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.65, 0.23, 1)
+theme_override_font_sizes/font_size = 6
+text = "RADIO UNITRA · MIESZKANIE BABCI"
+text_overrun_behavior = 3
+
+[node name="TrackLbl" type="Label" parent="UILayer/UIRoot/RadioWidget/HBox/InfoCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.82, 0.80, 0.72, 1)
+theme_override_font_sizes/font_size = 6
+text = "Melancholia Jesieni (1984)"
+text_overrun_behavior = 3
+
+[node name="NextTrackBtn" type="Button" parent="UILayer/UIRoot/RadioWidget/HBox"]
+custom_minimum_size = Vector2(20, 18)
+layout_mode = 2
+tooltip_text = "Przełącz audycję / utwór Radia Unitra"
+theme_override_font_sizes/font_size = 6
+text = ">>"
+
+[node name="MuteRadioBtn" type="Button" parent="UILayer/UIRoot/RadioWidget/HBox"]
+custom_minimum_size = Vector2(22, 18)
+layout_mode = 2
+tooltip_text = "Włącz / wycisz Radio Unitra"
+theme_override_font_sizes/font_size = 6
+text = "♪"
 
 [node name="ToastPanel" type="PanelContainer" parent="UILayer/UIRoot"]
 visible = false
@@ -190,7 +249,7 @@ grow_vertical = 0
 
 [node name="HBox" type="HBoxContainer" parent="UILayer/UIRoot/BottomBar"]
 layout_mode = 2
-theme_override_constants/separation = 5
+theme_override_constants/separation = 3
 
 [node name="StatsCol" type="VBoxContainer" parent="UILayer/UIRoot/BottomBar/HBox"]
 layout_mode = 2
@@ -200,40 +259,52 @@ theme_override_constants/separation = 1
 [node name="ApLbl" type="Label" parent="UILayer/UIRoot/BottomBar/HBox/StatsCol"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 text = "WYKORZYSTANE PUNKTY AKCJI: 0/3 (min. 2)"
 text_overrun_behavior = 3
 
 [node name="RivalLbl" type="Label" parent="UILayer/UIRoot/BottomBar/HBox/StatsCol"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.811765, 0.776471, 0.678431, 1)
-theme_override_font_sizes/font_size = 7
-text = "Blok 16 (Rywal): 25% · [F3] Debug ścieżek"
+theme_override_font_sizes/font_size = 6
+text = "Blok nr 16: 25% · WASD/PPM kamera · [M] Całe osiedle"
 text_overrun_behavior = 3
+
+[node name="ZoomBtn" type="Button" parent="UILayer/UIRoot/BottomBar/HBox"]
+layout_mode = 2
+tooltip_text = "Przełącz widok całego osiedla 1280×720 / zbliżenie 1:1 [M]"
+theme_override_font_sizes/font_size = 7
+text = "Całe osiedle"
+
+[node name="ResidentsBtn" type="Button" parent="UILayer/UIRoot/BottomBar/HBox"]
+layout_mode = 2
+tooltip_text = "Kartoteka 8 mieszkańców osiedla, ich historie i relacje"
+theme_override_font_sizes/font_size = 7
+text = "Mieszkańcy"
 
 [node name="CommitteeBtn" type="Button" parent="UILayer/UIRoot/BottomBar/HBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 text = "Komitet"
 icon = ExtResource("8_star")
 
 [node name="UpgradesBtn" type="Button" parent="UILayer/UIRoot/BottomBar/HBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 text = "Rozwój"
 icon = ExtResource("9_parts")
 
 [node name="SaveBtn" type="Button" parent="UILayer/UIRoot/BottomBar/HBox"]
 layout_mode = 2
 tooltip_text = "Ręczny zapis w archiwum Komitetu (3 teczki)"
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 text = "Zapisz"
 icon = ExtResource("10_save")
 
 [node name="EndDayBtn" type="Button" parent="UILayer/UIRoot/BottomBar/HBox"]
-custom_minimum_size = Vector2(124, 28)
+custom_minimum_size = Vector2(106, 26)
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 text = "ZAKOŃCZ DZIEŃ >>"
 
 [node name="LocationOverlay" type="ColorRect" parent="UILayer/UIRoot"]
@@ -244,7 +315,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.0666667, 0.0745098, 0.0705882, 0.76)
+color = Color(0.0666667, 0.0745098, 0.0705882, 0.78)
 
 [node name="Center" type="CenterContainer" parent="UILayer/UIRoot/LocationOverlay"]
 layout_mode = 1
@@ -255,7 +326,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="UILayer/UIRoot/LocationOverlay/Center"]
-custom_minimum_size = Vector2(448, 0)
+custom_minimum_size = Vector2(510, 276)
 layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="UILayer/UIRoot/LocationOverlay/Center/Panel"]
@@ -269,8 +340,8 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
-theme_override_font_sizes/font_size = 10
-text = "LOKACJA"
+theme_override_font_sizes/font_size = 9
+text = "PEŁNA NAZWA LOKACJI"
 
 [node name="CloseBtn" type="Button" parent="UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/Header"]
 custom_minimum_size = Vector2(22, 0)
@@ -294,17 +365,30 @@ theme_override_constants/separation = 2
 [node name="NpcLbl" type="Label" parent="UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/Body/InfoCol"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.556863, 0.788235, 0.486275, 1)
-theme_override_font_sizes/font_size = 8
-text = "Na miejscu: ..."
+theme_override_font_sizes/font_size = 7
+text = "Obecni mieszkańcy: ..."
+autowrap_mode = 3
+
+[node name="SituationLbl" type="Label" parent="UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/Body/InfoCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.72, 0.34, 1)
+theme_override_font_sizes/font_size = 7
+text = "Aktualna sytuacja: ..."
+autowrap_mode = 3
 
 [node name="DescLbl" type="Label" parent="UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/Body/InfoCol"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 7
 text = "Opis miejsca..."
 autowrap_mode = 3
 
-[node name="ActionsBox" type="VBoxContainer" parent="UILayer/UIRoot/LocationOverlay/Center/Panel/VBox"]
+[node name="ActionsScroll" type="ScrollContainer" parent="UILayer/UIRoot/LocationOverlay/Center/Panel/VBox"]
 layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ActionsBox" type="VBoxContainer" parent="UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/ActionsScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
 [node name="ModalOverlay" type="ColorRect" parent="UILayer/UIRoot"]
@@ -315,7 +399,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.0666667, 0.0745098, 0.0705882, 0.8)
+color = Color(0.0666667, 0.0745098, 0.0705882, 0.82)
 
 [node name="Center" type="CenterContainer" parent="UILayer/UIRoot/ModalOverlay"]
 layout_mode = 1
@@ -326,7 +410,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="UILayer/UIRoot/ModalOverlay/Center"]
-custom_minimum_size = Vector2(536, 280)
+custom_minimum_size = Vector2(556, 286)
 layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="UILayer/UIRoot/ModalOverlay/Center/Panel"]
@@ -340,7 +424,7 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
-theme_override_font_sizes/font_size = 10
+theme_override_font_sizes/font_size = 9
 text = "PANEL"
 
 [node name="CloseBtn" type="Button" parent="UILayer/UIRoot/ModalOverlay/Center/Panel/VBox/Header"]

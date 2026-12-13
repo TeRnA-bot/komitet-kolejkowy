@@ -164,13 +164,17 @@ func _on_radio_pressed() -> void:
 		else:
 			AudioManager.play_click()
 	if _radio_on:
-		status_lbl.text = "Radio Unitra (Program I, 1984): „Dziś %s — %s”." % [
-			GameState.weather.get_name_pl(), GameState.weather.get_effect_text()
+		var now_txt := "Melancholia Jesieni"
+		if AudioManager != null and AudioManager.has_method("get_radio_status"):
+			var rst: Dictionary = AudioManager.get_radio_status()
+			now_txt = String(rst.get("track_title", now_txt))
+		status_lbl.text = "Radio Unitra (Piwnica, 1984): „%s” · Pogoda: %s." % [
+			now_txt, GameState.weather.get_name_pl()
 		]
-		radio_btn.text = "RAD: Radio [WŁ]"
+		radio_btn.text = "Radio Unitra [WŁ]"
 	else:
-		status_lbl.text = "Wyłączono odbiornik radiowy w piwnicy."
-		radio_btn.text = "RAD: Radio"
+		status_lbl.text = "Wyłączono odbiornik Radio Unitra w piwnicy."
+		radio_btn.text = "Radio Unitra"
 
 
 func _on_clock_pressed() -> void:
@@ -303,6 +307,10 @@ func _type_tag(t: MissionData.MissionType) -> String:
 			return "KOLEJKA"
 		MissionData.MissionType.REPAIR:
 			return "NAPRAWA"
+		MissionData.MissionType.WATER_LEAK:
+			return "WODA W PIWNICY"
+		MissionData.MissionType.INVESTIGATION:
+			return "ŚLEDZTWO / KONTROLA"
 		MissionData.MissionType.CONFLICT:
 			return "KONFLIKT"
 	return "MISJA"

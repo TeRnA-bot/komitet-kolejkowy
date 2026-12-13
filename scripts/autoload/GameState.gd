@@ -6,6 +6,7 @@ extends Node
 
 signal suspicion_changed(value: float, tier: int)
 signal trust_changed(value: int)
+signal building_condition_changed(value: int)
 signal resources_changed
 signal state_changed
 signal alarm_triggered
@@ -59,6 +60,7 @@ var visited_side_actions: Array[StringName] = []
 var morning_notes: Array[String] = []
 var evening_report: Dictionary = {}
 var last_xp_gains: Array[String] = []
+var building_condition: int = 52  # Stan Techniczny Budynku Bloku nr 14 (0–100)
 
 # --- Stan współdzielony z minigrą kolejki ---
 var level: LevelData
@@ -143,6 +145,7 @@ func start_new_campaign() -> void:
 	time_of_day.reset()
 
 	suspicion = 15.0
+	building_condition = 52
 	thermoses = 2
 	stools = 1
 	queue_lists = 2
@@ -157,6 +160,7 @@ func start_new_campaign() -> void:
 	resources_changed.emit()
 	suspicion_changed.emit(suspicion, get_suspicion_tier())
 	trust_changed.emit(relationships.resident_trust)
+	building_condition_changed.emit(building_condition)
 	weather_or_time_changed.emit()
 	state_changed.emit()
 
@@ -220,8 +224,23 @@ func _prepare_current_day() -> void:
 		morning_ap = maxi(1, morning_ap - 1)
 		morning_notes.append("Konsekwencja Alarmu 100%: kontrola na klatce zabrała 1 poranną akcję!")
 
+	# Pamięć konsekwencji technicznych między dniami (kampania „Zima idzie”)
+	if campaign.day_number > 1:
+		if campaign.has_flag(&"elevator_ignored") and not campaign.has_flag(&"elevator_fixed"):
+			change_building_condition(-5)
+			morning_notes.append("Nienaprawiona winda pogarsza Stan Techniczny Bloku nr 14 (-5).")
+		if campaign.has_flag(&"leak_worsened") and not campaign.has_flag(&"leak_fixed"):
+			change_building_condition(-7)
+			morning_notes.append("Zalegająca woda w piwnicy podmywa tynki i instalację (-7 Stan Techniczny)!")
+		if campaign.has_flag(&"heating_failed") and not campaign.has_flag(&"heating_fixed"):
+			change_building_condition(-7)
+			relationships.change_resident_trust(-4)
+			morning_notes.append("Chłodne grzejniki przed zimą budzą złość lokatorów (-7 Stan Techniczny, -4 Zaufania).")
+
 	morning_notes.append("%s: %s" % [day_script.get("title", ""), day_script.get("intro", "")])
-	morning_notes.append("Prognoza: %s — %s" % [weather.get_name_pl(), weather.get_effect_text()])
+	morning_notes.append("Stan Techniczny Budynku: %d/100 (%s) · Pogoda: %s" % [
+		building_condition, get_building_condition_tier(), weather.get_name_pl()
+	])
 
 	missions.prepare_day(day_script.get("mission_ids", []), progression)
 	var ev_id := StringName(day_script.get("event_id", &""))
@@ -374,10 +393,13 @@ func complete_active_mission(victory: bool, summary: String, details: Dictionary
 		trust_delta = int(details.get("trust_delta", mission.reward_trust if victory else mission.penalty_trust))
 		rival_delta = int(details.get("rival_delta", -5 if victory else 6))
 		var extra_susp := float(details.get("suspicion_delta", 0.0))
+		var b_delta := int(details.get("building_delta", mission.building_condition_reward if victory else mission.building_condition_penalty))
 
 		# Efekty poziomów rozwoju postaci (XP perki!)
 		if victory:
 			campaign.completed_missions_total += 1
+			if mission.story_flag_win != &"":
+				campaign.set_flag(mission.story_flag_win, true)
 			if assigned.has(&"grandma") and progression.get_level(&"grandma") >= 3:
 				trust_delta += 5
 			if assigned.has(&"uncle") and progression.get_level(&"uncle") >= 3:
@@ -388,10 +410,16 @@ func complete_active_mission(victory: bool, summary: String, details: Dictionary
 				goods_note += "+1 Część (Sąsiad Poz.3) "
 		else:
 			campaign.failed_missions_total += 1
+			if mission.story_flag_fail != &"":
+				campaign.set_flag(mission.story_flag_fail, true)
 			campaign.record_failure_consequence("Dzień %d: niepowodzenie w misji „%s”." % [campaign.day_number, mission.title])
 
 		relationships.change_resident_trust(trust_delta)
 		relationships.change_rival_influence(rival_delta)
+		if b_delta != 0:
+			change_building_condition(b_delta)
+		if mission.resident_id != &"":
+			relationships.change_npc_affinity(mission.resident_id, 10 if victory else -8, mission.title)
 
 		# Doświadczenie (XP), awanse poziomów oraz status odpoczynku po misji!
 		for i in range(assigned.size()):
@@ -432,6 +460,8 @@ func complete_active_mission(victory: bool, summary: String, details: Dictionary
 		var meta_parts: PackedStringArray = []
 		if goods_note.strip_edges() != "":
 			meta_parts.append(goods_note.strip_edges())
+		if b_delta != 0:
+			meta_parts.append("Stan Tech. %+d" % b_delta)
 		meta_parts.append("Zaufanie %+d" % trust_delta)
 		if not xp_notes.is_empty():
 			meta_parts.append(", ".join(xp_notes))
@@ -448,99 +478,163 @@ func complete_active_mission(victory: bool, summary: String, details: Dictionary
 	last_result["summary"] = summary
 	last_result["trust_delta"] = trust_delta
 	last_result["rival_delta"] = rival_delta
+	last_result["building_delta"] = int(details.get("building_delta", mission.building_condition_reward if (mission != null and victory) else (mission.building_condition_penalty if mission != null else 0)))
 	last_result["goods_note"] = goods_note.strip_edges()
 	last_result["xp_notes"] = xp_notes
 	return last_result
 
 
-func resolve_random_event() -> Dictionary:
+func resolve_random_event(choice_idx: int = 0) -> Dictionary:
+	return resolve_random_event_choice(choice_idx)
+
+
+func resolve_random_event_choice(choice_idx: int) -> Dictionary:
 	if not random_events.has_unresolved_event():
 		return {"ok": false, "message": "Nie ma dziś niezałatwionego wydarzenia."}
-	if day_ap < 1:
-		return {"ok": false, "message": "Brak Punktów Dnia na reakcję (zakończ dzień wieczorem)."}
 	var ev := random_events.active_event
-	var cost_key: String = ev.get("cost_key", "")
-	var cost_amt: int = int(ev.get("cost_amount", 0))
+	var choices: Array = ev.get("choices", [])
+	if choices.is_empty():
+		return dismiss_random_event()
+	var idx := clampi(choice_idx, 0, choices.size() - 1)
+	var ch: Dictionary = choices[idx]
+	var ap_cost: int = int(ch.get("ap_cost", 1))
+	if ap_cost > 0 and day_ap < ap_cost:
+		return {"ok": false, "message": "Brak Punktów Akcji na tę decyzję (wybierz opcję bez kosztu AP lub zakończ dzień)."}
+	var cost_key: String = ch.get("cost_key", "")
+	var cost_amt: int = int(ch.get("cost_amount", 0))
 	if cost_key != "" and cost_amt > 0:
 		if resources.get_amount(cost_key) < cost_amt:
 			return {"ok": false, "message": "Za mało zasobu: %s (potrzeba %d)." % [resources.label_of(cost_key), cost_amt]}
 		resources.add(cost_key, -cost_amt)
-	day_ap -= 1
-	actions_spent_today += 1
-	time_of_day.sync_with_cycle(&"hub", day_ap, day_ap_max)
-	random_events.resolved_today = true
 
-	var reward_key: String = ev.get("reward_key", "")
-	var reward_amt: int = int(ev.get("reward_amount", 0))
+	if ap_cost > 0:
+		day_ap = maxi(0, day_ap - ap_cost)
+		actions_spent_today += ap_cost
+		time_of_day.sync_with_cycle(&"hub", day_ap, day_ap_max)
+
+	var is_dismiss := bool(ch.get("is_dismiss", false))
+	if is_dismiss:
+		random_events.dismissed_today = true
+		campaign.dismissed_events_total += 1
+	else:
+		random_events.resolved_today = true
+
+	var reward_key: String = ch.get("reward_key", "")
+	var reward_amt: int = int(ch.get("reward_amount", 0))
 	if reward_key != "" and reward_amt > 0:
 		resources.add(reward_key, reward_amt)
 
-	var t_delta: int = int(ev.get("resolve_trust", 5))
-	var r_delta: int = int(ev.get("resolve_rival", 0))
-	var s_delta: float = float(ev.get("resolve_suspicion", 0.0))
+	var b_delta: int = int(ch.get("building_delta", 0))
+	var t_delta: int = int(ch.get("trust_delta", 0))
+	var r_delta: int = int(ch.get("rival_delta", 0))
+	var s_delta: float = float(ch.get("suspicion_delta", 0.0))
+	if b_delta != 0:
+		change_building_condition(b_delta)
 	relationships.change_resident_trust(t_delta)
 	relationships.change_rival_influence(r_delta)
 	if s_delta != 0.0:
 		add_suspicion(s_delta, ev.get("title", "Wydarzenie"))
-	var msg := "Załatwiono: %s (Zaufanie %+d, Rywal %+d)." % [ev.get("title", ""), t_delta, r_delta]
-	missions.today_log.append({"title": ev.get("title", "Wydarzenie"), "victory": true, "summary": msg, "details": {}})
+	var res_id := StringName(ch.get("resident_id", &""))
+	var res_delta := int(ch.get("resident_delta", 0))
+	if res_id != &"" and res_delta != 0:
+		relationships.change_npc_affinity(res_id, res_delta, ev.get("title", "Decyzja"))
+	var flag_name := StringName(ch.get("flag", &""))
+	if flag_name != &"":
+		campaign.set_flag(flag_name, true)
+
+	var msg: String = ch.get("result_text", "Rozstrzygnięto wydarzenie: %s." % ev.get("title", ""))
+	if is_dismiss:
+		campaign.record_failure_consequence("Dzień %d: %s" % [campaign.day_number, msg])
+	missions.today_log.append({
+		"title": ev.get("title", "Wydarzenie"),
+		"victory": not is_dismiss,
+		"summary": ("NIEZAŁATWIONE — " if is_dismiss else "") + msg,
+		"details": {"choice_idx": idx},
+	})
 	trust_changed.emit(relationships.resident_trust)
 	resources_changed.emit()
 	weather_or_time_changed.emit()
 	state_changed.emit()
-	return {"ok": true, "message": msg}
+	return {"ok": true, "message": msg, "dismissed": is_dismiss}
 
 
-func perform_location_side_action(loc_id: StringName) -> Dictionary:
+## Decyzja lokacyjna z realnym kosztem/wymianą/ryzykiem i relacją mieszkańca (zastępuje puste klik-zadania!).
+func resolve_location_decision(loc_id: StringName, choice_idx: int) -> Dictionary:
 	if visited_side_actions.has(loc_id):
-		return {"ok": false, "message": "To miejsce zostało już dziś sprawdzone."}
+		return {"ok": false, "message": "W tej lokacji podjęto już dziś decyzję."}
+	var dec := random_events.get_location_decision(loc_id)
+	if dec.is_empty():
+		return {"ok": false, "message": "Brak otwartych spraw decyzyjnych w tym miejscu — to spokojny zakątek osiedla."}
+	var choices: Array = dec.get("choices", [])
+	if choice_idx < 0 or choice_idx >= choices.size():
+		return {"ok": false, "message": "Nieprawidłowy wybór decyzji."}
 	if day_ap < 1:
-		return {"ok": false, "message": "Brak Punktów Dnia – wróć do piwnicy na rozliczenie wieczorne."}
+		return {"ok": false, "message": "Brak Punktów Akcji – przejdź do wieczornego rozliczenia."}
+
+	var ch: Dictionary = choices[choice_idx]
+	var cost_key: String = ch.get("cost_key", "")
+	var cost_amt: int = int(ch.get("cost_amount", 0))
+	var disc_res := StringName(ch.get("discount_resident", &""))
+	var disc_thr := int(ch.get("discount_threshold", 999))
+	var got_discount := false
+	if cost_amt > 0 and disc_res != &"" and relationships.get_npc_affinity(disc_res) >= disc_thr:
+		cost_amt = maxi(0, cost_amt - 1)
+		got_discount = true
+	if cost_key != "" and cost_amt > 0:
+		if resources.get_amount(cost_key) < cost_amt:
+			return {"ok": false, "message": "Za mało zasobu: %s (wymagane %d)." % [resources.label_of(cost_key), cost_amt]}
+		resources.add(cost_key, -cost_amt)
+
 	day_ap -= 1
 	actions_spent_today += 1
 	time_of_day.sync_with_cycle(&"hub", day_ap, day_ap_max)
 	visited_side_actions.append(loc_id)
-	var msg := ""
-	match loc_id:
-		&"kiosk":
-			add_suspicion(-8.0, "Plotki w Kiosku Ruchu")
-			relationships.change_resident_trust(4)
-			msg = "Rozmowa przy Kiosku Ruchu uspokoiła plotki (-8 Podejrzeń, +4 Zaufania)."
-		&"garages":
-			resources.add("parts", 2)
-			msg = "Wujek i Sąsiad przeszukali garaże: znaleziono bezpieczniki (+2 Części)."
-		&"repair_point":
-			resources.add("materials", 2)
-			msg = "Zebrano listwy, kable i cement z punktu napraw (+2 Materiały)."
-		&"playground":
-			relationships.change_resident_trust(6)
-			relationships.change_member_trust(&"kid", 6)
-			progression.add_xp(&"kid", 10)
-			msg = "Dzieciak zorganizował turniej w kapsle na placu zabaw (+6 Zaufania, Dzieciak +10 XP)."
-		&"bus_stop":
-			resources.add("flour", 1)
-			add_suspicion(2.0, "Paczka z autobusu PKS")
-			msg = "Kierowca PKS podrzucił paczkę od rodziny ze wsi (+1 Mąka i kawa)."
-		&"grocery_shop":
-			resources.add("flour", 1)
-			msg = "Kierowniczka spożywczego odłożyła dla Komitetu worek mąki (+1 Mąka i kawa)."
-		&"butcher_shop":
-			add_suspicion(-4.0, "Rozmowa z kierowniczką")
-			msg = "Babcia zamieniła słowo z kierowniczką mięsnego (-4 Podejrzeń)."
-		&"rival_block":
-			relationships.change_rival_influence(-6)
-			add_suspicion(3.0, "Kontrpropaganda na Bloku 16")
-			msg = "Sąsiedzi z Bloku 16 docenili naszą organizację (wpływy Rywala -6)."
-		_:
-			relationships.change_resident_trust(3)
-			msg = "Krótki obchód po osiedlu (+3 Zaufania)."
 
-	missions.today_log.append({"title": "Obchód osiedla", "victory": true, "summary": msg, "details": {}})
+	var reward_key: String = ch.get("reward_key", "")
+	var reward_amt: int = int(ch.get("reward_amount", 0))
+	if reward_key != "" and reward_amt > 0:
+		resources.add(reward_key, reward_amt)
+	var ex_key: String = ch.get("extra_reward_key", "")
+	var ex_amt: int = int(ch.get("extra_reward_amount", 0))
+	if ex_key != "" and ex_amt > 0:
+		resources.add(ex_key, ex_amt)
+	var th_delta := int(ch.get("thermos_delta", 0))
+	if th_delta != 0:
+		thermoses = maxi(0, thermoses + th_delta)
+
+	var b_delta := int(ch.get("building_delta", 0))
+	if b_delta != 0:
+		change_building_condition(b_delta)
+	var t_delta := int(ch.get("trust_delta", 0))
+	if t_delta != 0:
+		relationships.change_resident_trust(t_delta)
+	var r_delta := int(ch.get("rival_delta", 0))
+	if r_delta != 0:
+		relationships.change_rival_influence(r_delta)
+	var s_delta := float(ch.get("suspicion_delta", 0.0))
+	if got_discount and s_delta > 0.0:
+		s_delta = maxf(0.0, s_delta - 2.0)
+	if s_delta != 0.0:
+		add_suspicion(s_delta, "Decyzja na osiedlu")
+	var res_id := StringName(ch.get("resident_id", &""))
+	var res_delta := int(ch.get("resident_delta", 0))
+	if res_id != &"" and res_delta != 0:
+		relationships.change_npc_affinity(res_id, res_delta, "Sprawa na osiedlu")
+
+	var msg: String = ch.get("result", "Podjęto decyzję w lokacji.")
+	if got_discount:
+		msg += " (Zniżka dzięki dobrej relacji z mieszkańcem!)"
+	missions.today_log.append({"title": "Decyzja na osiedlu", "victory": true, "summary": msg, "details": {"loc_id": String(loc_id)}})
 	trust_changed.emit(relationships.resident_trust)
 	resources_changed.emit()
 	weather_or_time_changed.emit()
 	state_changed.emit()
 	return {"ok": true, "message": msg}
+
+
+## Zgodność wsteczna — kieruje do systemu realnych decyzji lokacyjnych (zero pustych nagród!).
+func perform_location_side_action(loc_id: StringName) -> Dictionary:
+	return resolve_location_decision(loc_id, 0)
 
 
 # --- Ulepszenia i barter -----------------------------------------------------
@@ -664,8 +758,13 @@ func forfeit_mission(mission: MissionData) -> Dictionary:
 		progression.release_assignment(mid)
 	var t_pen := mini(-6, mission.penalty_trust)
 	var r_pen := 8
+	var b_pen := mission.building_condition_penalty
 	relationships.change_resident_trust(t_pen)
 	relationships.change_rival_influence(r_pen)
+	if b_pen != 0:
+		change_building_condition(b_pen)
+	if mission.story_flag_fail != &"":
+		campaign.set_flag(mission.story_flag_fail, true)
 	campaign.failed_missions_total += 1
 	var note := "Dzień %d: odstąpiono od misji „%s” (Zaufanie %d, Rywal +%d)." % [campaign.day_number, mission.title, t_pen, r_pen]
 	campaign.record_failure_consequence(note)
@@ -682,9 +781,12 @@ func dismiss_random_event() -> Dictionary:
 	var ev := random_events.active_event
 	var t_pen: int = int(ev.get("ignore_trust", -6))
 	var r_pen: int = int(ev.get("ignore_rival", 6))
+	var b_pen: int = int(ev.get("ignore_building", 0))
 	var s_pen: float = float(ev.get("ignore_suspicion", 0.0))
 	relationships.change_resident_trust(t_pen)
 	relationships.change_rival_influence(r_pen)
+	if b_pen != 0:
+		change_building_condition(b_pen)
 	if s_pen != 0.0:
 		add_suspicion(s_pen, "Nierozwiązane wydarzenie dnia")
 	random_events.dismissed_today = true
@@ -739,12 +841,15 @@ func build_evening_summary() -> Dictionary:
 		"xp_gains": last_xp_gains.duplicate(),
 		"resident_trust": relationships.resident_trust,
 		"trust_tier": relationships.get_trust_tier_name(),
+		"building_condition": building_condition,
+		"building_tier": get_building_condition_tier(),
 		"rival_influence": relationships.rival_influence,
 		"rival_status": relationships.get_rival_status_text(),
 		"suspicion": roundi(suspicion),
 		"suspicion_tier": SuspicionSystem.tier_name(get_suspicion_tier()),
 		"tomorrow_preview": tomorrow_preview,
 		"weather_today": weather.get_name_pl(),
+		"resident_notes": relationships.resident_notes.duplicate(),
 	}
 	trust_changed.emit(relationships.resident_trust)
 	state_changed.emit()
@@ -789,6 +894,7 @@ func serialize_campaign() -> Dictionary:
 		"day_ap_max": day_ap_max,
 		"actions_spent_today": actions_spent_today,
 		"suspicion": suspicion,
+		"building_condition": building_condition,
 		"thermoses": thermoses,
 		"stools": stools,
 		"queue_lists": queue_lists,
@@ -831,6 +937,7 @@ func deserialize_campaign(d: Dictionary) -> bool:
 	day_ap_max = maxi(1, int(d.get("day_ap_max", 3)))
 	actions_spent_today = maxi(0, int(d.get("actions_spent_today", maxi(0, day_ap_max - day_ap))))
 	suspicion = clampf(float(d.get("suspicion", 15.0)), 0.0, MAX_SUSPICION)
+	building_condition = clampi(int(d.get("building_condition", 52)), 0, 100)
 	thermoses = maxi(0, int(d.get("thermoses", 2)))
 	stools = maxi(0, int(d.get("stools", 1)))
 	queue_lists = maxi(0, int(d.get("queue_lists", 2)))
@@ -860,9 +967,41 @@ func deserialize_campaign(d: Dictionary) -> bool:
 	resources_changed.emit()
 	suspicion_changed.emit(suspicion, get_suspicion_tier())
 	trust_changed.emit(relationships.resident_trust)
+	building_condition_changed.emit(building_condition)
 	weather_or_time_changed.emit()
 	state_changed.emit()
 	return true
+
+
+# --- Stan Techniczny Budynku (Blok mieszkalny nr 14) -------------------------
+
+func change_building_condition(delta: int) -> int:
+	var before := building_condition
+	building_condition = clampi(building_condition + delta, 0, 100)
+	var diff := building_condition - before
+	if diff != 0:
+		building_condition_changed.emit(building_condition)
+	return diff
+
+
+func get_building_condition_tier() -> String:
+	if building_condition >= 80:
+		return "Wzorowy – gotowy na mrozy"
+	if building_condition >= 65:
+		return "Dobry – stabilny przed zimą"
+	if building_condition >= 45:
+		return "Wymaga napraw i dozoru"
+	if building_condition >= 25:
+		return "Zły – liczne usterki!"
+	return "Krytyczny – grozi awaria!"
+
+
+func get_building_condition_color() -> Color:
+	if building_condition >= 65:
+		return Palette.PATIENCE_HIGH
+	if building_condition >= 40:
+		return Palette.PATIENCE_MID
+	return Palette.PATIENCE_LOW
 
 
 # --- Podejrzenia -------------------------------------------------------------

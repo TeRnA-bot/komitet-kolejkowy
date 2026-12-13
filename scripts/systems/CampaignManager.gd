@@ -1,7 +1,7 @@
 class_name CampaignManager
 extends RefCounted
-## 7-dniowa kampania Rozdziału I oraz struktura czterech rozdziałów fabularnych.
-## Każdy z 7 dni ma własne wprowadzenie fabularne, niepowtarzalny zestaw zadań i wydarzenie.
+## 7-dniowa kampania „ZIMA IDZIE” (Jesień 1984) z wyraźnym ciągiem fabularnym
+## oraz pamięcią konsekwencji między dniami (story_flags).
 
 const CHAPTER_1_DAYS := 7
 
@@ -9,29 +9,29 @@ const CHAPTERS := [
 	{
 		"number": 1,
 		"roman": "I",
-		"title": "Tu się mieszka, tu się kombinuje",
-		"description": "Siedem kluczowych dni formowania Komitetu w Bloku 14 – od pierwszego zebrania po wielkie głosowanie dzielnicy.",
-		"goal": "Przetrwaj 7 dni, utrzymaj Zaufanie ≥ 60 i wygraj rywalizację z Blokiem 16.",
+		"title": "Zima idzie",
+		"description": "Jesień 1984 roku. Blok mieszkalny nr 14 ma coraz więcej usterek, a spółdzielnia zapowiedziała kontrolę techniczną. Przygotuj budynek i mieszkańców do zimy, zanim Blok nr 16 przejmie osiedle.",
+		"goal": "Doprowadź Stan Techniczny Budynku ≥ 65, Zaufanie ≥ 60 i zdaj Kontrolę Administracji.",
 	},
 	{
 		"number": 2,
 		"roman": "II",
 		"title": "Każdy zna każdego",
-		"description": "Rozwijamy relacje na sąsiednich ulicach, ulepszamy zaplecze i rozszerzamy działalność Komitetu.",
-		"goal": "Wykup wszystkie ulepszenia osiedla i utrzymaj Zaufanie powyżej 75%.",
+		"description": "Po zdanej kontroli jesiennej rozwijamy sieć sąsiedzką w sąsiednich blokach 18 i 20.",
+		"goal": "Wykup wszystkie ulepszenia i utrzymaj Stan Techniczny oraz Zaufanie powyżej 75.",
 	},
 	{
 		"number": 3,
 		"roman": "III",
 		"title": "Wielka kombinacja",
-		"description": "Organizujemy większe dostawy i logistykę dla całej dzielnicy.",
+		"description": "Organizujemy logistykę i dostawy zimowe dla całej dzielnicy.",
 		"goal": "Opanuj dostawy w całym sektorze przy Podejrzeniach poniżej 50.",
 	},
 	{
 		"number": 4,
 		"roman": "IV",
 		"title": "Święta idą!",
-		"description": "Wielki finał przed świętami – szynka, pralka Frania i spokojna wigilia.",
+		"description": "Wielki finał przed świętami — spokojna zima w całym Bloku nr 14.",
 		"goal": "Zostań legendarnym Komitetem Osiedlowym.",
 	},
 ]
@@ -39,51 +39,51 @@ const CHAPTERS := [
 const DAY_SCRIPTS := [
 	{
 		"day": 1,
-		"title": "Dzień 1 – Pierwsze zebranie",
-		"intro": "W piwnicy Bloku 14 zapłonęła żarówka. Mieszkańcy mają dość pustych półek, zepsutej windy i kłótni na klatce – czas pokazać, że Komitet potrafi działać.",
+		"title": "Dzień 1 – Pierwsze zebranie Komitetu",
+		"intro": "Jesień 1984. W Bloku mieszkalnym nr 14 stanęła winda, a spółdzielnia zapowiedziała kontrolę przed zimą. Czas zwołać Komitet, zdobyć zapasy i pokazać mieszkańcom, że potrafimy działać.",
 		"mission_ids": [&"mission_meat_queue", &"mission_elevator_repair", &"mission_neighbor_conflict"],
-		"event_id": &"day1_rival_rumor",
+		"event_id": &"day1_cellar_door",
 	},
 	{
 		"day": 2,
-		"title": "Dzień 2 – Awaria na osiedlu",
-		"intro": "Nad ranem zaczął mżyć deszcz. W pionie B padło światło i ogrzewanie, w piwnicy kapie z rury, a do Spożywczego rzucili partię mąki i kawy.",
-		"mission_ids": [&"mission_grocery_queue", &"mission_heating_repair", &"mission_drying_room_conflict"],
+		"title": "Dzień 2 – Woda w piwnicy",
+		"intro": "Nad ranem mży deszcz, a z pionu w Siedzibie Komitetu w piwnicy leje się woda! Mokną kartony z zapasami. Trzeba natychmiast zatamować wyciek, zanim podmyje fundamenty.",
+		"mission_ids": [&"mission_water_leak", &"mission_grocery_queue", &"mission_drying_room_conflict"],
 		"event_id": &"day2_pipes_leak",
 	},
 	{
 		"day": 3,
-		"title": "Dzień 3 – Konkurencyjny Komitet",
-		"intro": "Gęsta mgła spowiła bloki. Konkurencyjny Komitet z Bloku 16 próbuje przejąć listę pod sklepem i podkupić naszego fachowca!",
-		"mission_ids": [&"mission_sugar_queue", &"mission_garage_gate_repair", &"mission_rival_dispute"],
+		"title": "Dzień 3 – Problemy z ogrzewaniem",
+		"intro": "Mglisty, zimny poranek. W Węźle cieplnym – kotłowni spadło ciśnienie i kaloryfery w Bloku nr 14 stygną! Tymczasem Blok nr 16 próbuje podkupić naszych fachowców.",
+		"mission_ids": [&"mission_heating_repair", &"mission_sugar_queue", &"mission_rival_dispute"],
 		"event_id": &"day3_rival_poach",
 	},
 	{
 		"day": 4,
 		"title": "Dzień 4 – Zaginiony Wigry 3",
-		"intro": "Chmury się rozeszły, ale na podwórku wrze: zniknął składak Wigry 3 syna Pani Halinki, pod garażami wrze spór, a do kiosku i sklepu rzucili papier toaletowy.",
-		"mission_ids": [&"mission_tp_queue", &"mission_intercom_repair", &"mission_garage_conflict"],
+		"intro": "Z podwórka zniknął składak Wigry 3 syna Pani Halinki! Dzieciak z trzepaka rusza na śledztwo po osiedlu — porozmawiaj z mieszkańcami, przeanalizuj tropy i odzyskaj rower.",
+		"mission_ids": [&"mission_wigry_investigation", &"mission_tp_queue", &"mission_garage_conflict"],
 		"event_id": &"day4_missing_bike",
 	},
 	{
 		"day": 5,
 		"title": "Dzień 5 – Wielka dostawa",
-		"intro": "Leje jak z cebra, ale pod pawilon zajeżdża dostawczy Star 200! Wielki rzut deficytowych towarów, podczas gdy transformator przy sklepie grozi awarią.",
+		"intro": "W ulewie pod Sklep mięsny zajeżdża ciężarówka Star 200 z największym rzutem towaru przed zimą! Jednocześnie w rozdzielnicy przy pawilonie iskrzy od wilgoci.",
 		"mission_ids": [&"mission_big_delivery_queue", &"mission_transformer_repair", &"mission_manager_talks"],
 		"event_id": &"day5_star_delivery",
 	},
 	{
 		"day": 6,
 		"title": "Dzień 6 – Kontrola administracji",
-		"intro": "Prószy wczesny śnieg, a po osiedlu krąży inspektor z administracji dzielnicowej. Trzeba szybko naprawić instalację, zaopatrzyć blok i załagodzić kontrolę.",
-		"mission_ids": [&"mission_winter_queue", &"mission_panel_repair", &"mission_inspector_conflict"],
+		"intro": "Pierwszy śnieg! Inspektor Krawczyk z Administracji spółdzielni mieszkaniowej wchodzi na obchód Bloku nr 14. Przeprowadź kontrolę, dopnij instalację i obron nasz Komitet!",
+		"mission_ids": [&"mission_admin_inspection", &"mission_panel_repair", &"mission_inspector_conflict"],
 		"event_id": &"day6_admin_check",
 	},
 	{
 		"day": 7,
-		"title": "Dzień 7 – Wielkie zebranie",
-		"intro": "Siódmy dzień próby! Wieczorem mieszkańcy Bloku 14 i 16 ocenią dorobek obu Komitetów. Dopnij ostatnie sprawy i przypieczętuj zwycięstwo naszego osiedla!",
-		"mission_ids": [&"mission_final_queue", &"mission_clubroom_repair", &"mission_final_assembly"],
+		"title": "Dzień 7 – Wielkie zebranie i podsumowanie",
+		"intro": "Siódmy dzień kampanii „Zima idzie”! Mieszkańcy czterech bloków ocenią stan techniczny naszego budynku, zapasy na zimę oraz dorobek obu Komitetów.",
+		"mission_ids": [&"mission_final_assembly", &"mission_final_queue", &"mission_clubroom_repair"],
 		"event_id": &"day7_final_vote",
 	},
 ]
@@ -96,6 +96,7 @@ var dismissed_events_total: int = 0
 var chapter_1_completed: bool = false
 var chapter_1_summary_shown: bool = false
 var failure_consequences: Array[String] = []
+var story_flags: Dictionary = {} # StringName -> bool (pamięć skutków między dniami!)
 
 
 func reset() -> void:
@@ -107,6 +108,16 @@ func reset() -> void:
 	chapter_1_completed = false
 	chapter_1_summary_shown = false
 	failure_consequences.clear()
+	story_flags.clear()
+
+
+func set_flag(flag: StringName, val: bool = true) -> void:
+	if flag != &"":
+		story_flags[flag] = val
+
+
+func has_flag(flag: StringName) -> bool:
+	return bool(story_flags.get(flag, false))
 
 
 func record_failure_consequence(note: String) -> void:
@@ -128,7 +139,6 @@ func get_day_script(day_num: int = -1) -> Dictionary:
 	var d := day_number if day_num < 0 else day_num
 	if d >= 1 and d <= DAY_SCRIPTS.size():
 		return DAY_SCRIPTS[d - 1]
-	# Po Dniu 7 (tryb Rozdziału II+) – rotacja scenariuszy z opisem kolejnego dnia
 	var base: Dictionary = DAY_SCRIPTS[(d - 1) % DAY_SCRIPTS.size()].duplicate(true)
 	base["day"] = d
 	base["title"] = "Dzień %d – Osiedle w Rozdziale %s" % [d, get_chapter_info().get("roman", "II")]
@@ -139,20 +149,26 @@ func should_show_chapter_1_summary() -> bool:
 	return day_number >= CHAPTER_1_DAYS and not chapter_1_summary_shown
 
 
-func evaluate_achievements(resident_trust: int, rival_influence: int, suspicion: float, upgrades_count: int) -> Array[String]:
+func evaluate_achievements(resident_trust: int, rival_influence: int, suspicion: float, upgrades_count: int, building_cond: int = 50) -> Array[String]:
 	var out: Array[String] = []
+	if building_cond >= 75:
+		out.append("GOTOWI NA ZIMĘ — Stan Techniczny Budynku przekroczył 75/100")
+	if has_flag(&"wigry_found"):
+		out.append("DETEKTYW Z TRZEPAKA — odzyskano rower Wigry 3 Pani Halinki")
+	if has_flag(&"inspection_passed"):
+		out.append("PROTOKÓŁ BEZ ZASTRZEŻEŃ — zdano Kontrolę Administracji")
 	if failed_missions_total == 0 and completed_missions_total >= 5:
 		out.append("BEZ SKAZY — zero nieudanych misji przez cały tydzień")
 	if resident_trust >= 75:
 		out.append("ZAUFANY KOMITET — poparcie mieszkańców przekroczyło 75%")
 	if rival_influence <= 30:
-		out.append("LIDER DZIELNICY — zdominowano konkurencję z Bloku 16")
+		out.append("LIDER DZIELNICY — zdominowano konkurencję z Bloku nr 16")
 	if suspicion <= 35.0:
 		out.append("CICHOCIEMNA PIWNICA — utrzymano niskie Podejrzenia (≤35)")
 	if upgrades_count >= 2:
 		out.append("GOSPODARNE OSIEDLE — zrealizowano co najmniej 2 ulepszenia")
 	if out.is_empty():
-		out.append("PIERWSZY TYDZIEŃ PRZETRWANY — Komitet Bloku 14 utrzymał działalność")
+		out.append("ZIMA PRZETRWANA — Komitet Bloku nr 14 utrzymał działalność")
 	return out
 
 
@@ -183,6 +199,9 @@ func get_chapter_info(chapter_num: int = -1) -> Dictionary:
 
 
 func to_dict() -> Dictionary:
+	var fl := {}
+	for k in story_flags:
+		fl[String(k)] = bool(story_flags[k])
 	return {
 		"day_number": day_number,
 		"current_chapter": current_chapter,
@@ -192,6 +211,7 @@ func to_dict() -> Dictionary:
 		"chapter_1_completed": chapter_1_completed,
 		"chapter_1_summary_shown": chapter_1_summary_shown,
 		"failure_consequences": failure_consequences.duplicate(),
+		"story_flags": fl,
 	}
 
 
@@ -206,3 +226,7 @@ func from_dict(d: Dictionary) -> void:
 	failure_consequences.clear()
 	for fc in d.get("failure_consequences", []):
 		failure_consequences.append(String(fc))
+	story_flags.clear()
+	var fl: Dictionary = d.get("story_flags", {})
+	for k in fl:
+		story_flags[StringName(k)] = bool(fl[k])

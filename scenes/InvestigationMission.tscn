@@ -1,0 +1,252 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/controllers/InvestigationMissionController.gd" id="1_ctrl"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/bg_staircase.png" id="2_bg"]
+[ext_resource type="Texture2D" path="res://assets/portraits/kid.png" id="3_por"]
+[ext_resource type="Script" path="res://scripts/ui/SegmentedBar.gd" id="4_seg"]
+
+[node name="InvestigationMission" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ctrl")
+
+[node name="Background" type="TextureRect" parent="."]
+modulate = Color(0.78, 0.76, 0.72, 1)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="DarkTint" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.06, 0.06, 0.07, 0.62)
+
+[node name="TopBar" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 28.0
+grow_horizontal = 2
+
+[node name="HBox" type="HBoxContainer" parent="TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLbl" type="Label" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.65, 0.23, 1)
+theme_override_font_sizes/font_size = 9
+text = "ŚLEDZTWO OSIEDLOWE: ZAGINIONY ROWER WIGRY 3"
+
+[node name="Spacer" type="Control" parent="TopBar/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ProgressLbl" type="Label" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "Tropy: 0/4"
+
+[node name="ProgressBar" type="Control" parent="TopBar/HBox"]
+custom_minimum_size = Vector2(64, 10)
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("4_seg")
+segments = 4
+
+[node name="BackBtn" type="Button" parent="TopBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+text = "Wróć"
+
+[node name="MainArea" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = 34.0
+offset_right = -8.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 8
+
+[node name="LeftCol" type="VBoxContainer" parent="MainArea"]
+custom_minimum_size = Vector2(236, 0)
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="LeadPanel" type="PanelContainer" parent="MainArea/LeftCol"]
+layout_mode = 2
+
+[node name="HBox" type="HBoxContainer" parent="MainArea/LeftCol/LeadPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Portrait" type="TextureRect" parent="MainArea/LeftCol/LeadPanel/HBox"]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+texture = ExtResource("3_por")
+stretch_mode = 5
+
+[node name="Info" type="VBoxContainer" parent="MainArea/LeftCol/LeadPanel/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RoleLbl" type="Label" parent="MainArea/LeftCol/LeadPanel/HBox/Info"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.65, 0.23, 1)
+theme_override_font_sizes/font_size = 8
+text = "Zwiadowca: Dzieciak z trzepaka"
+
+[node name="DescLbl" type="Label" parent="MainArea/LeftCol/LeadPanel/HBox/Info"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 7
+text = "Odwiedź lokacje i połącz zeznania mieszkańców."
+autowrap_mode = 3
+
+[node name="NodesPanel" type="PanelContainer" parent="MainArea/LeftCol"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="VBox" type="VBoxContainer" parent="MainArea/LeftCol/NodesPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Hdr" type="Label" parent="MainArea/LeftCol/NodesPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.81, 0.78, 0.68, 1)
+theme_override_font_sizes/font_size = 8
+text = "MIEJSCA DO SPRAWDZENIA"
+
+[node name="PlacesBox" type="VBoxContainer" parent="MainArea/LeftCol/NodesPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 4
+
+[node name="RightCol" type="VBoxContainer" parent="MainArea"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="WitnessPanel" type="PanelContainer" parent="MainArea/RightCol"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="VBox" type="VBoxContainer" parent="MainArea/RightCol/WitnessPanel"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="TopRow" type="HBoxContainer" parent="MainArea/RightCol/WitnessPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="WitnessPortrait" type="TextureRect" parent="MainArea/RightCol/WitnessPanel/VBox/TopRow"]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+stretch_mode = 5
+
+[node name="HeadCol" type="VBoxContainer" parent="MainArea/RightCol/WitnessPanel/VBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SpeakerLbl" type="Label" parent="MainArea/RightCol/WitnessPanel/VBox/TopRow/HeadCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.65, 0.23, 1)
+theme_override_font_sizes/font_size = 9
+text = "Wybierz punkt na liście po lewej"
+
+[node name="SubLbl" type="Label" parent="MainArea/RightCol/WitnessPanel/VBox/TopRow/HeadCol"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.74, 0.68, 1)
+theme_override_font_sizes/font_size = 7
+text = "Zbierz zeznania lub sprawdź punkty kontrolne."
+
+[node name="TextLbl" type="RichTextLabel" parent="MainArea/RightCol/WitnessPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/normal_font_size = 8
+bbcode_enabled = true
+
+[node name="ActionBox" type="VBoxContainer" parent="MainArea/RightCol/WitnessPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="CluesPanel" type="PanelContainer" parent="MainArea/RightCol"]
+custom_minimum_size = Vector2(0, 92)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="MainArea/RightCol/CluesPanel"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="CluesHdr" type="Label" parent="MainArea/RightCol/CluesPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.72, 0.34, 1)
+theme_override_font_sizes/font_size = 8
+text = "NOTATNIK ZEBRAŃ I TROPÓW"
+
+[node name="CluesLbl" type="RichTextLabel" parent="MainArea/RightCol/CluesPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/normal_font_size = 7
+bbcode_enabled = true
+scroll_following = true
+
+[node name="ResultOverlay" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.04, 0.05, 0.06, 0.82)
+
+[node name="Center" type="CenterContainer" parent="ResultOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="ResultOverlay/Center"]
+custom_minimum_size = Vector2(372, 180)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="ResultOverlay/Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="ResultOverlay/Center/Panel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "SPRAWA ROZWIĄZANA!"
+horizontal_alignment = 1
+
+[node name="Body" type="Label" parent="ResultOverlay/Center/Panel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 8
+autowrap_mode = 3
+
+[node name="ReturnBtn" type="Button" parent="ResultOverlay/Center/Panel/VBox"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+text = "WRÓĆ NA MAPĘ OSIEDLA >>"

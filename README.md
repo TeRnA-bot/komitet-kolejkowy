@@ -1,50 +1,52 @@
-# Komitet Kolejkowy (v0.3 – Realistyczne Osiedle, Rok 1984)
+# Komitet Kolejkowy — v0.4 „Prawdziwe Życie Osiedla” (Kampania „Zima idzie”, Jesień 1984)
 
-Humorystyczna, nostalgiczna **strategia osiedlowa 2D pixel-art** stworzona w **Godot Engine 4.8** (GDScript, rozdzielczość bazowa `640 × 360`), osadzona na polskim osiedlu z wielkiej płyty w **kanonicznym roku 1984**.
+Humorystyczna, nostalgiczna strategia osiedlowa 2D pixel-art w **Godot Engine 4.8** (GDScript, rozdzielczość bazowa `640 × 360` ze skalowaniem `nearest` bez rozmywania pikseli), osadzona na polskim osiedlu z wielkiej płyty **jesienią 1984 roku**.
 
-## Co nowego w v0.3 – Realistyczne Osiedle (1984)
+## Co nowego w wersji v0.4 – Prawdziwe Życie Osiedla
 
-- **Historyczny kanon roku 1984 i prawdziwe izometryczne pojazdy 3/4 z góry (2:1):**
-  - Całkowicie przebudowane sprite'y pojazdów w kierunkowych wariantach `NE`, `SW`, `NW`, `SE` — **zero obracania płaskich sprite'ów bocznych** (`rotation == 0.0` dla 100% pojazdów).
-  - Pełny przekrój epoki 1984: **Fiat 126p (Maluch)**, **Fiat 125p**, **FSO Polonez 1500**, **Syrena 105**, **Żuk**, **Nysa 522**, **Star 200**, autobusy **Jelcz PR110** i przegubowy **Ikarus 280** (animacja przystanku), pojazdy służb pojawiające się wyłącznie przy wydarzeniach (**Nysa MO**, **Fiat 125p karetka**, **Star straży pożarnej**, **śmieciarka MPO**) oraz 4-klatkowa animowana **furmanka konna** na obrzeżu osiedla.
-  - Przebudowany `TrafficSystem.gd` oparty na 5 rzeczywistych trasach **`Path2D`/`Curve2D`**, rzadkim ruchu (0 aut na starcie, zwykle 0–1 osobówka, konfigurowalna gęstość w Opcjach) i wspólnym Y-sorcie.
-- **Nowy system ruchu pieszych (`AmbientNPCSystem.gd` z `AStar2D`):**
-  - 26-węzłowy graf chodników, alejek podwórka i przejścia dla pieszych dopasowany co do piksela do mapy.
-  - 9 zindywidualizowanych mieszkańców z 6-klatkowymi (przód + tył) animacjami i harmonogramami (emeryt, kobieta z siatką, robotnik wsiadający do autobusu, dozorca, dzieci, sprzedawczyni, starsza pani przy kiosku, sąsiad w garażach).
-  - Separacja mijających się osób, przepuszczanie pojazdów na przejściu, parasole w deszczu, odśnieżanie zimą.
-- **15 rzadkich scenek środowiskowych w tle (`AmbientVignetteSystem.gd`) i smaczki 1984:**
-  - M.in. bezprzemocowy pościg milicjanta MO za kieszonkowcem, babcia z gazetą przy kiosku, plotki na ławce, trzepanie dywanu, dzieci grające w piłkę, odlatujące gołębie, sąsiad przy Maluchu, wóz konny, przepełniony śmietnik, poranne butelki mleka pod klatkami, pranie na sznurku, bezpański pies, kłótnia o miejsce parkingowe i wizyta służb.
-  - Smaczki architektoniczne: anteny TV Yagi, emaliowane tabliczki `14` i `16`, wieczorne niebieskie ekrany telewizorów z sylwetkami, gołębie na dachu pawilonu.
-- **Obowiązkowy postęp dnia (`GameState.can_advance_day()`) bez softlocków:**
-  - Koniec z bezkarnym przeskakiwaniem dni — zamknięcie dnia wymaga: min. **2 wykorzystanych punktów akcji**, rozliczenia **Zadania Głównego**, rozstrzygnięcia **Wydarzenia Dnia** i braku aktywnej misji.
-  - Przycisk `ZAKOŃCZ DZIEŃ` wyjaśnia przyczyny blokady; każde zadanie i wydarzenie można też jawnie zamknąć jako `NIEZAŁATWIONE` (0 AP, z konsekwencjami fabularnymi/Zaufania), co wyklucza softlock.
-  - Po 7. dniu Rozdziału I wyświetla się pełny **Protokół Podsumowania** z osiągnięciami i konsekwencjami porażek.
-- **Lżejszy i bardziej angażujący interfejs PRL + Tryb Debugowania Ścieżek (`F3`):**
-  - Dyskretne znaczniki lokacji (`22 × 14 px`) zamiast wielkich tabliczek, podświetlenie budynku i papierowy dymek po najechaniu kursorem, kompaktowy Panel Postępu Dnia, animacje rozwijania teczek i pieczątek `ZAŁATWIONE` / `NIEZAŁATWIONE`, interaktywne wyposażenie piwnicy (Telefon, Radio Unitra, Zegar, Mapa, Teczki).
-  - Klawisz **`F3`** (lub przełącznik w Opcjach) włącza wizualizację tras `Path2D` i grafu `AStar2D`.
-- **Wielokanałowy system Audio (7 magistral + 60 s bezszwowe ambienty):**
-  - `default_bus_layout.tres`: `Master`, `Ambience`, `Vehicles`, `NPC`, `SFX`, `UI`, `Music` — każda z oddzielnym suwakiem w Opcjach.
-  - Pula 10 równoczesnych odtwarzaczy SFX z tłumieniem odległościowym, wariacją tonu/głośności, krzyżowym wygaszaniem 45–60 s warstw otoczenia/pogody oraz oryginalną 61 s muzyką tła. Szczegóły pochodzenia próbek w [docs/AUDIO_LICENCJE.md](docs/AUDIO_LICENCJE.md).
+1. **Kampania fabularna „Zima idzie” (7 dni) + Stan Techniczny Budynku (`0–100`):**
+   - Wyraźny cel nadrzędny: doprowadzić Blok mieszkalny nr 14 do gotowości przed zimą, zdać Kontrolę Administracji i obronić pozycję przed konkurencyjnym Komitetem z Bloku nr 16.
+   - Pamięć konsekwencji między dniami (`story_flags`): zignorowane usterki (np. winda, wyciek, ogrzewanie) pogarszają Stan Techniczny w kolejnych dniach i wracają podczas Kontroli Administracji!
+   - Wskaźnik **Stanu Technicznego Budynku** widoczny na górnym pasku (`TopStatusBar`), w raportach wieczornych i w Protokole Końcowym.
 
-## Jak uruchomić
+2. **PEŁNE NAZWY wszystkich 24 lokacji — ZERO skrótów w UI:**
+   - Usunięto wszystkie skróty literowe (`KR`, `HQ`, `TRZ`, `GAR`, `BUS`, `B14`, `B16`, `SP`, `WAR`, `PL`, `M`) z mapy i całego interfejsu.
+   - Rozbudowane osiedle **`1280 × 720`** (24 lokacje w 5 strefach: mieszkalnej, handlowej, usługowej, rekreacyjnej i transportowej) z kamerą `Camera2D` (WASD / strzałki / przeciąganie PPM + przycisk `[M] Całe osiedle ↔ Zbliżenie 1:1`).
+   - Dyskretne ikonowe piny bez skrótów + pełna nazwa, strefa, mieszkańcy i aktywne sprawy na dymku hover oraz w oknie lokacji.
 
-1. Otwórz **Godot Engine 4.8** (lub nowszy 4.x).
-2. Kliknij **Import** i wskaż `project.godot`.
-3. Naciśnij **F5** (scena startowa: `res://scenes/MainMenu.tscn`).
-4. Na mapie osiedla klawisz **`F3`** przełącza podgląd tras pojazdów (`Path2D`) i grafu pieszych (`AStar2D`).
+3. **Koniec pustych klik-zadań — 5 prawdziwych silników misji + 3-wyborowe decyzje fabularne:**
+   - **NOWA MINIGRA: „Woda w piwnicy” (`WaterLeakMission.tscn`)** — animowana piwnica z pękniętą rurą, rosnącą kałużą, moknącymi kartonami i sąsiadami przenoszącymi zapasy (ratowanie kartonów, podstawianie wiadra, odnajdywanie właściwego zaworu i zakładanie opaski uszczelniającej).
+   - **NOWA MINIGRA: „Zaginiony rower Wigry 3” & „Kontrola administracji spółdzielni” (`InvestigationMission.tscn`)** — eksploracja lokacji przez Dzieciaka, zbieranie tropów i dedukcja kryjówki roweru oraz 4-punktowy audyt Inspektora Krawczyka oparty na rzeczywistym Stanie Technicznym, flagach kampanii i przydziale członków Komitetu.
+   - Zachowane i rozszerzone o wpływ relacji: **Kolejka (`DayPhase.tscn`)**, **Naprawa techniczna (`RepairMission.tscn`)** i **Konflikt sąsiedzki (`ResidentConflict.tscn`)**.
+   - 7 wydarzeń fabularnych (w tym *„Uszkodzone drzwi do piwnicy”*) ma po **3 realne wybory** z konsekwencjami, a decyzje lokacyjne wymagają wymiany zasobów, pracy lub budowania relacji.
 
-## Uruchomienie testów automatycznych (Godot 4.8)
+4. **Historyczne modele postaci 1984 (zero neonów lat 90.) + Kartoteka 8 Mieszkańców:**
+   - Odświeżone stroje 1984 wszystkich 5 bohaterów Komitetu (wełniany płaszcz i chusta Babci, brązowa kurtka i wąs Kuzyna, anorak/pikowana kurtka Dzieciaka bez neonowego dresu, sztruksowa kurtka i kaszkiet Wujka, oliwkowy płaszcz Sąsiada).
+   - 8 unikalnych, zindywidualizowanych mieszkańców osiedla (`RelationshipSystem.RESIDENTS_CATALOG`) z własnymi portretami, sprite'ami `144×32`, harmonogramami, powiązaniami i wpływem na zniżki, śledztwa oraz kontrolę: **Pani Halinka, Pan Mietek, Pan Zdzisław, Kierowniczka Pani Jadwiga, Dozorca Pan Kazimierz, Pan Stefan, Listonosz Marek i Inspektor Krawczyk**.
 
-```powershell
-Godot_v4.8-stable_win64.exe --headless --path . --fixed-fps 60 res://tests/SmokeTest.tscn
-```
+5. **100% skalibrowany ruch pojazdów i autobusów na asfalcie + 22 scenki środowiskowe:**
+   - Ponowna kalibracja wszystkich 8 ścieżek `Path2D`/`Curve2D` (w tym dedykowanej zatoki autobusowej dla **Jelcza PR110** i **Ikarusa 280**).
+   - Twardy test automatyczny na masce asfaltu `data/road_mask_1280x720.png`: **3006 / 3006 próbek (w tym szerokość kół autobusu) w 100% na asfalcie (`off = 0`)**, potwierdzony wizualnie na zrzucie ekranu `docs/screenshots/v04_02_bus_asphalt_debug.png`!
+   - 22 rzadkie scenki środowiskowe (m.in. kot siedzący na masce Malucha, listonosz, dzieci chroniące się przed deszczem pod wiatą, robotnicy naprawiający chodnik, kolejka przy kiosku, wózek dziecięcy, trzepanie dywanów, furmanka konna na obrzeżach).
 
-Wynik weryfikacji v0.3: **109 PASS, 0 FAIL** (czysty `stderr`).
+6. **Melancholijna muzyka PRL 1984 + przestrzenny system Radia Unitra:**
+   - Dwie nowe, oryginalne kompozycje fortepianowo-smyczkowe (63,5 s i 66,0 s, CC0): *„Melancholia Jesieni”* i *„Szare Bloki 1984”*.
+   - **Radio Unitra (`RadioUnitraSystem.gd`)** grające przestrzennie przy 5 lokacjach (m.in. w mieszkaniu Babci w Bloku nr 14, Piwnicy, Warsztacie, Barze mlecznym i Sklepie) + widżet w HUD + **wsparcie dla legalnie dodanej przez gracza własnej playlisty** w `user://radio_playlist/playlist.json` (szczegóły w [docs/RADIO_PLAYLISTA.md](docs/RADIO_PLAYLISTA.md)).
 
-## Dokumentacja projektu
+## Uruchamianie i testy (Godot 4.8)
 
-- [CHANGELOG.md](CHANGELOG.md) — pełna historia wersji v0.1 → v0.2 → v0.3.
-- [docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md) — architektura systemów, warstw mapy i sygnałów.
-- [docs/RAPORT_TESTOW.md](docs/RAPORT_TESTOW.md) — pełny raport testów automatycznych i wizualnych v0.3.
-- [docs/AUDIO_LICENCJE.md](docs/AUDIO_LICENCJE.md) — wykaz 36 zasobów audio, magistral i licencji CC0.
-- `docs/screenshots/` — zrzuty ekranu `640 × 360` z Godot 4.8.
+- Otwórz `project.godot` w **Godot Engine 4.8** i naciśnij **F5** (scena startowa `res://scenes/MainMenu.tscn`).
+- Sterowanie na mapie osiedla: `WASD` / strzałki / przeciąganie PPM lub ŚPM przesuwa kamerę, `[M]` lub przycisk `Całe osiedle` przełącza widok całej mapy `1280 × 720`, `[F3]` włącza nakładkę debugowania tras `Path2D` i grafu `AStar2D`.
+- Testy automatyczne headless:
+  ```powershell
+  Godot_v4.8-stable_win64.exe --headless --path . --fixed-fps 60 res://tests/SmokeTest.tscn
+  ```
+  Wynik: **74 PASS, 0 FAIL**, czysty `stderr`.
+
+## Dokumentacja
+
+- [CHANGELOG.md](CHANGELOG.md) — pełna historia zmian v0.1 → v0.4
+- [docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md) — opis scen, systemów i mapy `1280 × 720`
+- [docs/RAPORT_TESTOW.md](docs/RAPORT_TESTOW.md) — raport 74 testów i inspekcji 7 zrzutów ekranu
+- [docs/AUDIO_LICENCJE.md](docs/AUDIO_LICENCJE.md) — katalog dźwięków, licencje CC0 i polityka praw autorskich
+- [docs/RADIO_PLAYLISTA.md](docs/RADIO_PLAYLISTA.md) — jak dodać własną legalną playlistę do Radia Unitra

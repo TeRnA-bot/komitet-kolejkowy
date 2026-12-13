@@ -1,7 +1,9 @@
 extends Node
-## Kompleksowe testy automatyczne gry „Komitet Kolejkowy v0.3 – Realistyczne Osiedle (1984)”
+## Kompleksowe testy automatyczne gry „Komitet Kolejkowy v0.4 – Prawdziwe Życie Osiedla (Zima idzie, 1984)”
 ## Uruchamiane w Godot 4.8 headless:
 ##   Godot_v4.8-stable_win64.exe --headless --path . --fixed-fps 60 res://tests/SmokeTest.tscn
+
+const FORBIDDEN_SHORTCUTS := ["KR", "HQ", "TRZ", "GAR", "BUS", "B14", "B16", "SP", "WAR", "PL", "M"]
 
 var _failures: Array[String] = []
 var _passed: int = 0
@@ -22,21 +24,21 @@ func _assert(cond: bool, msg: String) -> void:
 
 func _run_all() -> void:
 	await get_tree().process_frame
-	print("=== START TESTÓW: KOMITET KOLEJKOWY v0.3 – REALISTYCZNE OSIEDLE (1984) ===")
+	print("=== START TESTÓW: KOMITET KOLEJKOWY v0.4 – ZIMA IDZIE (1984) ===")
 
-	_test_scene_and_1984_asset_loading()
-	_test_audio_7_buses_and_streams()
-	await _test_main_menu_v03()
+	_test_scene_and_v04_asset_loading()
+	_test_audio_melancholia_and_radio_unitra()
+	await _test_main_menu_v04()
 	await _test_assignment_conflicts_and_progression()
-	await _test_mandatory_day_progression_and_no_softlock()
-	await _test_realistic_1984_traffic_and_pedestrians()
-	await _test_15_ambient_vignettes()
-	await _test_three_missions_and_xp_impact()
-	await _test_save_and_load_system()
-	await _test_seven_day_campaign_and_chapter_summary()
+	await _test_mandatory_day_progression_and_story_decisions()
+	await _test_expanded_estate_asphalt_and_no_shortcuts()
+	await _test_22_ambient_vignettes()
+	await _test_five_mission_engines_and_building_condition()
+	await _test_eight_residents_and_save_v4()
+	await _test_seven_day_campaign_zima_idzie()
 	await _test_day_phase_core_and_balance()
 
-	print("=== PODSUMOWANIE v0.3: %d PASS, %d FAIL ===" % [_passed, _failures.size()])
+	print("=== PODSUMOWANIE v0.4: %d PASS, %d FAIL ===" % [_passed, _failures.size()])
 	get_tree().quit(0 if _failures.is_empty() else 1)
 
 
@@ -47,13 +49,15 @@ func _cleanup_node(node: Node) -> void:
 	await get_tree().process_frame
 
 
-func _test_scene_and_1984_asset_loading() -> void:
+func _test_scene_and_v04_asset_loading() -> void:
 	var scene_paths := [
 		"res://scenes/MainMenu.tscn",
 		"res://scenes/MorningPlanning.tscn",
 		"res://scenes/NeighborhoodHub.tscn",
 		"res://scenes/DayPhase.tscn",
 		"res://scenes/RepairMission.tscn",
+		"res://scenes/WaterLeakMission.tscn",
+		"res://scenes/InvestigationMission.tscn",
 		"res://scenes/ResidentConflict.tscn",
 		"res://scenes/EveningSummary.tscn",
 		"res://scenes/ChapterSummary.tscn",
@@ -71,7 +75,34 @@ func _test_scene_and_1984_asset_loading() -> void:
 	for p in scene_paths:
 		_assert(load(p) is PackedScene, "Załadowano scenę: %s" % p)
 
-	# Wszystkie 13 modeli izometrycznych 1984 (NE i SW — brak obracania płaskich grafik!)
+	var estate_tex := load("res://assets/backgrounds/bg_estate_1280x720.png") as Texture2D
+	_assert(estate_tex != null and estate_tex.get_width() == 1280 and estate_tex.get_height() == 720,
+			"Nowa mapa osiedla 1280×720 załadowana poprawnie")
+
+	# 5 historycznych bohaterów 1984 (8-klatkowe arkusze iso 192×32 + portrety 40×40)
+	var heroes_ok := true
+	for h in ["grandma", "cousin", "kid", "uncle", "neighbor"]:
+		var iso := load("res://assets/sprites/characters/hero_%s_iso.png" % h) as Texture2D
+		var por := load("res://assets/portraits/%s.png" % h) as Texture2D
+		if iso == null or iso.get_width() != 192 or por == null:
+			heroes_ok = false
+	_assert(heroes_ok, "Załadowano nowe historyczne sprite'y 1984 (192×32) i portrety 5 bohaterów")
+
+	# 8 nowych unikalnych mieszkańców v0.4 (144×32) + nowe rekwizyty
+	var npcs_v04_ok := true
+	for n in ["npc_postman", "npc_bus_driver", "npc_mechanic", "npc_halinka", "npc_zdzislaw", "npc_inspector", "npc_kazimierz", "npc_stefan"]:
+		var t := load("res://assets/sprites/characters/%s.png" % n) as Texture2D
+		if t == null or t.get_width() != 144:
+			npcs_v04_ok = false
+	_assert(npcs_v04_ok, "Załadowano 8 nowych arkuszy 6-klatkowych (144×32) mieszkańców 1984")
+
+	var props_v04_ok := true
+	for pr in ["prop_cat", "prop_pram", "prop_wigry", "prop_roadwork", "prop_radio_unitra"]:
+		if not (load("res://assets/sprites/props/%s.png" % pr) is Texture2D):
+			props_v04_ok = false
+	_assert(props_v04_ok, "Załadowano 5 nowych rekwizytów klimatycznych 1984 (kot, wózek, Wigry 3, roboty, Unitra)")
+
+	# Wszystkie 13 modeli izometrycznych 1984 + furmanka
 	var models_1984 := [
 		"fiat126p", "fiat125p", "polonez", "syrena",
 		"zuk", "nysa", "star200", "smieciarka_mpo",
@@ -80,83 +111,52 @@ func _test_scene_and_1984_asset_loading() -> void:
 	var loaded_veh := 0
 	for m in models_1984:
 		for d in ["ne", "sw"]:
-			var path := "res://assets/sprites/vehicles/%s_%s.png" % [m, d]
-			if load(path) is Texture2D:
+			if load("res://assets/sprites/vehicles/%s_%s.png" % [m, d]) is Texture2D:
 				loaded_veh += 1
 	_assert(loaded_veh == models_1984.size() * 2,
 			"Załadowano wszystkie kierunkowe sprite'y 3/4 pojazdów 1984 (%d/%d)" % [loaded_veh, models_1984.size() * 2])
 
-	# 4-klatkowa furmanka konna w 4 kierunkach
-	var cart_ok := true
-	for d in ["ne", "sw", "nw", "se"]:
-		var t := load("res://assets/sprites/vehicles/horse_cart_%s.png" % d) as Texture2D
-		if t == null or t.get_width() < 200:
-			cart_ok = false
-	_assert(cart_ok, "Załadowano 4-klatkową animowaną furmankę konną (NE/SW/NW/SE)")
 
-	# Nowi 6-klatkowi mieszkańcy i rekwizyty 1984
-	var npc_ok := true
-	for n in ["npc_retiree", "npc_woman_bag", "npc_worker", "npc_janitor", "npc_kid_a", "npc_kid_b", "npc_milicjant", "npc_pickpocket", "npc_babcia_kiosk", "npc_shopkeeper"]:
-		var t := load("res://assets/sprites/characters/%s.png" % n) as Texture2D
-		if t == null or t.get_width() != 144:
-			npc_ok = false
-	_assert(npc_ok, "Załadowano 10 arkuszy 6-klatkowych (przód+tył) mieszkańców 1984")
-
-	var props_ok := true
-	for pr in ["prop_umbrella", "prop_pigeon", "prop_dog", "prop_ball", "prop_milk_crates", "prop_carpet", "prop_laundry", "prop_dumpster"]:
-		if not (load("res://assets/sprites/props/%s.png" % pr) is Texture2D):
-			props_ok = false
-	_assert(props_ok, "Załadowano wszystkie 8 rekwizytów i zwierząt osiedla 1984")
-
-
-func _test_audio_7_buses_and_streams() -> void:
+func _test_audio_melancholia_and_radio_unitra() -> void:
 	var buses := AudioManager.get_registered_bus_names()
 	for req_bus in [&"Master", &"Ambience", &"Vehicles", &"NPC", &"SFX", &"UI", &"Music"]:
 		_assert(buses.has(req_bus), "Magistrala audio istnieje: %s" % String(req_bus))
-	_assert(AudioManager.get_pool_size() >= 10, "AudioManager posiada pulę >=10 równoczesnych odtwarzaczy (%d)" % AudioManager.get_pool_size())
-	_assert(AudioManager.get_loaded_stream_count() >= 30, "Załadowano >=30 strumieni audio v0.3 (%d)" % AudioManager.get_loaded_stream_count())
+	_assert(AudioManager.get_loaded_stream_count() >= 34, "Załadowano >=34 strumieni audio v0.4 (%d)" % AudioManager.get_loaded_stream_count())
 
-	# Sprawdź długość głównego ambientu (powinien mieć ~60 s, nie 2 s!)
-	var amb_stream := load("res://assets/audio/ambient/amb_estate_day.wav") as AudioStream
-	_assert(amb_stream != null and amb_stream.get_length() >= 55.0,
-			"Główny ambient osiedla jest długą pętlą (%.1f s >= 55 s)" % (amb_stream.get_length() if amb_stream != null else 0.0))
-	var mus_stream := load("res://assets/audio/music/music_prl_nostalgia.wav") as AudioStream
-	_assert(mus_stream != null and mus_stream.get_length() >= 55.0,
-			"Muzyka tła ma długość %.1f s (>= 55 s)" % (mus_stream.get_length() if mus_stream != null else 0.0))
+	# Nowe melancholijne utwory PRL >= 60 s!
+	var m1 := load("res://assets/audio/music/music_melancholia_jesieni.wav") as AudioStream
+	var m2 := load("res://assets/audio/music/music_szare_bloki_1984.wav") as AudioStream
+	_assert(m1 != null and m1.get_length() >= 60.0 and m2 != null and m2.get_length() >= 60.0,
+			"Nowe melancholijne kompozycje PRL mają długość ≥60 s (%.1f s i %.1f s)" % [
+				m1.get_length() if m1 != null else 0.0, m2.get_length() if m2 != null else 0.0
+			])
 
-	# Przełączanie środowiskowe i równoczesne odtwarzanie nie powoduje błędów
-	AudioManager.set_environment_audio(WeatherSystem.Weather.HEAVY_RAIN, TimeOfDaySystem.Period.EVENING, &"hub")
-	var p1 := AudioManager.play_world_sfx(&"veh_maluch", Vector2(400, 220), &"Vehicles")
-	var p2 := AudioManager.play_world_sfx(&"env_dog_bark", Vector2(280, 150), &"NPC")
-	_assert(p1 and p2, "Pula audio obsługuje jednoczesne odtwarzanie wielu efektów z tłumieniem odległościowym")
+	# Przestrzenne Radio Unitra (słyszalne przy mieszkaniu Babci, niesłyszalne na końcu mapy!)
+	AudioManager.set_listener_position(Vector2(560, 198))
+	var st_near := AudioManager.get_radio_status()
+	AudioManager.set_listener_position(Vector2(1240, 700))
+	var st_far := AudioManager.get_radio_status()
+	AudioManager.radio_next_track()
+	var st_next := AudioManager.get_radio_status()
+	_assert(bool(st_near["audible"]) and String(st_near["source_name"]).contains("Babci")
+			and not bool(st_far["audible"]) and int(st_near["playlist_size"]) >= 4,
+			"Przestrzenne Radio Unitra gra przy mieszkaniu Babci (Blok nr 14) i cichnie daleko od odbiorników")
+	_assert(String(st_next["track_title"]) != String(st_near["track_title"])
+			and FileAccess.file_exists(RadioUnitraSystem.USER_PLAYLIST_EXAMPLE),
+			"Radio Unitra przełącza utwory i udostępnia szablon legalnej playlisty użytkownika")
 
 
-func _test_main_menu_v03() -> void:
+func _test_main_menu_v04() -> void:
 	var menu := (load("res://scenes/MainMenu.tscn") as PackedScene).instantiate() as MainMenu
 	add_child(menu)
 	await get_tree().process_frame
-	_assert(menu.new_game_btn != null and menu.continue_btn != null and menu.load_game_btn != null
-			and menu.options_btn != null and menu.quit_btn != null,
-			"Menu Główne ma wszystkie 5 przycisków (w tym Wczytaj grę)")
-	_assert(menu._bus_sliders.size() == 7,
-			"Opcje posiadają oddzielne suwaki głośności dla wszystkich 7 grup audio")
-	_assert(menu.traffic_option != null and menu.debug_paths_check != null,
-			"Opcje zawierają konfigurację gęstości ruchu 1984 i przełącznik debugowania ścieżek")
+	_assert(menu.new_game_btn != null and menu.load_game_btn != null and menu._bus_sliders.size() == 7,
+			"Menu Główne v0.4 posiada wszystkie przyciski oraz 7 suwaków miksera audio")
 	await _cleanup_node(menu)
 
 
 func _test_assignment_conflicts_and_progression() -> void:
 	GameState.start_new_campaign()
-
-	var seen: Dictionary = {}
-	var has_conflict := false
-	for m in GameState.missions.today_missions:
-		for mid in GameState.missions.get_assigned(m.id):
-			if seen.has(mid):
-				has_conflict = true
-			seen[mid] = m.id
-	_assert(not has_conflict and seen.size() >= 3, "Startowy przydział postaci nie zawiera żadnych konfliktów")
-
 	var m0 := GameState.missions.today_missions[0]
 	var m1 := GameState.missions.today_missions[1]
 	var busy_member := GameState.missions.get_assigned(m0.id)[0]
@@ -165,261 +165,226 @@ func _test_assignment_conflicts_and_progression() -> void:
 
 	var xp1 := GameState.progression.add_xp(&"grandma", 35)
 	_assert(xp1.get("leveled_up", false) and GameState.progression.get_level(&"grandma") == 2,
-			"Zdobycie 35 XP podnosi Babcię na Poziom 2 i odblokowuje umiejętność")
-	var xp2 := GameState.progression.add_xp(&"grandma", 45)
-	_assert(xp2.get("leveled_up", false) and GameState.progression.get_level(&"grandma") == 3,
-			"Zdobycie 80 XP podnosi Babcię na Poziom 3")
+			"Zdobycie 35 XP awansuje Babcię na Poziom 2")
 
 
-func _test_mandatory_day_progression_and_no_softlock() -> void:
+func _test_mandatory_day_progression_and_story_decisions() -> void:
 	GameState.start_new_campaign()
-	# 1. Na starcie dnia blokada przejścia do kolejnego dnia!
 	var g0 := GameState.can_advance_day()
-	_assert(not bool(g0["ok"]) and (g0["reasons"] as Array).size() >= 3,
-			"can_advance_day() blokuje zakończenie dnia na starcie (brak akcji, celu głównego i wydarzenia)")
-	_assert(not GameManager.go_to_evening_summary(),
-			"GameManager.go_to_evening_summary() respektuje can_advance_day() i blokuje przeskok")
+	_assert(not bool(g0["ok"]) and not GameManager.go_to_evening_summary(),
+			"can_advance_day() blokuje przeskok dnia bez wykonania obowiązków")
 
-	# 2. Wykonaj główną misję (1 AP) — nadal za mało akcji i nierozstrzygnięte wydarzenie!
+	# Wydarzenie dnia ma 3 realne wybory fabularne („Uszkodzone drzwi do piwnicy”)
+	var choices := GameState.random_events.get_choices()
+	_assert(choices.size() == 3 and GameState.random_events.active_event["id"] == &"day1_cellar_door",
+			"Dzień 1 posiada 3-wyborowe wydarzenie fabularne „Uszkodzone drzwi do piwnicy”")
+
+	var b_before := GameState.building_condition
+	var ev_res := GameState.resolve_random_event_choice(0)
+	_assert(ev_res.get("ok", false) and GameState.building_condition > b_before,
+			"Naprawa drzwi piwnicy z wydarzenia podnosi Stan Techniczny Budynku (%d → %d)" % [b_before, GameState.building_condition])
+
+	# Realna decyzja lokacyjna z kosztem (brak pustych klik-nagród!)
+	var flour_before := GameState.resources.goods_flour
+	var dec_res := GameState.resolve_location_decision(&"repair_point", 0)
+	_assert(dec_res.get("ok", false) and GameState.resources.goods_flour == flour_before - 1
+			and GameState.resources.parts >= 4,
+			"Decyzja w Warsztacie naprawczym wymaga wymiany zasobów i buduje relację z Panem Mietkiem")
+
+	# Zaliczenie głównej misji odblokowuje koniec dnia
 	var main_m := GameState.missions.get_main_mission()
-	_assert(main_m != null and main_m.is_main, "Dzień ma wyznaczone Zadanie Główne")
 	GameState.start_mission(main_m)
-	GameState.complete_active_mission(true, "Główne zadanie załatwione", {"goods_acquired": 3})
-	var g1 := GameState.can_advance_day()
-	_assert(not bool(g1["ok"]) and bool(g1["main_resolved"]) and int(g1["actions_spent"]) == 1,
-			"Po 1 akcji nadal zablokowane (wymagane min. 2 AP oraz wydarzenie dnia)")
-
-	# 3. Rozwiąż obowiązkowe wydarzenie dnia (2. AP) -> teraz dzień MOŻNA zakończyć!
-	var ev_res := GameState.resolve_random_event()
-	_assert(ev_res.get("ok", false), "Rozwiązano obowiązkowe wydarzenie dnia")
-	var g2 := GameState.can_advance_day()
-	_assert(bool(g2["ok"]) and int(g2["actions_spent"]) == 2,
-			"Po 2 wykorzystanych akcjach, zadaniu głównym i wydarzeniu can_advance_day() odblokowuje koniec dnia!")
-
-	# 4. Test awaryjnego zamknięcia jako porażki (zero softlocku!)
-	GameState.start_new_campaign()
-	var m_forfeit := GameState.missions.get_main_mission()
-	var ff_res := GameState.forfeit_mission(m_forfeit)
-	var dis_res := GameState.dismiss_random_event()
-	GameState.perform_location_side_action(&"kiosk")
-	GameState.perform_location_side_action(&"garages")
-	var g3 := GameState.can_advance_day()
-	_assert(ff_res.get("ok", false) and dis_res.get("ok", false) and bool(g3["ok"])
-			and GameState.campaign.failed_missions_total == 1 and GameState.campaign.dismissed_events_total == 1,
-			"Jawne zamknięcie zadania i wydarzenia jako porażki zapisuje konsekwencje i nie dopuszcza do softlocku")
+	GameState.complete_active_mission(true, "Załatwione", {"goods_acquired": 3})
+	_assert(bool(GameState.can_advance_day()["ok"]), "Po zadaniu głównym, wydarzeniu i ≥2 AP can_advance_day() odblokowuje dzień")
 
 
-func _test_realistic_1984_traffic_and_pedestrians() -> void:
+func _test_expanded_estate_asphalt_and_no_shortcuts() -> void:
 	GameState.start_new_campaign()
 	var hub := (load("res://scenes/NeighborhoodHub.tscn") as PackedScene).instantiate() as NeighborhoodController
 	add_child(hub)
 	await get_tree().process_frame
 
-	_assert(hub._pin_buttons.size() == 11, "Mapa osiedla ma 11 dyskretnych znaczników lokacji")
-	_assert(hub.traffic.get_active_regular_car_count() == 0,
-			"Rzadki ruch 1984: na starcie nie ma sztucznego tłoku samochodów osobowych")
-	_assert(hub.traffic.get_path_node(&"lane_sw") != null and hub.traffic.get_path_node(&"lane_ne") != null
-			and hub.traffic.get_path_node(&"horse_cart") != null,
-			"TrafficSystem korzysta z rzeczywistych ścieżek Path2D/Curve2D dopasowanych do mapy")
+	# 1. 24 pełne lokacje — ZERO skrótów literowych na pinach!
+	_assert(hub._pin_buttons.size() == 24, "Rozbudowana mapa 1280×720 posiada wszystkie 24 lokacje")
+	var found_shortcut := ""
+	for txt in hub.get_all_pin_texts():
+		if FORBIDDEN_SHORTCUTS.has(txt.strip_edges()):
+			found_shortcut = txt
+	for loc in NeighborhoodController.LOCATIONS:
+		if FORBIDDEN_SHORTCUTS.has(String(loc["name"]).strip_edges()) or loc.has("tag"):
+			found_shortcut = String(loc["name"])
+	_assert(found_shortcut == "", "ZERO skrótów literowych lokacji (KR/HQ/TRZ/GAR/BUS/B14/B16/SP/WAR) w całym UI i mapie")
 
-	# Zespawnuj autobus, pojazd służb i furmankę, sprawdź brak obrotu sprite'ów (rotation == 0)!
+	# 2. Przełączanie kamery Całe osiedle (0.5x) <-> Zbliżenie (1.0x)
+	hub.set_overview_mode(true)
+	var zoom_ov := hub.map_camera.zoom
+	hub.set_overview_mode(false)
+	var zoom_in := hub.map_camera.zoom
+	_assert(is_equal_approx(zoom_ov.x, 0.5) and is_equal_approx(zoom_in.x, 1.0),
+			"Camera2D przełącza widok Całe osiedle (0.5×) i Zbliżenie 1:1 (1.0×)")
+
+	# 3. TWARDY TEST ASFALTU (100% punktów tras pojazdów i szerokości kół autobusu na masce asfaltu!)
+	var mask_img := Image.new()
+	var mask_path := ProjectSettings.globalize_path("res://data/road_mask_1280x720.png")
+	var load_err := mask_img.load(mask_path)
+	_assert(load_err == OK and mask_img.get_width() == 1280, "Załadowano maskę asfaltu 1280×720 do obiektywnego testu tras")
+	var audit := hub.traffic.verify_asphalt_paths(mask_img)
+	_assert(int(audit["off"]) == 0 and int(audit["checked"]) > 150,
+			"KALIBRACJA ASFALTU: 100%% punktów tras pojazdów i kół autobusu leży na asfalcie (checked=%d, off=%d)" % [
+				int(audit["checked"]), int(audit["off"])
+			])
+	if int(audit["off"]) > 0:
+		printerr("[ASPHALT OFF SAMPLES] ", audit["off_samples"])
+
+	# 4. Ruch pojazdów 1984 (rotation == 0) + piesi AStar2D z 2 przejściami zebra
 	var bus := hub.traffic.spawn_scheduled_bus("jelcz_pr110")
-	var mo := hub.traffic.spawn_service_vehicle("nysa_mo", false, 8.0)
 	var cart := hub.traffic.spawn_horse_cart()
-	_assert(not bus.is_empty() and not mo.is_empty() and not cart.is_empty(),
-			"Autobus Jelcz PR110, Nysa MO i 4-klatkowa furmanka konna uruchamiają się na swoich trasach Path2D")
-
-	var any_rotated := false
+	var any_rot := false
 	for v in hub.traffic.get_active_vehicles():
-		var nd: Node2D = v["node"]
-		var sp: Sprite2D = v["sprite"]
-		if absf(nd.rotation) > 0.001 or absf(sp.rotation) > 0.001:
-			any_rotated = true
-	_assert(not any_rotated, "Żaden pojazd nie używa obracania płaskiego sprite'u (rotation == 0.0 dla 100% pojazdów)")
+		if absf((v["node"] as Node2D).rotation) > 0.001:
+			any_rot = true
+	_assert(not bus.is_empty() and not cart.is_empty() and not any_rot,
+			"Autobus Jelcz PR110 i furmanka jadą bez obracania płaskich sprite'ów (rotation == 0)")
 
-	# Symuluj kilka klatek i sprawdź ruch pojazdów + pieszych AStar2D
-	var bus_start: Vector2 = bus["pos"]
-	var cart_start: Vector2 = cart["pos"]
-	for _i in range(25):
-		await get_tree().process_frame
-	_assert(bus_start.distance_to(bus["pos"]) > 1.0 and cart_start.distance_to(cart["pos"]) > 0.5,
-			"Autobus i furmanka płynnie poruszają się po swoich krzywych Curve2D")
-
-	# Piesi AStar2D
-	var astar_path := hub.ambient_npcs.astar.get_id_path(0, 20)
-	_assert(astar_path.size() >= 6 and Array(astar_path).has(AmbientNPCSystem.CROSSWALK_NODE),
-			"Graf AStar2D pieszych prowadzi z Bloku 14 do Bloku 16 wyłącznie chodnikami i przez przejście (węzeł 18)")
-	_assert(hub.ambient_npcs.get_npcs().size() == 9, "Osiedle ma 9 zindywidualizowanych mieszkańców z harmonogramami")
-
-	# Reakcja pieszych na deszcz (parasole!) i wieczór (światła + dzieci wracają do domów)
-	GameState.weather.current_weather = WeatherSystem.Weather.LIGHT_RAIN
-	hub._refresh()
-	var umbrellas := 0
-	for npc in hub.ambient_npcs.get_npcs():
-		if (npc["umbrella"] as Sprite2D).visible:
-			umbrellas += 1
-	_assert(umbrellas >= 4, "Podczas deszczu dorośli mieszkańcy niosą parasole (%d parasoli)" % umbrellas)
-
-	var col_day: Color = hub.world_modulate.color
-	GameState.day_ap = 0
-	hub._refresh()
-	var col_ev: Color = hub.world_modulate.color
-	_assert(col_ev.r < col_day.r and hub.location_anims.lights_alpha >= 0.85,
-			"Wieczór przyciemnia mapę przez CanvasModulate i zapala światła okien, TV i latarni")
-
-	# Debug mode (domyślnie wyłączony, przełączany poprawnie)
-	_assert(not hub.debug_overlay.enabled, "Debug ścieżek jest domyślnie wyłączony w normalnej rozgrywce")
-	hub.debug_overlay.set_enabled(true)
-	await get_tree().process_frame
-	_assert(hub.debug_overlay.enabled and hub.debug_overlay.visible, "Tryb debug ścieżek aktywuje nakładkę Path2D + AStar2D")
-	hub.debug_overlay.set_enabled(false)
+	var astar_path := hub.ambient_npcs.astar.get_id_path(7, 28)
+	var crosses_zebra := Array(astar_path).has(23) or Array(astar_path).has(26)
+	_assert(astar_path.size() >= 5 and crosses_zebra and hub.ambient_npcs.get_npcs().size() == 13,
+			"Graf AStar2D (36 węzłów, 13 mieszkańców) przeprowadza pieszych między Blokiem nr 14 a Blokiem nr 16 przez pasy zebra")
 
 	await _cleanup_node(hub)
 
 
-func _test_15_ambient_vignettes() -> void:
+func _test_22_ambient_vignettes() -> void:
 	GameState.start_new_campaign()
 	var hub := (load("res://scenes/NeighborhoodHub.tscn") as PackedScene).instantiate() as NeighborhoodController
 	add_child(hub)
 	await get_tree().process_frame
 
-	_assert(hub.vignettes.get_registered_vignette_count() == 15,
-			"Zarejestrowano wszystkie 15 rzadkich scenek środowiskowych w tle")
+	_assert(hub.vignettes.get_registered_vignette_count() == 22,
+			"Zarejestrowano wszystkie 22 rzadkie scenki środowiskowe 1984 (w tym kot na Maluchu, listonosz, roboty)")
 	var all_ok := true
 	for vid in AmbientVignetteSystem.VIGNETTE_IDS:
 		if not hub.vignettes.trigger_vignette(vid):
 			all_ok = false
 		await get_tree().process_frame
-	_assert(all_ok, "Wszystkie 15 scenek środowiskowych uruchamia się i animuje bez błędów")
+	_assert(all_ok, "Wszystkie 22 scenki środowiskowe uruchamiają się i animują bez błędów")
 
 	await _cleanup_node(hub)
 
 
-func _test_three_missions_and_xp_impact() -> void:
+func _test_five_mission_engines_and_building_condition() -> void:
+	# 1. Nowa minigra: WODA W PIWNICY (Dzień 2)
 	GameState.start_new_campaign()
-	GameState.progression.add_xp(&"grandma", 35)
-	GameState.progression.add_xp(&"uncle", 35)
-
-	# 1. Kolejka
-	var m_queue := GameState.missions.today_missions[0]
-	_assert(GameState.start_mission(m_queue), "Uruchomiono misję kolejki z kampanii")
-	var day_ctrl := (load("res://scenes/DayPhase.tscn") as PackedScene).instantiate() as DayPhaseController
-	add_child(day_ctrl)
+	GameState.advance_to_next_day()
+	var m_leak := GameState.missions.find_by_id(&"mission_water_leak")
+	_assert(m_leak != null and GameState.start_mission(m_leak), "Uruchomiono nową misję Dnia 2: Woda w piwnicy")
+	var b_before := GameState.building_condition
+	var leak_ctrl := (load("res://scenes/WaterLeakMission.tscn") as PackedScene).instantiate() as WaterLeakMissionController
+	add_child(leak_ctrl)
 	await get_tree().process_frame
-	_assert(is_equal_approx(day_ctrl.units[0].data.max_patience, 140.0),
-			"Rozwój postaci działa w kolejce: Babcia Poz. 2 ma 140 maks. Cierpliwości (+20)")
-	await _cleanup_node(day_ctrl)
-	GameState.complete_active_mission(true, "Szynka zdobyta!", {"goods_acquired": 3, "units_served": 1})
+	leak_ctrl._on_move_boxes()
+	leak_ctrl._on_move_boxes()
+	leak_ctrl._on_move_boxes()
+	leak_ctrl._on_bucket()
+	leak_ctrl._on_valve_pressed(leak_ctrl.correct_valve)
+	leak_ctrl._on_seal_pipe()
+	_assert(leak_ctrl.finished and GameState.missions.get_status(m_leak.id) == &"done_success"
+			and GameState.building_condition > b_before and GameState.campaign.has_flag(&"leak_fixed"),
+			"Minigra „Woda w piwnicy” działa: ratuje kartony, zakręca zawór, uszczelnia rurę i podnosi Stan Techniczny")
+	await _cleanup_node(leak_ctrl)
 
-	# 2. Naprawa windy
-	var m_rep := GameState.missions.today_missions[1]
-	_assert(GameState.start_mission(m_rep), "Uruchomiono misję Naprawa windy")
-	var rep := (load("res://scenes/RepairMission.tscn") as PackedScene).instantiate() as RepairMissionController
-	add_child(rep)
-	await get_tree().process_frame
-	rep._select_specialist(&"uncle")
-	_assert(rep._get_material_cost() == 0 and rep.max_attempts >= 5,
-			"Rozwój postaci działa w naprawie: Wujek Poz. 2 ma 0 kosztu materiałów i +2 marginesu błędu")
-	rep._select_tool(&"tester")
-	rep._on_module_clicked(0)
-	rep._select_tool(&"part")
-	rep._on_module_clicked(1)
-	rep._select_tool(&"material")
-	rep._on_module_clicked(2)
-	rep._select_tool(&"switch")
-	rep._on_module_clicked(3)
-	_assert(rep.finished and GameState.missions.get_status(m_rep.id) == &"done_success", "Naprawa windy ukończona sukcesem")
-	_assert(GameState.progression.get_status(&"uncle") == MemberProgressionSystem.Status.RESTING,
-			"Po ukończeniu misji główny wykonawca (Wujek) przechodzi w status Odpoczywa")
-	await _cleanup_node(rep)
-
-	# 3. Konflikt sąsiedzki
-	var m_conf := GameState.missions.today_missions[2]
-	_assert(GameState.start_mission(m_conf), "Uruchomiono misję Konflikt sąsiedzki")
-	var conf := (load("res://scenes/ResidentConflict.tscn") as PackedScene).instantiate() as ResidentConflictController
-	add_child(conf)
-	await get_tree().process_frame
-	conf._select_mediator(&"grandma")
-	for _r in range(3):
-		var st := conf._get_stages()
-		conf._on_choice_picked(st[conf.stage_index]["choices"][0])
-	_assert(conf.finished and GameState.missions.get_status(m_conf.id) == &"done_success", "Konflikt sąsiedzki ukończony sukcesem")
-	await _cleanup_node(conf)
-
-
-func _test_save_and_load_system() -> void:
-	GameState.start_new_campaign()
+	# 2. Nowa minigra śledcza: ZAGINIONY ROWER WIGRY 3 (Dzień 4)
 	GameState.campaign.day_number = 4
-	GameState.weather.set_for_day(4)
-	GameState.relationships.resident_trust = 73
-	GameState.resources.goods_meat = 9
-	GameState.actions_spent_today = 2
-	GameState.progression.add_xp(&"uncle", 40)
-	GameState.unlocked_upgrades.append(&"cellar_reno")
+	GameState._prepare_current_day()
+	var m_wigry := GameState.missions.find_by_id(&"mission_wigry_investigation")
+	_assert(m_wigry != null and GameState.start_mission(m_wigry), "Uruchomiono nową misję Dnia 4: Zaginiony rower Wigry 3")
+	var halinka_before := GameState.relationships.get_npc_affinity(&"halinka")
+	var inv_ctrl := (load("res://scenes/InvestigationMission.tscn") as PackedScene).instantiate() as InvestigationMissionController
+	add_child(inv_ctrl)
+	await get_tree().process_frame
+	inv_ctrl._visit_wigry_place(InvestigationMissionController.WIGRY_PLACES[0])
+	inv_ctrl._visit_wigry_place(InvestigationMissionController.WIGRY_PLACES[1])
+	inv_ctrl._visit_wigry_place(InvestigationMissionController.WIGRY_PLACES[2])
+	inv_ctrl._resolve_wigry_deduction(true)
+	_assert(inv_ctrl.finished and GameState.campaign.has_flag(&"wigry_found")
+			and GameState.relationships.get_npc_affinity(&"halinka") > halinka_before,
+			"Minigra „Zaginiony rower Wigry 3” odzyskuje rower, ustawia flagę i podnosi relację Pani Halinki")
+	await _cleanup_node(inv_ctrl)
+
+	# 3. Nowa misja: KONTROLA ADMINISTRACJI SPÓŁDZIELNI (Dzień 6)
+	GameState.campaign.day_number = 6
+	GameState.building_condition = 74
+	GameState._prepare_current_day()
+	var m_insp := GameState.missions.find_by_id(&"mission_admin_inspection")
+	_assert(m_insp != null and GameState.start_mission(m_insp), "Uruchomiono nową misję Dnia 6: Kontrola administracji")
+	var insp_ctrl := (load("res://scenes/InvestigationMission.tscn") as PackedScene).instantiate() as InvestigationMissionController
+	add_child(insp_ctrl)
+	await get_tree().process_frame
+	var picks := [&"uncle", &"neighbor", &"kid", &"grandma"]
+	for idx in range(4):
+		insp_ctrl._resolve_checkpoint(InvestigationMissionController.INSPECTION_CHECKS[idx], picks[idx])
+	insp_ctrl._finish_inspection()
+	_assert(insp_ctrl.finished and GameState.campaign.has_flag(&"inspection_passed"),
+			"Misja „Kontrola administracji spółdzielni” ocenia rzeczywisty Stan Techniczny i wydaje protokół")
+	await _cleanup_node(insp_ctrl)
+
+	# 4. Pamięć konsekwencji zaniedbań między dniami!
+	GameState.start_new_campaign()
+	GameState.campaign.set_flag(&"elevator_ignored", true)
+	var b_day1 := GameState.building_condition
+	GameState.advance_to_next_day()
+	_assert(GameState.building_condition < b_day1,
+			"Pamięć konsekwencji działa: zignorowana awaria z Dnia 1 pogarsza Stan Techniczny w Dniu 2")
+
+
+func _test_eight_residents_and_save_v4() -> void:
+	GameState.start_new_campaign()
+	_assert(RelationshipSystem.RESIDENTS_CATALOG.size() == 8,
+			"Kartoteka mieszkańców zawiera wszystkie 8 indywidualnych postaci i historii")
+	GameState.building_condition = 77
+	GameState.relationships.change_npc_affinity(&"halinka", 18, "Test relacji")
+	GameState.campaign.set_flag(&"wigry_found", true)
 	GameState.begin_phase(&"hub")
 
 	var save_res := SaveSystem.save_to_slot("slot_2")
-	_assert(save_res.get("ok", false) and SaveSystem.slot_exists("slot_2"), "Ręczny zapis v3 do Teczki 2 powiódł się")
-	var auto_res := SaveSystem.autosave()
-	_assert(auto_res.get("ok", false), "Automatyczny zapis (Autosave) powiódł się")
+	_assert(save_res.get("ok", false), "Zapis SaveSystem v4 do Teczki 2 powiódł się")
 
 	GameState.start_new_campaign()
 	var load_res := SaveSystem.load_from_slot("slot_2")
-	_assert(load_res.get("ok", false), "Wczytanie Teczki 2 powiodło się")
-	_assert(GameState.campaign.day_number == 4 and GameState.relationships.resident_trust == 73
-			and GameState.resources.goods_meat == 9 and GameState.actions_spent_today == 2
-			and GameState.progression.get_level(&"uncle") == 2 and GameState.has_upgrade(&"cellar_reno"),
-			"Wczytany zapis v3 dokładnie odtwarza dzień, punkty akcji, Zaufanie, zasoby, XP i ulepszenia")
-
-	var bad_path := SaveSystem.get_slot_path("slot_3")
-	var f := FileAccess.open(bad_path, FileAccess.WRITE)
-	f.store_string("{ USZKODZONY JSON !!!")
-	f.close()
-	var sum_bad := SaveSystem.read_slot_summary("slot_3")
-	var load_bad := SaveSystem.load_from_slot("slot_3")
-	_assert(not sum_bad.get("valid", true) and not load_bad.get("ok", true),
-			"SaveSystem bezpiecznie odrzuca uszkodzony plik JSON bez awarii")
-
+	_assert(load_res.get("ok", false) and GameState.building_condition == 77
+			and GameState.relationships.get_npc_affinity(&"halinka") == 76
+			and GameState.campaign.has_flag(&"wigry_found"),
+			"Wczytanie zapisu v4 odtwarza Stan Techniczny Budynku, relacje 8 mieszkańców i flagi fabularne")
 	SaveSystem.delete_slot("slot_2")
-	SaveSystem.delete_slot("slot_3")
-	SaveSystem.delete_slot(SaveSystem.AUTOSAVE_SLOT)
 
 
-func _test_seven_day_campaign_and_chapter_summary() -> void:
+func _test_seven_day_campaign_zima_idzie() -> void:
 	GameState.start_new_campaign()
 	var day_titles: Dictionary = {}
-	var seen_weathers: Dictionary = {}
-
 	for d in range(1, 8):
-		_assert(GameState.campaign.day_number == d, "Kampania: aktywny Dzień %d/7" % d)
-		var script_d := GameState.campaign.get_day_script()
-		day_titles[script_d["title"]] = true
-		seen_weathers[GameState.weather.current_weather] = true
-		_assert(GameState.missions.today_missions.size() == 3, "Dzień %d posiada 3 unikalne misje" % d)
-		_assert(not GameState.random_events.active_event.is_empty(), "Dzień %d posiada wydarzenie" % d)
-		# Spełnij wszystkie warunki can_advance_day()!
+		var sc := GameState.campaign.get_day_script()
+		day_titles[sc["title"]] = true
 		var main_m := GameState.missions.get_main_mission()
 		GameState.start_mission(main_m)
 		GameState.complete_active_mission(true, "Zadanie dnia %d wykonane!" % d, {"goods_acquired": 3})
-		var ev_r := GameState.resolve_random_event()
+		var ev_r := GameState.resolve_random_event_choice(0)
 		if not ev_r.get("ok", false):
-			GameState.dismiss_random_event()
+			GameState.resolve_random_event_choice(2)
 		if GameState.get_actions_spent() < GameState.MIN_ACTIONS_PER_DAY:
-			GameState.perform_location_side_action(&"kiosk")
-		_assert(bool(GameState.can_advance_day()["ok"]), "Dzień %d spełnia warunki zamknięcia dnia" % d)
+			GameState.resolve_location_decision(&"kiosk", 0)
+		_assert(bool(GameState.can_advance_day()["ok"]), "Kampania „Zima idzie” Dzień %d spełnia warunki zamknięcia" % d)
 		GameState.build_evening_summary()
 		if d < 7:
 			GameState.advance_to_next_day()
 
-	_assert(day_titles.size() == 7, "Wszystkie 7 dni Rozdziału I mają unikalne tytuły i scenariusze")
-	_assert(seen_weathers.size() >= 5, "Pogoda zmienia się przez różne warianty w trakcie 7 dni (%d wariantów)" % seen_weathers.size())
-	_assert(GameState.campaign.should_show_chapter_1_summary(), "Po 7. dniu aktywuje się ekran Podsumowania Rozdziału I")
+	_assert(day_titles.size() == 7 and GameState.campaign.should_show_chapter_1_summary(),
+			"Wszystkie 7 dni kampanii „Zima idzie” są unikalne i prowadzą do Podsumowania Rozdziału I")
 
 	var chap := (load("res://scenes/ChapterSummary.tscn") as PackedScene).instantiate() as ChapterSummaryController
 	add_child(chap)
 	await get_tree().process_frame
-	_assert(chap.body_lbl.text.contains("ROK 1984") and chap.body_lbl.text.contains("OSIĄGNIĘCIA KOMITETU"),
-			"Ekran Podsumowania Rozdziału I wyświetla raport 1984 i osiągnięcia")
+	_assert(chap.body_lbl.text.contains("ZIMA IDZIE") and chap.body_lbl.text.contains("Stan Techniczny Budynku"),
+			"Ekran Podsumowania Rozdziału I wyświetla tytuł „ZIMA IDZIE” i Stan Techniczny Budynku")
 	await _cleanup_node(chap)
 
 

@@ -26,27 +26,32 @@ func _ready() -> void:
 
 func _populate() -> void:
 	var trust := GameState.relationships.resident_trust
+	var bcond := GameState.building_condition
 	var rival := GameState.relationships.rival_influence
 	var completed := GameState.campaign.completed_missions_total
 	var failed := GameState.campaign.failed_missions_total
 	var ups := GameState.unlocked_upgrades.size()
 
-	var rank := "SOLIDNY KOMITET BLOKU 14"
-	if trust >= 70 and rival <= 40:
-		rank = "WZOROWY KOMITET DZIELNICY — PEŁNE ZWYCIĘSTWO!"
-	elif trust < 40 or rival >= 65:
-		rank = "TRUDNY TYDZIEŃ — BLOK 16 ZAGRAŻA OSIEDLU"
+	var rank := "SOLIDNY KOMITET BLOKU NR 14 — GOTOWI NA JESIEŃ"
+	if trust >= 70 and bcond >= 65 and rival <= 40:
+		rank = "WZOROWY KOMITET DZIELNICY — BLOK NR 14 GOTOWY NA ZIMĘ!"
+	elif trust < 40 or bcond < 40 or rival >= 65:
+		rank = "TRUDNA ZIMA PRZED NAMI — BLOK NR 16 ZAGRAŻA OSIEDLU"
 	rank_lbl.text = rank
 
+	var insp_status := "ZDANA" if GameState.campaign.has_flag(&"inspection_passed") else ("NIEZDANA" if GameState.campaign.has_flag(&"inspection_failed") else "BRAK PROTOKOŁU")
 	var lines: Array[String] = []
-	lines.append("[color=#1c1e1c][b]PROTOKÓŁ PODSUMOWANIA 7 DNI — ROZDZIAŁ I (ROK 1984)[/b][/color]")
+	lines.append("[color=#1c1e1c][b]PROTOKÓŁ KOŃCOWY KAMPANII „ZIMA IDZIE” — JESIEŃ 1984[/b][/color]")
 	lines.append("[color=#1c1e1c]• Ukończone misje: [b]%d[/b]  |  Niepowodzenia: [b]%d[/b]  |  Pominięte wydarzenia: [b]%d[/b]  |  Ulepszenia: [b]%d / %d[/b][/color]" % [
 		completed, failed, GameState.campaign.dismissed_events_total, ups, GameState.upgrades.size()
+	])
+	lines.append("[color=#1c1e1c]• Stan Techniczny Budynku (Blok nr 14): [b]%d / 100[/b] (%s)  |  Kontrola: [b]%s[/b][/color]" % [
+		bcond, GameState.get_building_condition_tier(), insp_status
 	])
 	lines.append("[color=#1c1e1c]• Końcowe Zaufanie mieszkańców: [b]%d / 100[/b] (%s)[/color]" % [
 		trust, GameState.relationships.get_trust_tier_name()
 	])
-	lines.append("[color=#1c1e1c]• Wpływy Konkurencyjnego Komitetu (Blok 16): [b]%d / 100[/b] (%s)[/color]" % [
+	lines.append("[color=#1c1e1c]• Wpływy Konkurencyjnego Komitetu (Blok nr 16): [b]%d / 100[/b] (%s)[/color]" % [
 		rival, GameState.relationships.get_rival_status_text()
 	])
 	lines.append("[color=#1c1e1c]• Końcowe Podejrzenia: [b]%d / 100[/b] (%s)[/color]" % [
@@ -54,7 +59,7 @@ func _populate() -> void:
 	])
 	lines.append("")
 	lines.append("[color=#2b5e24][b]OSIĄGNIĘCIA KOMITETU:[/b][/color]")
-	for ach in GameState.campaign.evaluate_achievements(trust, rival, GameState.suspicion, ups):
+	for ach in GameState.campaign.evaluate_achievements(trust, rival, GameState.suspicion, ups, bcond):
 		lines.append("[color=#2b5e24]  ★ %s[/color]" % ach)
 
 	if not GameState.campaign.failure_consequences.is_empty():

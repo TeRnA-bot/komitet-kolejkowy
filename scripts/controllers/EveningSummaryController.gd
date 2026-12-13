@@ -88,13 +88,19 @@ func _refresh() -> void:
 		lines.append("[color=#8c261f]• UWAGA: %s[/color]" % note)
 
 	lines.append("")
+	lines.append("[color=#1c1e1c][b]Stan Techniczny Budynku:[/b] %d/100 (%s)[/color]" % [
+		GameState.building_condition, GameState.get_building_condition_tier()
+	])
 	lines.append("[color=#1c1e1c][b]Zaufanie:[/b] %d/100 (%s)  |  [b]Podejrzenia:[/b] %d/100 (%s)[/color]" % [
 		GameState.relationships.resident_trust, GameState.relationships.get_trust_tier_name(),
 		roundi(GameState.suspicion), SuspicionSystem.tier_name(GameState.get_suspicion_tier())
 	])
-	lines.append("[color=#1c1e1c][b]Blok 16 (Rywal):[/b] %d/100 — %s[/color]" % [
+	lines.append("[color=#1c1e1c][b]Blok mieszkalny nr 16 (Rywal):[/b] %d/100 — %s[/color]" % [
 		GameState.relationships.rival_influence, GameState.relationships.get_rival_status_text()
 	])
+	var r_notes: Array = report.get("resident_notes", [])
+	if not r_notes.is_empty():
+		lines.append("[color=#2a4230][b]Relacje mieszkańców:[/b] %s[/color]" % String(r_notes[r_notes.size() - 1]))
 	lines.append("[color=#3a4630][b]Zapowiedź na jutro:[/b] %s  [i](Autosave ✓)[/i][/color]" % report.get("tomorrow_preview", ""))
 	summary_text.text = "\n".join(lines)
 
