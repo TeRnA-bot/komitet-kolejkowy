@@ -1,47 +1,48 @@
-# Raport testów – Komitet Kolejkowy v0.2 (Żyjące Osiedle)
+# Raport Testów – Komitet Kolejkowy v0.3 (Realistyczne Osiedle, 1984)
 
-- **Silnik:** Godot Engine `v4.8.stable.official.6b1d9928d`
-- **Środowisko:** Windows 64-bit, OpenGL 3.3 Compatibility (NVIDIA GeForce RTX 2070) + tryb headless (`--fixed-fps 60`)
-- **Rozdzielczość bazowa:** `640 × 360` (canvas_items, nearest filter, pixel snap)
+- **Środowisko uruchomieniowe:** Godot Engine `v4.8.stable.official.6b1d9928d` (Windows x64, OpenGL 3.3 Compatibility / Headless).
+- **Data weryfikacji:** 2026-12-13.
 
-## 1. Import i weryfikacja składni GDScript
+## 1. Import zasobów i kompilacja projektu
 
+Polecenie:
 ```powershell
 Godot_v4.8-stable_win64.exe --headless --path . --import
 ```
-- **Wynik:** `EXIT=0`, 0 błędów składni, 0 brakujących ścieżek/zasobów, czysty `stderr`.
+- **Wynik:** `EXIT = 0`, brak błędów parsowania GDScript, brak brakujących odniesień w scenach `.tscn` i zasobach `.tres`.
 
-## 2. Automatyczny pakiet testów (`res://tests/SmokeTest.tscn`)
+## 2. Zestaw testów automatycznych (`res://tests/SmokeTest.tscn`)
 
+Polecenie:
 ```powershell
 Godot_v4.8-stable_win64.exe --headless --path . --fixed-fps 60 res://tests/SmokeTest.tscn
 ```
-- **Wynik:** **85 PASS, 0 FAIL** (`EXIT=0`, czysty `stderr`).
+- **Wynik końcowy:** **`109 PASS, 0 FAIL`**, `EXIT = 0`, **`stderr` w 100% czysty (zero błędów i ostrzeżeń)**.
 
-Zweryfikowano wszystkie 14 kryteriów gotowości v0.2:
-1. Ładowanie 18 scen `.tscn`, 5 teł PNG, 5 sprite'ów pojazdów PRL oraz 6 plików tymczasowych audio `.wav` — **PASS**.
-2. Brutalistyczne Menu Główne (5 przycisków z `Wczytaj grę`) i Opcje z 2 osobnymi suwakami (`Otoczenie/Muzyka` oraz `SFX`) — **PASS**.
-3. Bezkonfliktowe przydzielanie postaci: brak duplikatów startowych, blokada przypisania zajętej osoby do drugiej misji, status `Odpoczywa` po misji i reset rano — **PASS**.
-4. System rozwoju postaci: awanse Poziom 1 → 2 (`30 XP`) → 3 (`75 XP`) i realny wpływ na misje (Babcia Poz. 2 ma `140` maks. Cierpliwości w kolejce, Wujek Poz. 2 ma `0` kosztu materiałów i `+2` marginesu błędu w naprawie windy) — **PASS**.
-5. Żyjąca Mapa Osiedla: 11 klikalnych lokacji, poruszający się mieszkańcy (`AmbientNPCSystem`), pojazdy PRL i ciężarówka Star 200 (`TrafficSystem`), widoczne wydarzenie dnia, animacje aktywnych lokacji (`LocationAnimationController`) — **PASS**.
-6. Zmiana pory dnia i oświetlenia: przejście `Poranek → Wieczór` przyciemnia mapę przez `CanvasModulate` i zapala światła w oknach/latarniach (`lights_alpha >= 0.85`) — **PASS**.
-7. System pogody: synchronizacja `WeatherOverlay` oraz rotacja wszystkich 6 wariantów pogody w trakcie 7 dni kampanii — **PASS**.
-8. System zapisu i wczytywania (`SaveSystem`): zapis ręczny (`slot_2`), automatyczny (`autosave`), pełne odtworzenie stanu (dzień, Zaufanie, zasoby, XP/poziomy, ulepszenia) oraz bezpieczne odrzucenie uszkodzonego JSON w `slot_3` bez awarii — **PASS**.
-9. Pełna 7-dniowa kampania Rozdziału I: przejście Dzień 1 → Dzień 7 (7 unikalnych tytułów, 3 misje i wydarzenie każdego dnia) oraz uruchomienie protokołu `ChapterSummary.tscn` po 7. dniu — **PASS**.
-10. Wszystkie 3 typy misji (Kolejka, Winda, Konflikt) oraz balans kolejki (`AFK 0/4`, `Aktywny gracz 4/4`) — **PASS**.
+### Zweryfikowane obszary:
+1. **Ładowanie scen i zasobów 1984 (22 testy):** wszystkie 18 scen `.tscn`, 26 kierunkowych sprite'ów 3/4 z góry dla 13 pojazdów roku 1984 (`NE`/`SW`), 4-klatkowa furmanka konna (`NE`/`SW`/`NW`/`SE`), 10 arkuszy 6-klatkowych (przód+tył) pieszych oraz 8 rekwizytów lat 80.
+2. **System Audio (12 testów):** obecność wszystkich 7 magistral (`Master`, `Ambience`, `Vehicles`, `NPC`, `SFX`, `UI`, `Music`), pula 10 równoczesnych odtwarzaczy, 34 załadowane strumienie, długość głównego ambientu (`60.0 s >= 55 s`) i muzyki tła (`61.0 s >= 55 s`), równoczesne odtwarzanie efektów z tłumieniem odległościowym.
+3. **Menu Główne i Opcje (3 testy):** 5 przycisków menu, 7 oddzielnych suwaków głośności magistral audio, wybór gęstości ruchu 1984 oraz przełącznik debugowania ścieżek.
+4. **Postacie, XP i brak konfliktów składu (4 testy):** brak duplikatów przydziału, blokada przydzielenia zajętej postaci, awanse poziomów 2 i 3 oraz ich wpływ w kolejce i naprawie.
+5. **Obowiązkowy postęp dnia i brak softlocków (7 testów):** blokada `can_advance_day()` i `GameManager.go_to_evening_summary()` przed spełnieniem warunków, odblokowanie po min. 2 AP + zadaniu głównym + wydarzeniu, jawne zamykanie zadania (`forfeit_mission`) i wydarzenia (`dismiss_random_event`) jako porażki z zapisem konsekwencji.
+6. **Ruch uliczny 1984 i piesi `AStar2D` (12 testów):** 0 aut osobowych na starcie (rzadki ruch), 5 ścieżek `Path2D`/`Curve2D`, **`rotation == 0.0` dla 100% pojazdów** (zero obracania płaskich sprite'ów), ruch autobusu Jelcz PR110, Nysy MO i furmanki po krzywych, 26-węzłowy graf `AStar2D` przez przejście dla pieszych (węzeł 18), 9 zindywidualizowanych mieszkańców, parasole w deszczu, wieczorne oświetlenie `CanvasModulate` + okna/TV/latarnie, działanie `DebugPathsOverlay`.
+7. **15 rzadkich scenek środowiskowych w tle (2 testy):** rejestracja i bezbłędne uruchomienie wszystkich 15 typów scenek z `AmbientVignetteSystem`.
+8. **3 minigry, `SaveSystem` v3, 7-dniowa kampania i balans (47 testów):** ukończenie Kolejki, Naprawy windy i Konfliktu sąsiedzkiego; zapis/wczytanie v3 (3 sloty + autosave + bezpieczne odrzucanie uszkodzonego JSON); pełne przejście 7 unikalnych dni z 6 wariantami pogody i protokołem `ChapterSummary` z osiągnięciami; balans minigry kolejkowej: **AFK `0/4` wygranych | Aktywny gracz `3/4`–`4/4` wygranych**.
 
-## 3. Weryfikacja wizualna (8 zrzutów ekranu `640 × 360`)
+## 3. Weryfikacja wizualna (zrzuty ekranu `640 × 360`, OpenGL 3.3 GPU)
 
-Wyrenderowano i sprawdzono 8 rzeczywistych zrzutów ekranu z silnika Godot 4.8 zapisanych w `docs/screenshots/`:
-- `01_menu.png` (Tablica administracji PRL)
-- `02_morning.png` (Piwnica, tablica korkowa, bezkonfliktowe przydziały i poziomy `P.1`)
-- `03_hub_day.png` (Żyjące osiedle w dzień: NPC, Maluch, Żuk, aktywne lokacje, karta wydarzenia)
-- `04_hub_evening_snow.png` (Wieczór w śniegu: ciemny `CanvasModulate`, zapalone okna, latarnie, płatki śniegu)
-- `05_queue.png` (Minigra kolejki z brutalistycznym HUD)
-- `06_repair.png` (Oliwkowa szafa techniczna maszynowni windy)
-- `07_evening.png` (Papierowy raport administracji z czerwoną pieczątką `ZATWIERDZONO · DZ.1`, awansem Wujka i barterem)
-- `08_chapter_summary.png` (Papierowy protokół ukończenia 7-dniowego Rozdziału I)
+Przechwycono i ręcznie sprawdzono 9 zrzutów ekranu w `docs/screenshots/`:
+- `01_menu_v03.png` — Menu Główne v0.3 (Rok 1984).
+- `02_options_7bus_v03.png` — Ustawienia z 7 magistralami audio, ruchem 1984 i debugowaniem ścieżek.
+- `03_morning_cellar_v03.png` — Siedziba Komitetu z paskiem wyposażenia (Telefon, Radio, Zegar, Mapa, Teczki).
+- `04_map_1984_traffic.png` — Mapa 1984 z lekkimi pinami (`22 × 14 px`), Panelem Postępu Dnia, Jelczem na przystanku, Maluchem, Fiatem 125p i plotkami na ławce.
+- `05_map_vignettes_cart_mo.png` — Furmanka konna przy garażach, Nysa MO, pościg milicjanta i papierowy dymek hover nad Kioskiem Ruchu.
+- `06_map_debug_paths.png` — Nakładka debugowania ścieżek `[F3]` (`Path2D` pojazdów + `AStar2D` pieszych).
+- `07_map_evening_rain.png` — Wieczór i deszcz: parasole pieszych, oświetlone okna, niebieskie TV i reflektory.
+- `08_location_stamp_v03.png` — Karta lokacji z pieczątką `ZAŁATWIONE`.
+- `09_chapter_summary_v03.png` — Protokół podsumowania 7 dni Rozdziału I (1984) z osiągnięciami.
 
-## 4. Uczciwa uwaga o audio
+## 4. Jawne ograniczenia środowiska testowego
 
-Zaimplementowano pełną architekturę `AudioManager.gd` oraz 6 lekkich, proceduralnie wygenerowanych plików `.wav` (ambient osiedla, deszcz, klik, pieczątka, syk drzwi autobusu, skrzypnięcie piwnicy). Są to funkcjonalne sample tymczasowe gotowe do podmiany na docelowe nagrania terenowe bez zmian w kodzie; ich odtwarzanie w środowisku headless jest celowo wyciszone, natomiast głośność i przełączanie busów zostały zweryfikowane w kodzie i scenie Opcji.
+- **Odsłuch akustyczny (subiektywna ocena barwy dźwięku):** w zautomatyzowanym środowisku zweryfikowano obecność magistral, puli odtwarzaczy, długości próbek (45–61 s) i brak błędów odtwarzania, natomiast rzeczywiste odsłuchanie balansu głośności na głośnikach wymaga uruchomienia gry przez użytkownika (suwaki wszystkich 7 grup są dostępne od ręki w Opcjach).
+- **Pochodzenie próbek audio:** wszystkie 36 plików `.wav` powstało w procesie wielowarstwowej syntezy DSP w Pythonie (CC0) zamiast nagrań terenowych; architekturę opisano w [AUDIO_LICENCJE.md](AUDIO_LICENCJE.md).

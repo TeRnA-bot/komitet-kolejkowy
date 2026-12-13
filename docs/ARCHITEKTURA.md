@@ -1,45 +1,47 @@
-# Komitet Kolejkowy v0.2 – Architektura Projektu (Godot 4.8)
+# Architektura projektu – Komitet Kolejkowy v0.3 (Godot 4.8)
 
-## Przepływ scen i 7-dniowa kampania
+## 1. Autoloady (Singletony `project.godot`)
 
+1. **`AudioManager`** (`res://scripts/autoload/AudioManager.gd`)
+   - 7 magistral z `res://default_bus_layout.tres`: `Master`, `Ambience`, `Vehicles`, `NPC`, `SFX`, `UI`, `Music`.
+   - Krzyżowe wygaszanie (`Tween` crossfade 1.4 s) dla 2-odtwarzaczowej warstwy bazy (osiedle dzień/wieczór/piwnica) oraz 2-odtwarzaczowej warstwy pogody (deszcz/ulewa/śnieg).
+   - Osobny kanał delikatnej muzyki tła (`MusicPlayer`, 61 s pętla) oraz **pula 10 równoczesnych odtwarzaczy SFX** z tłumieniem odległościowym dla mapy `640 × 360`, wariacją `pitch_scale`/`volume_db` i anti-spamem.
+2. **`GameState`** (`res://scripts/autoload/GameState.gd`)
+   - Jedyne źródło prawdy o stanie kampanii (`CANON_YEAR = 1984`), integrujące: `ResourceSystem`, `RelationshipSystem`, `MemberProgressionSystem`, `CampaignManager`, `MissionManager`, `RandomEventSystem`, `WeatherSystem`, `TimeOfDaySystem`.
+   - Udostępnia jedną nadrzędną bramkę **`can_advance_day()`** oraz bezpieczne zamykanie zadań/wydarzeń (`forfeit_mission`, `dismiss_random_event`) eliminujące softlocki.
+3. **`SaveSystem`** (`res://scripts/autoload/SaveSystem.gd`)
+   - Zapisy w `user://saves/` (`autosave`, `slot_1`..`slot_3`), format `SAVE_VERSION = 3` (kompatybilny wstecznie z v2), atomowa podmiana `.tmp`, walidacja JSON i ochrona przed uszkodzonymi plikami.
+4. **`GameManager`** (`res://scripts/autoload/GameManager.gd`)
+   - Centralne przejścia scen, egzekwowanie `GameState.can_advance_day()` w `go_to_evening_summary()`, autosave na koniec dnia oraz automatyczne nakładanie motywu `ThemeBuilder` na korzenie `Control`.
+
+## 2. Architektura Żyjącej Mapy Osiedla (`NeighborhoodHub.tscn`)
+
+```text
+NeighborhoodHub (NeighborhoodController)
+├── WorldModulate (CanvasModulate — oświetlenie pory dnia i pogody)
+├── MapWorld (Node2D, y = 26)
+│   ├── MapTexture (640x290, czysta jezdnia pod animowany ruch 1984)
+│   ├── YSortWorld (Node2D, y_sort_enabled = true)
+│   │   ├── AmbientNPCs (AmbientNPCSystem — 26-węzłowy AStar2D, 9 ról, parasole, autobus)
+│   │   ├── Traffic (TrafficSystem — 5 tras Path2D/Curve2D, 13 pojazdów 1984 + furmanka, rotation=0)
+│   │   └── AmbientVignettes (AmbientVignetteSystem — 15 rzadkich scenek w tle)
+│   └── DebugPathsOverlay (z_index = 25, przełączane klawiszem F3)
+├── EffectsLayer (CanvasLayer 1 — nie przyciemniane przez CanvasModulate)
+│   └── EffectsRoot
+│       ├── LocationAnims (światła okien, TV z sylwetkami, latarnie, anteny, tabliczki 14/16, hover)
+│       └── WeatherOverlay (deszcz, ulewa, kałuże, śnieg, mgła)
+└── UILayer (CanvasLayer 2)
+    └── UIRoot
+        ├── PinsLayer (11 lekkich znaczników 22x14 px)
+        ├── HoverTooltip (papierowy dymek informacyjny)
+        ├── TopStatusBar (Zaufanie, Podejrzenia, zasoby z pulsem zmian, pogoda, zegar)
+        ├── DayProgressCard (Dzień X/7, wykorzystane AP, zadanie główne, wydarzenie, opcjonalne)
+        ├── ToastPanel (papierowe powiadomienia)
+        ├── BottomBar (podsumowanie AP, Kartoteka, Rozwój, Zapisz, ZAKOŃCZ DZIEŃ)
+        ├── LocationOverlay (animacja dokumentu, pieczątki ZAŁATWIONE/NIEZAŁATWIONE, awaryjne zamknięcie)
+        └── ModalOverlay (Kartoteka Komitetu, Rozwój osiedla, Archiwum zapisów)
 ```
-MainMenu.tscn (Tablica administracji + Wczytaj grę: 3 teczki & Autosave + Opcje: Muzyka/SFX)
-   ├── Nowa gra / Wczytaj ──▶ MorningPlanning.tscn (RANO – piwnica, przydział bez konfliktów, zapis)
-   │                                │
-   │                                ▼
-   │                          NeighborhoodHub.tscn (ŻYJĄCA MAPA OSIEDLA: 11 lokacji, NPC, ruch PRL,
-   │                           │                    pogoda, 4 pory dnia z CanvasModulate, światła, eventy)
-   │                           ├──▶ DayPhase.tscn         (Minigra 1: Taktyczna kolejka + pogoda + XP)
-   │                           ├──▶ RepairMission.tscn    (Minigra 2: Oliwkowo-metalowy panel napraw)
-   │                           ├──▶ ResidentConflict.tscn (Minigra 3: Dialog sąsiedzki na klatce)
-   │                           │
-   │                           ▼ ZAKOŃCZ DZIEŃ (Autosave)
-   │                          EveningSummary.tscn (WIECZÓR – papierowy raport z pieczątką, barter, rozwój)
-   │                           ├── Dni 1–6 ──▶ MorningPlanning.tscn (Dzień + 1)
-   │                           └── Dzień 7 ──▶ ChapterSummary.tscn (Protokół Rozdziału I) ──▶ Rozdział II
-   └── Szybka kolejka ──────▶ DayPhase.tscn ──▶ ResultsScreen.tscn
-```
 
-## Autoloady (Singletons w `project.godot`)
+## 3. Przepływ Cyklu Dnia i Trzy Silniki Minigier
 
-1. `AudioManager` (`scripts/autoload/AudioManager.gd`) – odtwarzanie ambientu osiedla/deszczu oraz SFX UI/autobusu/pieczątki; osobne głośności `music_volume` i `sfx_volume`; bezpieczna obsługa trybu headless.
-2. `GameState` (`scripts/autoload/GameState.gd`) – jedno źródło prawdy o stanie kampanii; serializacja `serialize_campaign()` / `deserialize_campaign()` wyłącznie przez czyste słowniki (zero `Node`).
-3. `SaveSystem` (`scripts/autoload/SaveSystem.gd`) – 3 sloty ręczne (`slot_1..3`) + `autosave` w `user://saves/*.json`, wersja formatu `SAVE_VERSION = 2`, walidacja schematu, bezpieczne odrzucanie uszkodzonych/brakujących plików.
-4. `GameManager` (`scripts/autoload/GameManager.gd`) – przejścia między scenami, automatyczne nakładanie brutalistycznego motywu UI (`ThemeBuilder.gd`) i uruchamianie autosave przy zmianie dnia.
-
-## Moduły logiki (`scripts/systems/`)
-
-- `CampaignManager.gd` – 7-dniowy scenariusz Rozdziału I (`DAY_SCRIPTS`) + struktura Rozdziałów I–IV.
-- `MissionManager.gd` – 6 zasobów `.tres` + katalog unikalnych misji Dni 2–7 oraz twarda walidacja braku konfliktów przy przydzielaniu postaci.
-- `MemberProgressionSystem.gd` – doświadczenie (`XP`), 3 poziomy rozwoju, odblokowywane umiejętności 5 bohaterów oraz statusy (`AVAILABLE`, `ASSIGNED`, `RESTING`, `UNAVAILABLE`).
-- `WeatherSystem.gd` – 6 wariantów pogody przypisanych do kampanii z modyfikatorami kolejki, patrolu i napraw.
-- `TimeOfDaySystem.gd` – 4 pory dnia synchronizowane z postępem akcji dnia (oświetlenie `CanvasModulate`, intensywność świateł wieczornych i gęstość NPC).
-- `RandomEventSystem.gd` – katalog wydarzeń z typem, wagą, lokacją i konsekwencjami.
-- `ResourceSystem.gd`, `RelationshipSystem.gd`, `SuspicionSystem.gd` – zasoby bez waluty, barter, Zaufanie, wpływy Bloku 16 i Podejrzenia.
-
-## Moduły żyjącej mapy (`scripts/world/`)
-
-- `AmbientNPCSystem.gd` – graf chodników i animowani mieszkańcy (y-sort, dymki rozmów, reakcja na dostawy).
-- `TrafficSystem.gd` – dwupasmowy ruch pojazdów PRL (Maluch, Żuk, Nysa, Jelcz zatrzymujący się na przystanku z animacją drzwi, Star 200 przy sklepie).
-- `LocationAnimationController.gd` – dyskretne animacje tylko dla aktywnych lokacji + wieczorne okna i latarnie (warstwa `CanvasLayer 1`, nad `CanvasModulate`).
-- `WeatherOverlay.gd` – ostre pikselowe efekty wszystkich 6 wariantów pogody (krople, kałuże, śnieg, zaspy, mgła, przejaśnienia).
+`MainMenu` → `MorningPlanning` (Siedziba w piwnicy + interaktywne rekwizyty + bezkonfliktowy skład) → `NeighborhoodHub` (Mapa 1984 + `can_advance_day()`) → [Minigry: `DayPhase` (Kolejka), `RepairMission` (Panel techniczny), `ResidentConflict` (Dialog klatkowy)] → `EveningSummary` (Papierowy raport + barter + autosave) → Dzień `N+1` lub po Dniu 7: `ChapterSummary` (Protokół Rozdziału I z osiągnięciami).

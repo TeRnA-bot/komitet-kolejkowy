@@ -7,6 +7,11 @@ extends Control
 
 @onready var top_bar: TopStatusBar = $TopStatusBar
 @onready var chapter_lbl: Label = $MainArea/LeftCol/ChapterBox/ChapterLbl
+@onready var phone_btn: Button = $MainArea/LeftCol/CellarPropsBar/PhoneBtn
+@onready var radio_btn: Button = $MainArea/LeftCol/CellarPropsBar/RadioBtn
+@onready var clock_btn: Button = $MainArea/LeftCol/CellarPropsBar/ClockBtn
+@onready var wall_map_btn: Button = $MainArea/LeftCol/CellarPropsBar/WallMapBtn
+@onready var binder_btn: Button = $MainArea/LeftCol/CellarPropsBar/BinderBtn
 @onready var event_box: PanelContainer = $MainArea/LeftCol/EventBox
 @onready var event_title_lbl: Label = $MainArea/LeftCol/EventBox/VBox/EventTitle
 @onready var event_desc_lbl: Label = $MainArea/LeftCol/EventBox/VBox/EventDesc
@@ -28,12 +33,15 @@ extends Control
 @onready var go_hub_btn: Button = $BottomBar/HBox/GoHubBtn
 
 @onready var save_overlay: ColorRect = $SaveOverlay
+@onready var save_panel: PanelContainer = $SaveOverlay/Center/Panel
 @onready var save_slots_box: VBoxContainer = $SaveOverlay/Center/Panel/VBox/SlotsBox
 @onready var close_save_btn: Button = $SaveOverlay/Center/Panel/VBox/CloseBtn
 
 var selected_mission: MissionData = null
 var _mission_buttons: Dictionary = {}
 var _member_buttons: Dictionary = {}
+var _phone_used_today := false
+var _radio_on := false
 
 
 func _ready() -> void:
@@ -43,6 +51,14 @@ func _ready() -> void:
 
 	event_box.add_theme_stylebox_override("panel", ThemeBuilder.make_cork_panel())
 	ThemeBuilder.style_primary_action_button(go_hub_btn)
+	phone_btn.pressed.connect(_on_phone_pressed)
+	radio_btn.pressed.connect(_on_radio_pressed)
+	clock_btn.pressed.connect(_on_clock_pressed)
+	wall_map_btn.pressed.connect(func() -> void:
+		AudioManager.play_door_creak()
+		GameManager.go_to_neighborhood_hub()
+	)
+	binder_btn.pressed.connect(_open_save_overlay)
 	list_btn.pressed.connect(func() -> void: _do_action(&"print_list"))
 	thermos_btn.pressed.connect(func() -> void: _do_action(&"make_thermos"))
 	stool_btn.pressed.connect(func() -> void: _do_action(&"prep_stools"))
@@ -120,9 +136,56 @@ func _do_action(action_id: StringName) -> void:
 	_refresh()
 
 
+func _on_phone_pressed() -> void:
+	if AudioManager != null:
+		if AudioManager.has_method("play_world_sfx"):
+			AudioManager.play_world_sfx(&"env_phone", Vector2(320, 180), &"UI")
+		else:
+			AudioManager.play_click()
+	if _phone_used_today:
+		status_lbl.text = "Telefon: centrala zajęta — dzisiejszy meldunek już w zeszycie."
+		return
+	_phone_used_today = true
+	var main_m := GameState.missions.get_main_mission()
+	var ev := GameState.random_events.active_event
+	var msg := "Telefon z centrali: dziś kluczowa jest misja „%s”, a na tablicy wisi sprawa „%s”." % [
+		main_m.title if main_m != null else "osiedlowa", ev.get("title", "brak")
+	]
+	GameState.morning_notes.append(msg)
+	status_lbl.text = msg
+	_refresh()
+
+
+func _on_radio_pressed() -> void:
+	_radio_on = not _radio_on
+	if AudioManager != null:
+		if AudioManager.has_method("play_world_sfx"):
+			AudioManager.play_world_sfx(&"env_radio", Vector2(320, 180), &"UI")
+		else:
+			AudioManager.play_click()
+	if _radio_on:
+		status_lbl.text = "Radio Unitra (Program I, 1984): „Dziś %s — %s”." % [
+			GameState.weather.get_name_pl(), GameState.weather.get_effect_text()
+		]
+		radio_btn.text = "RAD: Radio [WŁ]"
+	else:
+		status_lbl.text = "Wyłączono odbiornik radiowy w piwnicy."
+		radio_btn.text = "RAD: Radio"
+
+
+func _on_clock_pressed() -> void:
+	if AudioManager != null:
+		AudioManager.play_click()
+	var gate := GameState.can_advance_day()
+	status_lbl.text = "Zegar 07:30 · Dzień %d/7 (1984): do zamknięcia dnia potrzeba min. %d akcji, zadania głównego i rozstrzygnięcia wydarzenia." % [
+		GameState.campaign.get_display_day_in_chapter(), int(gate["actions_required"])
+	]
+
+
 func _open_save_overlay() -> void:
 	AudioManager.play_click()
 	save_overlay.visible = true
+	ThemeBuilder.animate_document_open(save_panel)
 	for ch in save_slots_box.get_children():
 		save_slots_box.remove_child(ch)
 		ch.queue_free()
@@ -151,7 +214,7 @@ func _refresh() -> void:
 
 	var day_script := GameState.campaign.get_day_script()
 	var ch := GameState.campaign.get_chapter_info()
-	chapter_lbl.text = "%s  |  ROZDZIAŁ %s: %s" % [
+	chapter_lbl.text = "%s (1984)  |  ROZDZIAŁ %s: %s" % [
 		day_script.get("title", "Dzień 1").to_upper(), ch.get("roman", "I"), ch.get("title", "")
 	]
 
@@ -173,8 +236,10 @@ func _refresh() -> void:
 				assigned_names.append(mem.short_name)
 		var crew := ", ".join(assigned_names) if not assigned_names.is_empty() else "BRAK SKŁADU"
 		var prefix := "► " if selected_mission == m else "   "
-		var done_mark := "" if GameState.missions.is_available(m.id) else " [ROZLICZONA]"
-		btn.text = "%s[%s] %s (%s)%s" % [prefix, type_tag, m.title, crew, done_mark]
+		var main_tag := "★GŁÓWNE " if m.is_main else ""
+		var st := GameState.missions.get_status(m.id)
+		var done_mark := "" if st == &"available" else (" [ZAŁATWIONE ✓]" if st == &"done_success" else " [NIEZAŁATWIONE ✗]")
+		btn.text = "%s%s[%s] %s (%s)%s" % [prefix, main_tag, type_tag, m.title, crew, done_mark]
 		btn.tooltip_text = "%s\nRekomendowani: %s" % [m.briefing, ", ".join(m.recommended_members)]
 
 	if selected_mission != null:

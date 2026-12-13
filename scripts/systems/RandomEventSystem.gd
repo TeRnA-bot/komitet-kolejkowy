@@ -137,17 +137,20 @@ const EVENTS_CATALOG := {
 
 var active_event: Dictionary = {}
 var resolved_today := false
+var dismissed_today := false
 var _history: Array[StringName] = []
 
 
 func reset() -> void:
 	active_event = {}
 	resolved_today = false
+	dismissed_today = false
 	_history.clear()
 
 
 func set_event_by_id(event_id: StringName, day_number: int) -> Dictionary:
 	resolved_today = false
+	dismissed_today = false
 	if EVENTS_CATALOG.has(event_id):
 		active_event = (EVENTS_CATALOG[event_id] as Dictionary).duplicate(true)
 		active_event["day"] = day_number
@@ -159,6 +162,7 @@ func set_event_by_id(event_id: StringName, day_number: int) -> Dictionary:
 
 func roll_for_day(day_number: int, suspicion: float, rival_influence: int) -> Dictionary:
 	resolved_today = false
+	dismissed_today = false
 	var keys := EVENTS_CATALOG.keys()
 	var chosen_id: StringName = keys[(day_number - 1) % keys.size()]
 	if suspicion >= 60.0 and not _history.has(&"day6_admin_check"):
@@ -169,7 +173,17 @@ func roll_for_day(day_number: int, suspicion: float, rival_influence: int) -> Di
 
 
 func has_unresolved_event() -> bool:
-	return not active_event.is_empty() and bool(active_event.get("needs_reaction", false)) and not resolved_today
+	return not active_event.is_empty() and bool(active_event.get("needs_reaction", false)) and not resolved_today and not dismissed_today
+
+
+func get_status_text() -> String:
+	if active_event.is_empty():
+		return "BRAK"
+	if resolved_today:
+		return "ZAŁATWIONE"
+	if dismissed_today:
+		return "NIEZAŁATWIONE"
+	return "WYMAGA REAKCJI"
 
 
 func get_event_badge_text() -> String:
@@ -197,6 +211,7 @@ func to_dict() -> Dictionary:
 		"event_id": String(active_event.get("id", "")),
 		"day": int(active_event.get("day", 1)),
 		"resolved_today": resolved_today,
+		"dismissed_today": dismissed_today,
 		"history": hist,
 	}
 
@@ -213,3 +228,4 @@ func from_dict(d: Dictionary) -> void:
 	else:
 		active_event = {}
 	resolved_today = bool(d.get("resolved_today", false))
+	dismissed_today = bool(d.get("dismissed_today", false))

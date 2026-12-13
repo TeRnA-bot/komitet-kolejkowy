@@ -66,8 +66,8 @@ func _register_extended_campaign_missions() -> void:
 
 	_add_runtime_mission(&"mission_big_delivery_queue", "Wielki rzut szynki ze Stara", &"butcher_shop",
 			MissionData.MissionType.QUEUE, 5, &"", "res://data/levels/level_01_meat_delivery.tres",
-			"Ciężarówka Star 200 przywiozła największą dostawę tygodnia – nie przegap okazji!",
-			PackedStringArray(["grandma", "cousin", "kid"]), "meat", 4, 18, -10)
+			"Ciężarówka Star 200 przywiozła największą dostawę tygodnia – wielka akcja Komitetu (2 AP)!",
+			PackedStringArray(["grandma", "cousin", "kid"]), "meat", 5, 20, -12, 2)
 
 	_add_runtime_mission(&"mission_transformer_repair", "Awaria zasilania pawilonu", &"repair_point",
 			MissionData.MissionType.REPAIR, 5, &"elevator", "",
@@ -112,7 +112,7 @@ func _register_extended_campaign_missions() -> void:
 
 func _add_runtime_mission(id: StringName, title: String, loc: StringName, mtype: MissionData.MissionType,
 		min_day: int, sub_scenario: StringName, level_path: String, summary: String,
-		recs: PackedStringArray, reward_key: String, reward_amt: int, r_trust: int, p_trust: int) -> void:
+		recs: PackedStringArray, reward_key: String, reward_amt: int, r_trust: int, p_trust: int, ap_cost: int = 1) -> void:
 	if find_by_id(id) != null:
 		return
 	var m := MissionData.new()
@@ -121,6 +121,7 @@ func _add_runtime_mission(id: StringName, title: String, loc: StringName, mtype:
 	m.location_id = loc
 	m.type = mtype
 	m.min_day = min_day
+	m.action_cost = ap_cost
 	m.summary = summary
 	m.briefing = summary
 	m.recommended_members = recs
@@ -157,11 +158,12 @@ func prepare_day(mission_ids: Array, progression: MemberProgressionSystem) -> vo
 	today_log.clear()
 	active_mission = null
 
-	for mid_raw in mission_ids:
-		var mid := StringName(mid_raw)
+	for idx in range(mission_ids.size()):
+		var mid := StringName(mission_ids[idx])
 		var m := find_by_id(mid)
 		if m == null:
 			continue
+		m.is_main = (idx == 0)
 		today_missions.append(m)
 		mission_status[m.id] = &"available"
 		assigned_members[m.id] = []
@@ -261,6 +263,33 @@ func count_completed_today() -> int:
 	return count
 
 
+func get_main_mission() -> MissionData:
+	for m in today_missions:
+		if m.is_main:
+			return m
+	return today_missions[0] if not today_missions.is_empty() else null
+
+
+func is_main_mission_resolved() -> bool:
+	var main_m := get_main_mission()
+	if main_m == null:
+		return true
+	return get_status(main_m.id) != &"available"
+
+
+func get_optional_progress() -> Vector2i:
+	var done := 0
+	var total := 0
+	var main_m := get_main_mission()
+	for m in today_missions:
+		if main_m != null and m.id == main_m.id:
+			continue
+		total += 1
+		if get_status(m.id) != &"available":
+			done += 1
+	return Vector2i(done, total)
+
+
 func has_active_delivery_at(loc_id: StringName) -> bool:
 	for m in today_missions:
 		if m.location_id == loc_id and m.type == MissionData.MissionType.QUEUE and is_available(m.id):
@@ -296,9 +325,11 @@ func from_dict(d: Dictionary) -> void:
 	mission_status.clear()
 	assigned_members.clear()
 	active_mission = null
-	for raw_id in d.get("today_ids", []):
+	for idx in range(d.get("today_ids", []).size()):
+		var raw_id = d["today_ids"][idx]
 		var m := find_by_id(StringName(String(raw_id)))
 		if m != null:
+			m.is_main = (idx == 0)
 			today_missions.append(m)
 	var st_map: Dictionary = d.get("mission_status", {})
 	for k in st_map:

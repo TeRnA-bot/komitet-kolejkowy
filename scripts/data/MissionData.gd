@@ -11,6 +11,7 @@ enum MissionType { QUEUE, REPAIR, CONFLICT }
 @export var chapter: int = 1
 @export var min_day: int = 1
 @export var action_cost: int = 1
+@export var is_main: bool = false
 @export_multiline var summary: String = ""
 @export_multiline var briefing: String = ""
 @export var recommended_members: PackedStringArray = PackedStringArray()

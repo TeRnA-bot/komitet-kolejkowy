@@ -18,6 +18,17 @@ extends PanelContainer
 @onready var menu_btn: Button = $HBox/MenuBtn
 
 var phase_title := "DZ.1 · RANO"
+var _last_vals := {"meat": -1, "flour": -1, "parts": -1, "mat": -1}
+
+
+func _pulse_if_changed(key: String, new_val: int, lbl: Label) -> void:
+	var prev: int = int(_last_vals.get(key, -1))
+	_last_vals[key] = new_val
+	if prev >= 0 and prev != new_val and lbl.is_inside_tree():
+		var col := Palette.PATIENCE_HIGH if new_val > prev else Palette.PRL_RED
+		lbl.modulate = col
+		var tw := create_tween()
+		tw.tween_property(lbl, "modulate", Color.WHITE, 0.45)
 
 
 func _ready() -> void:
@@ -79,6 +90,10 @@ func refresh() -> void:
 	flour_lbl.text = "%d" % GameState.resources.goods_flour
 	parts_lbl.text = "%d" % GameState.resources.parts
 	mat_lbl.text = "%d" % GameState.resources.materials
+	_pulse_if_changed("meat", GameState.resources.goods_meat, meat_lbl)
+	_pulse_if_changed("flour", GameState.resources.goods_flour, flour_lbl)
+	_pulse_if_changed("parts", GameState.resources.parts, parts_lbl)
+	_pulse_if_changed("mat", GameState.resources.materials, mat_lbl)
 
 	var w_tex := load(GameState.weather.get_icon_path()) as Texture2D
 	if w_tex != null:

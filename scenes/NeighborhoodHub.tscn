@@ -1,9 +1,11 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/controllers/NeighborhoodController.gd" id="1_ctrl"]
 [ext_resource type="Texture2D" path="res://assets/backgrounds/bg_neighborhood_map.png" id="2_map"]
 [ext_resource type="Script" path="res://scripts/world/AmbientNPCSystem.gd" id="3_npc"]
 [ext_resource type="Script" path="res://scripts/world/TrafficSystem.gd" id="4_traffic"]
+[ext_resource type="Script" path="res://scripts/world/AmbientVignetteSystem.gd" id="11_vignettes"]
+[ext_resource type="Script" path="res://scripts/world/DebugPathsOverlay.gd" id="12_debug"]
 [ext_resource type="Script" path="res://scripts/world/LocationAnimationController.gd" id="5_locanim"]
 [ext_resource type="Script" path="res://scripts/world/WeatherOverlay.gd" id="6_weather"]
 [ext_resource type="PackedScene" path="res://scenes/ui/TopStatusBar.tscn" id="7_top"]
@@ -28,11 +30,25 @@ texture = ExtResource("2_map")
 expand_mode = 1
 stretch_mode = 0
 
-[node name="AmbientNPCs" type="Node2D" parent="MapWorld"]
+[node name="YSortWorld" type="Node2D" parent="MapWorld"]
+y_sort_enabled = true
+
+[node name="AmbientNPCs" type="Node2D" parent="MapWorld/YSortWorld"]
+y_sort_enabled = true
 script = ExtResource("3_npc")
 
-[node name="Traffic" type="Node2D" parent="MapWorld"]
+[node name="Traffic" type="Node2D" parent="MapWorld/YSortWorld"]
+y_sort_enabled = true
 script = ExtResource("4_traffic")
+
+[node name="AmbientVignettes" type="Node2D" parent="MapWorld/YSortWorld"]
+y_sort_enabled = true
+script = ExtResource("11_vignettes")
+
+[node name="DebugPathsOverlay" type="Node2D" parent="MapWorld"]
+visible = false
+z_index = 25
+script = ExtResource("12_debug")
 
 [node name="EffectsLayer" type="CanvasLayer" parent="."]
 layer = 1
@@ -69,32 +85,77 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
+[node name="HoverTooltip" type="PanelContainer" parent="UILayer/UIRoot"]
+visible = false
+layout_mode = 0
+offset_right = 152.0
+offset_bottom = 34.0
+mouse_filter = 2
+
+[node name="VBox" type="VBoxContainer" parent="UILayer/UIRoot/HoverTooltip"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 1
+
+[node name="NameLbl" type="Label" parent="UILayer/UIRoot/HoverTooltip/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.11, 0.12, 0.11, 1)
+theme_override_font_sizes/font_size = 7
+text = "LOKACJA"
+
+[node name="InfoLbl" type="Label" parent="UILayer/UIRoot/HoverTooltip/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.28, 0.30, 0.27, 1)
+theme_override_font_sizes/font_size = 6
+text = "Status..."
+
 [node name="TopStatusBar" parent="UILayer/UIRoot" instance=ExtResource("7_top")]
 layout_mode = 1
 
-[node name="EventCard" type="PanelContainer" parent="UILayer/UIRoot"]
-visible = false
+[node name="DayProgressCard" type="PanelContainer" parent="UILayer/UIRoot"]
 layout_mode = 1
-offset_left = 6.0
-offset_top = 30.0
-offset_right = 232.0
-offset_bottom = 70.0
+offset_left = 4.0
+offset_top = 28.0
+offset_right = 186.0
+offset_bottom = 104.0
 
-[node name="VBox" type="VBoxContainer" parent="UILayer/UIRoot/EventCard"]
+[node name="VBox" type="VBoxContainer" parent="UILayer/UIRoot/DayProgressCard"]
 layout_mode = 2
-theme_override_constants/separation = 2
+theme_override_constants/separation = 1
 
-[node name="TitleLbl" type="Label" parent="UILayer/UIRoot/EventCard/VBox"]
+[node name="DayHeader" type="Label" parent="UILayer/UIRoot/DayProgressCard/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.941176, 0.568627, 0.490196, 1)
+theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
 theme_override_font_sizes/font_size = 7
-text = "WYDARZENIE DNIA"
+text = "DZIEŃ 1/7 · ROK 1984"
+
+[node name="ApProgressLbl" type="Label" parent="UILayer/UIRoot/DayProgressCard/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 7
+text = "Wykorzystane punkty akcji: 0/3"
+
+[node name="MainMissionLbl" type="Label" parent="UILayer/UIRoot/DayProgressCard/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 7
+text = "Zadanie główne: DO WYKONANIA"
 text_overrun_behavior = 3
 
-[node name="GoEventBtn" type="Button" parent="UILayer/UIRoot/EventCard/VBox"]
+[node name="EventStatusLbl" type="Label" parent="UILayer/UIRoot/DayProgressCard/VBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 7
-text = "Przejdź do lokacji >>"
+text = "Wydarzenie dnia: WYMAGA REAKCJI"
+text_overrun_behavior = 3
+
+[node name="OptMissionsLbl" type="Label" parent="UILayer/UIRoot/DayProgressCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.811765, 0.776471, 0.678431, 1)
+theme_override_font_sizes/font_size = 6
+text = "Misje opcjonalne: 0/2"
+
+[node name="GoEventBtn" type="Button" parent="UILayer/UIRoot/DayProgressCard/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 6
+text = "Idź do wydarzenia >>"
 
 [node name="ToastPanel" type="PanelContainer" parent="UILayer/UIRoot"]
 visible = false
@@ -102,18 +163,20 @@ layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -210.0
+offset_left = -216.0
 offset_top = 30.0
-offset_right = 210.0
-offset_bottom = 50.0
+offset_right = 216.0
+offset_bottom = 52.0
 grow_horizontal = 2
+mouse_filter = 2
 
 [node name="Label" type="Label" parent="UILayer/UIRoot/ToastPanel"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
-theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.12, 0.13, 0.12, 1)
+theme_override_font_sizes/font_size = 7
 text = "Komunikat"
 horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="BottomBar" type="PanelContainer" parent="UILayer/UIRoot"]
 layout_mode = 1
@@ -138,14 +201,14 @@ theme_override_constants/separation = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
 theme_override_font_sizes/font_size = 8
-text = "AKCJE DNIA: 3 / 3  ·  Misje: 0/3"
+text = "WYKORZYSTANE PUNKTY AKCJI: 0/3 (min. 2)"
 text_overrun_behavior = 3
 
 [node name="RivalLbl" type="Label" parent="UILayer/UIRoot/BottomBar/HBox/StatsCol"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.811765, 0.776471, 0.678431, 1)
 theme_override_font_sizes/font_size = 7
-text = "Blok 16 (Rywal): 25%"
+text = "Blok 16 (Rywal): 25% · [F3] Debug ścieżek"
 text_overrun_behavior = 3
 
 [node name="CommitteeBtn" type="Button" parent="UILayer/UIRoot/BottomBar/HBox"]
@@ -168,7 +231,7 @@ text = "Zapisz"
 icon = ExtResource("10_save")
 
 [node name="EndDayBtn" type="Button" parent="UILayer/UIRoot/BottomBar/HBox"]
-custom_minimum_size = Vector2(118, 28)
+custom_minimum_size = Vector2(124, 28)
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
 text = "ZAKOŃCZ DZIEŃ >>"
@@ -192,12 +255,12 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="UILayer/UIRoot/LocationOverlay/Center"]
-custom_minimum_size = Vector2(430, 0)
+custom_minimum_size = Vector2(448, 0)
 layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="UILayer/UIRoot/LocationOverlay/Center/Panel"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 5
 
 [node name="Header" type="HBoxContainer" parent="UILayer/UIRoot/LocationOverlay/Center/Panel/VBox"]
 layout_mode = 2

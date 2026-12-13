@@ -92,8 +92,10 @@ var day_number: int = 1
 var current_chapter: int = 1
 var completed_missions_total: int = 0
 var failed_missions_total: int = 0
+var dismissed_events_total: int = 0
 var chapter_1_completed: bool = false
 var chapter_1_summary_shown: bool = false
+var failure_consequences: Array[String] = []
 
 
 func reset() -> void:
@@ -101,8 +103,25 @@ func reset() -> void:
 	current_chapter = 1
 	completed_missions_total = 0
 	failed_missions_total = 0
+	dismissed_events_total = 0
 	chapter_1_completed = false
 	chapter_1_summary_shown = false
+	failure_consequences.clear()
+
+
+func record_failure_consequence(note: String) -> void:
+	if note != "" and not failure_consequences.has(note):
+		failure_consequences.append(note)
+
+
+func get_display_day_in_chapter() -> int:
+	if current_chapter == 1:
+		return clampi(day_number, 1, CHAPTER_1_DAYS)
+	return day_number
+
+
+func is_chapter_1_final_day() -> bool:
+	return current_chapter == 1 and day_number >= CHAPTER_1_DAYS
 
 
 func get_day_script(day_num: int = -1) -> Dictionary:
@@ -117,7 +136,24 @@ func get_day_script(day_num: int = -1) -> Dictionary:
 
 
 func should_show_chapter_1_summary() -> bool:
-	return day_number == CHAPTER_1_DAYS and not chapter_1_summary_shown
+	return day_number >= CHAPTER_1_DAYS and not chapter_1_summary_shown
+
+
+func evaluate_achievements(resident_trust: int, rival_influence: int, suspicion: float, upgrades_count: int) -> Array[String]:
+	var out: Array[String] = []
+	if failed_missions_total == 0 and completed_missions_total >= 5:
+		out.append("BEZ SKAZY — zero nieudanych misji przez cały tydzień")
+	if resident_trust >= 75:
+		out.append("ZAUFANY KOMITET — poparcie mieszkańców przekroczyło 75%")
+	if rival_influence <= 30:
+		out.append("LIDER DZIELNICY — zdominowano konkurencję z Bloku 16")
+	if suspicion <= 35.0:
+		out.append("CICHOCIEMNA PIWNICA — utrzymano niskie Podejrzenia (≤35)")
+	if upgrades_count >= 2:
+		out.append("GOSPODARNE OSIEDLE — zrealizowano co najmniej 2 ulepszenia")
+	if out.is_empty():
+		out.append("PIERWSZY TYDZIEŃ PRZETRWANY — Komitet Bloku 14 utrzymał działalność")
+	return out
 
 
 func mark_chapter_1_completed() -> void:
@@ -152,8 +188,10 @@ func to_dict() -> Dictionary:
 		"current_chapter": current_chapter,
 		"completed_missions_total": completed_missions_total,
 		"failed_missions_total": failed_missions_total,
+		"dismissed_events_total": dismissed_events_total,
 		"chapter_1_completed": chapter_1_completed,
 		"chapter_1_summary_shown": chapter_1_summary_shown,
+		"failure_consequences": failure_consequences.duplicate(),
 	}
 
 
@@ -162,5 +200,9 @@ func from_dict(d: Dictionary) -> void:
 	current_chapter = clampi(int(d.get("current_chapter", 1)), 1, CHAPTERS.size())
 	completed_missions_total = maxi(0, int(d.get("completed_missions_total", 0)))
 	failed_missions_total = maxi(0, int(d.get("failed_missions_total", 0)))
+	dismissed_events_total = maxi(0, int(d.get("dismissed_events_total", 0)))
 	chapter_1_completed = bool(d.get("chapter_1_completed", false))
 	chapter_1_summary_shown = bool(d.get("chapter_1_summary_shown", false))
+	failure_consequences.clear()
+	for fc in d.get("failure_consequences", []):
+		failure_consequences.append(String(fc))

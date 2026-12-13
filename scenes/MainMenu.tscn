@@ -65,7 +65,7 @@ layout_mode = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.858824, 0.301961, 0.258824, 1)
 theme_override_font_sizes/font_size = 7
-text = "WERSJA 0.2"
+text = "WERSJA 0.3"
 
 [node name="Banner" type="ColorRect" parent="Center/Panel/VBox"]
 custom_minimum_size = Vector2(0, 34)
@@ -92,7 +92,7 @@ vertical_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
 theme_override_font_sizes/font_size = 8
-text = "TABLICA INFORMACYJNA · ŻYJĄCE OSIEDLE (PRL LATA 70./80.)"
+text = "TABLICA INFORMACYJNA · REALISTYCZNE OSIEDLE · ROK 1984"
 horizontal_alignment = 1
 
 [node name="NewGameBtn" type="Button" parent="Center/Panel/VBox"]
@@ -187,67 +187,53 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="OptionsOverlay/Center"]
-custom_minimum_size = Vector2(280, 0)
+custom_minimum_size = Vector2(360, 0)
 layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="OptionsOverlay/Center/Panel"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 4
 
 [node name="Title" type="Label" parent="OptionsOverlay/Center/Panel/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
-theme_override_font_sizes/font_size = 11
-text = "USTAWIENIA TECHNICZNE"
+theme_override_font_sizes/font_size = 10
+text = "USTAWIENIA TECHNICZNE I MIKSER AUDIO (7 GRUP)"
 horizontal_alignment = 1
 
-[node name="FullscreenCheck" type="CheckBox" parent="OptionsOverlay/Center/Panel/VBox"]
+[node name="TopChecks" type="HBoxContainer" parent="OptionsOverlay/Center/Panel/VBox"]
 layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="FullscreenCheck" type="CheckBox" parent="OptionsOverlay/Center/Panel/VBox/TopChecks"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 8
 text = "Pełny ekran"
 
-[node name="MusicRow" type="HBoxContainer" parent="OptionsOverlay/Center/Panel/VBox"]
-layout_mode = 2
-
-[node name="Label" type="Label" parent="OptionsOverlay/Center/Panel/VBox/MusicRow"]
-custom_minimum_size = Vector2(96, 0)
-layout_mode = 2
-theme_override_font_sizes/font_size = 8
-text = "Otoczenie / Muzyka:"
-
-[node name="MusicSlider" type="HSlider" parent="OptionsOverlay/Center/Panel/VBox/MusicRow"]
+[node name="DebugPathsCheck" type="CheckBox" parent="OptionsOverlay/Center/Panel/VBox/TopChecks"]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 4
-value = 65.0
+theme_override_font_sizes/font_size = 8
+text = "Debug ścieżek [F3]"
 
-[node name="MusicValue" type="Label" parent="OptionsOverlay/Center/Panel/VBox/MusicRow"]
-custom_minimum_size = Vector2(30, 0)
+[node name="TrafficRow" type="HBoxContainer" parent="OptionsOverlay/Center/Panel/VBox"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="OptionsOverlay/Center/Panel/VBox/TrafficRow"]
+custom_minimum_size = Vector2(126, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
-text = "65%"
-horizontal_alignment = 2
+text = "Ruch uliczny (1984):"
 
-[node name="SfxRow" type="HBoxContainer" parent="OptionsOverlay/Center/Panel/VBox"]
-layout_mode = 2
-
-[node name="Label" type="Label" parent="OptionsOverlay/Center/Panel/VBox/SfxRow"]
-custom_minimum_size = Vector2(96, 0)
-layout_mode = 2
-theme_override_font_sizes/font_size = 8
-text = "Efekty (SFX):"
-
-[node name="SfxSlider" type="HSlider" parent="OptionsOverlay/Center/Panel/VBox/SfxRow"]
+[node name="TrafficOption" type="OptionButton" parent="OptionsOverlay/Center/Panel/VBox/TrafficRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 4
-value = 80.0
-
-[node name="SfxValue" type="Label" parent="OptionsOverlay/Center/Panel/VBox/SfxRow"]
-custom_minimum_size = Vector2(30, 0)
-layout_mode = 2
 theme_override_font_sizes/font_size = 8
-text = "80%"
-horizontal_alignment = 2
+
+[node name="BusSlidersBox" type="VBoxContainer" parent="OptionsOverlay/Center/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 2
 
 [node name="CloseBtn" type="Button" parent="OptionsOverlay/Center/Panel/VBox"]
 layout_mode = 2

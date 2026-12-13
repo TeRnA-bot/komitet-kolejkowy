@@ -12,6 +12,8 @@ signal alarm_triggered
 signal weather_or_time_changed
 
 const MAX_SUSPICION := 100.0
+const MIN_ACTIONS_PER_DAY := 2
+const CANON_YEAR := 1984
 const DEFAULT_LEVEL := "res://data/levels/level_01_meat_delivery.tres"
 const SETTINGS_PATH := "user://settings.cfg"
 
@@ -52,6 +54,7 @@ var morning_ap: int = 3
 var morning_ap_max: int = 3
 var day_ap: int = 3
 var day_ap_max: int = 3
+var actions_spent_today: int = 0
 var visited_side_actions: Array[StringName] = []
 var morning_notes: Array[String] = []
 var evening_report: Dictionary = {}
@@ -70,6 +73,15 @@ var settings := {
 	"fullscreen": false,
 	"music_volume": 0.65,
 	"sfx_volume": 0.80,
+	"bus_master": 0.90,
+	"bus_ambience": 0.72,
+	"bus_vehicles": 0.78,
+	"bus_npc": 0.75,
+	"bus_sfx": 0.80,
+	"bus_ui": 0.80,
+	"bus_music": 0.55,
+	"traffic_density": 1,
+	"debug_paths": false,
 }
 
 var _phase_snapshot: Dictionary = {}
@@ -188,6 +200,7 @@ func _prepare_current_day() -> void:
 	morning_ap = morning_ap_max
 	day_ap_max = 3 + bonus_day
 	day_ap = day_ap_max
+	actions_spent_today = 0
 	scouted = false
 	visited_side_actions.clear()
 	morning_notes.clear()
@@ -222,7 +235,10 @@ func begin_phase(phase: StringName) -> void:
 	current_phase = phase
 	time_of_day.sync_with_cycle(phase, day_ap, day_ap_max)
 	if AudioManager != null:
-		AudioManager.set_ambient_for_weather(weather.is_rainy())
+		if AudioManager.has_method("set_environment_audio"):
+			AudioManager.set_environment_audio(weather.current_weather, time_of_day.current_period, phase)
+		else:
+			AudioManager.set_ambient_for_weather(weather.is_rainy())
 	_phase_snapshot = {
 		"suspicion": suspicion,
 		"thermoses": thermoses,
@@ -351,6 +367,7 @@ func complete_active_mission(victory: bool, summary: String, details: Dictionary
 	if mission != null:
 		if campaign_mode:
 			day_ap = maxi(0, day_ap - mission.action_cost)
+			actions_spent_today += mission.action_cost
 			time_of_day.sync_with_cycle(&"hub", day_ap, day_ap_max)
 
 		var assigned := missions.get_assigned(mission.id)
@@ -371,6 +388,7 @@ func complete_active_mission(victory: bool, summary: String, details: Dictionary
 				goods_note += "+1 Część (Sąsiad Poz.3) "
 		else:
 			campaign.failed_missions_total += 1
+			campaign.record_failure_consequence("Dzień %d: niepowodzenie w misji „%s”." % [campaign.day_number, mission.title])
 
 		relationships.change_resident_trust(trust_delta)
 		relationships.change_rival_influence(rival_delta)
@@ -448,6 +466,7 @@ func resolve_random_event() -> Dictionary:
 			return {"ok": false, "message": "Za mało zasobu: %s (potrzeba %d)." % [resources.label_of(cost_key), cost_amt]}
 		resources.add(cost_key, -cost_amt)
 	day_ap -= 1
+	actions_spent_today += 1
 	time_of_day.sync_with_cycle(&"hub", day_ap, day_ap_max)
 	random_events.resolved_today = true
 
@@ -478,6 +497,7 @@ func perform_location_side_action(loc_id: StringName) -> Dictionary:
 	if day_ap < 1:
 		return {"ok": false, "message": "Brak Punktów Dnia – wróć do piwnicy na rozliczenie wieczorne."}
 	day_ap -= 1
+	actions_spent_today += 1
 	time_of_day.sync_with_cycle(&"hub", day_ap, day_ap_max)
 	visited_side_actions.append(loc_id)
 	var msg := ""
@@ -596,6 +616,92 @@ func get_repair_extra_attempts() -> int:
 	return extra
 
 
+# --- Obowiązkowy postęp dnia i rozliczanie bez softlocku (v0.3) --------------
+
+func get_actions_spent() -> int:
+	return maxi(actions_spent_today, maxi(0, day_ap_max - day_ap))
+
+
+## Jedna nadrzędna bramka przejścia do wieczornego rozliczenia i kolejnego dnia.
+## Wszystkie przyciski i wywołania GameManager korzystają wyłącznie z tej funkcji.
+func can_advance_day() -> Dictionary:
+	var reasons: Array[String] = []
+	var spent := get_actions_spent()
+	var main_ok := missions.is_main_mission_resolved()
+	var event_ok := not random_events.has_unresolved_event()
+	var no_active := missions.active_mission == null
+
+	if not no_active:
+		reasons.append("Trwa aktywna misja („%s”) – zakończ ją przed zamknięciem dnia." % missions.active_mission.title)
+	if spent < MIN_ACTIONS_PER_DAY and day_ap > 0:
+		reasons.append("Wykorzystaj minimum %d punkty akcji (obecnie: %d/%d)." % [MIN_ACTIONS_PER_DAY, spent, day_ap_max])
+	if not main_ok:
+		var main_m := missions.get_main_mission()
+		var mtitle := main_m.title if main_m != null else "Zadanie główne"
+		reasons.append("Rozlicz zadanie główne dnia: „%s” (lub zamknij je jako porażkę)." % mtitle)
+	if not event_ok:
+		var etitle := String(random_events.active_event.get("title", "Wydarzenie dnia"))
+		reasons.append("Rozstrzygnij obowiązkowe wydarzenie dnia: „%s”." % etitle)
+
+	return {
+		"ok": reasons.is_empty(),
+		"reasons": reasons,
+		"actions_spent": spent,
+		"actions_required": MIN_ACTIONS_PER_DAY,
+		"actions_max": day_ap_max,
+		"main_resolved": main_ok,
+		"event_resolved": event_ok,
+		"no_active_mission": no_active,
+	}
+
+
+## Jawne zamknięcie zadania jako porażki (zapobiega softlockowi, nakłada konsekwencje).
+func forfeit_mission(mission: MissionData) -> Dictionary:
+	if mission == null or not missions.is_available(mission.id):
+		return {"ok": false, "message": "Ta misja jest już rozliczona."}
+	var assigned := missions.get_assigned(mission.id)
+	for mid in assigned:
+		progression.release_assignment(mid)
+	var t_pen := mini(-6, mission.penalty_trust)
+	var r_pen := 8
+	relationships.change_resident_trust(t_pen)
+	relationships.change_rival_influence(r_pen)
+	campaign.failed_missions_total += 1
+	var note := "Dzień %d: odstąpiono od misji „%s” (Zaufanie %d, Rywal +%d)." % [campaign.day_number, mission.title, t_pen, r_pen]
+	campaign.record_failure_consequence(note)
+	missions.record_result(mission, false, "NIEZAŁATWIONE — odstąpiono od zadania (Zaufanie %d, Rywal +%d)." % [t_pen, r_pen], {"forfeited": true})
+	trust_changed.emit(relationships.resident_trust)
+	state_changed.emit()
+	return {"ok": true, "message": "Zamknięto misję „%s” jako NIEZAŁATWIONE (Zaufanie %d, Rywal +%d)." % [mission.title, t_pen, r_pen]}
+
+
+## Jawne zamknięcie obowiązkowego wydarzenia dnia bez realizacji (z natychmiastową karą).
+func dismiss_random_event() -> Dictionary:
+	if not random_events.has_unresolved_event():
+		return {"ok": false, "message": "Brak otwartego wydarzenia do zamknięcia."}
+	var ev := random_events.active_event
+	var t_pen: int = int(ev.get("ignore_trust", -6))
+	var r_pen: int = int(ev.get("ignore_rival", 6))
+	var s_pen: float = float(ev.get("ignore_suspicion", 0.0))
+	relationships.change_resident_trust(t_pen)
+	relationships.change_rival_influence(r_pen)
+	if s_pen != 0.0:
+		add_suspicion(s_pen, "Nierozwiązane wydarzenie dnia")
+	random_events.dismissed_today = true
+	campaign.dismissed_events_total += 1
+	var ignore_txt: String = ev.get("ignore_text", "Zrezygnowano z reakcji na wydarzenie dnia.")
+	campaign.record_failure_consequence("Dzień %d: %s" % [campaign.day_number, ignore_txt])
+	missions.today_log.append({
+		"title": ev.get("title", "Wydarzenie"),
+		"victory": false,
+		"summary": "NIEZAŁATWIONE — " + ignore_txt,
+		"details": {"dismissed": true},
+	})
+	trust_changed.emit(relationships.resident_trust)
+	state_changed.emit()
+	return {"ok": true, "message": "Zamknięto wydarzenie z konsekwencjami: " + ignore_txt}
+
+
 # --- Wieczorne rozliczenie i kolejny dzień -----------------------------------
 
 func build_evening_summary() -> Dictionary:
@@ -681,6 +787,7 @@ func serialize_campaign() -> Dictionary:
 		"morning_ap_max": morning_ap_max,
 		"day_ap": day_ap,
 		"day_ap_max": day_ap_max,
+		"actions_spent_today": actions_spent_today,
 		"suspicion": suspicion,
 		"thermoses": thermoses,
 		"stools": stools,
@@ -722,6 +829,7 @@ func deserialize_campaign(d: Dictionary) -> bool:
 	morning_ap_max = maxi(1, int(d.get("morning_ap_max", 3)))
 	day_ap = maxi(0, int(d.get("day_ap", 3)))
 	day_ap_max = maxi(1, int(d.get("day_ap_max", 3)))
+	actions_spent_today = maxi(0, int(d.get("actions_spent_today", maxi(0, day_ap_max - day_ap))))
 	suspicion = clampf(float(d.get("suspicion", 15.0)), 0.0, MAX_SUSPICION)
 	thermoses = maxi(0, int(d.get("thermoses", 2)))
 	stools = maxi(0, int(d.get("stools", 1)))
@@ -816,14 +924,39 @@ func set_fullscreen(enabled: bool) -> void:
 
 func set_music_volume(value: float) -> void:
 	settings["music_volume"] = clampf(value, 0.0, 1.0)
+	settings["bus_music"] = settings["music_volume"]
 	apply_settings()
 	save_settings()
 
 
 func set_sfx_volume(value: float) -> void:
 	settings["sfx_volume"] = clampf(value, 0.0, 1.0)
+	settings["bus_sfx"] = settings["sfx_volume"]
 	apply_settings()
 	save_settings()
+
+
+func set_bus_volume(bus_key: String, value: float) -> void:
+	var v := clampf(value, 0.0, 1.0)
+	settings[bus_key] = v
+	if bus_key == "bus_music":
+		settings["music_volume"] = v
+	elif bus_key == "bus_sfx":
+		settings["sfx_volume"] = v
+	apply_settings()
+	save_settings()
+
+
+func set_traffic_density(level_idx: int) -> void:
+	settings["traffic_density"] = clampi(level_idx, 0, 2)
+	save_settings()
+	state_changed.emit()
+
+
+func set_debug_paths(enabled: bool) -> void:
+	settings["debug_paths"] = enabled
+	save_settings()
+	state_changed.emit()
 
 
 ## Zachowane dla kompatybilności wstecznej.
@@ -835,7 +968,10 @@ func apply_settings() -> void:
 	var m_vol: float = float(settings.get("music_volume", 0.65))
 	var s_vol: float = float(settings.get("sfx_volume", 0.80))
 	if AudioManager != null:
-		AudioManager.set_volumes(m_vol, s_vol)
+		if AudioManager.has_method("apply_bus_settings"):
+			AudioManager.apply_bus_settings(settings)
+		else:
+			AudioManager.set_volumes(m_vol, s_vol)
 	if DisplayServer.get_name() == "headless":
 		return
 	var fullscreen: bool = bool(settings.get("fullscreen", false))

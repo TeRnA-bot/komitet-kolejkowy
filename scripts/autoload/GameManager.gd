@@ -99,7 +99,11 @@ func launch_mission(mission: MissionData) -> bool:
 	return true
 
 
-func go_to_evening_summary() -> void:
+func go_to_evening_summary(force: bool = false) -> bool:
+	if GameState.campaign_mode and not force:
+		var gate := GameState.can_advance_day()
+		if not bool(gate.get("ok", false)):
+			return false
 	if AudioManager != null:
 		AudioManager.play_door_creak()
 	GameState.build_evening_summary()
@@ -108,6 +112,7 @@ func go_to_evening_summary() -> void:
 	if GameState.campaign_mode:
 		SaveSystem.autosave()
 	_change_scene(SCENE_EVENING)
+	return true
 
 
 func start_next_day() -> void:

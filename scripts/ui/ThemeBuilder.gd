@@ -139,10 +139,11 @@ static func make_industrial_panel() -> StyleBoxFlat:
 
 
 ## Styl czerwonej pieczątki urzędowej na formularzu.
-static func style_stamp_panel(panel: PanelContainer) -> void:
+static func style_stamp_panel(panel: PanelContainer, ok_green: bool = false) -> void:
+	var col := Palette.PATIENCE_HIGH if ok_green else Palette.STAMP_RED
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(Palette.STAMP_RED, 0.14)
-	sb.border_color = Palette.STAMP_RED
+	sb.bg_color = Color(col, 0.16)
+	sb.border_color = col
 	sb.set_border_width_all(2)
 	sb.content_margin_left = 5
 	sb.content_margin_right = 5
@@ -150,6 +151,48 @@ static func style_stamp_panel(panel: PanelContainer) -> void:
 	sb.content_margin_bottom = 1
 	sb.anti_aliasing = false
 	panel.add_theme_stylebox_override("panel", sb)
+
+
+## Animacja przybicia pieczątki na dokumencie (skalowanie + lekkie uderzenie).
+static func animate_stamp(node: Control) -> void:
+	if node == null or not node.is_inside_tree():
+		return
+	node.pivot_offset = node.size * 0.5
+	node.scale = Vector2(1.45, 1.45)
+	node.modulate.a = 0.0
+	var tw := node.create_tween().set_parallel(true)
+	tw.tween_property(node, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(node, "modulate:a", 1.0, 0.14)
+
+
+## Animacja płynnego rozwijania teczki / dokumentu UI.
+static func animate_document_open(panel: Control) -> void:
+	if panel == null or not panel.is_inside_tree():
+		return
+	panel.pivot_offset = panel.size * 0.5
+	panel.scale = Vector2(0.94, 0.88)
+	panel.modulate.a = 0.0
+	var tw := panel.create_tween().set_parallel(true)
+	tw.tween_property(panel, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(panel, "modulate:a", 1.0, 0.14)
+
+
+## Lekka ikonowa odznaka pinu na mapie osiedla (nie zasłania budynków!).
+static func make_map_pin_style(bg: Color, border: Color) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(1)
+	sb.border_width_bottom = 2
+	sb.border_width_right = 2
+	sb.shadow_color = Color(0.05, 0.06, 0.06, 0.72)
+	sb.shadow_size = 1
+	sb.content_margin_left = 1
+	sb.content_margin_right = 1
+	sb.content_margin_top = 0
+	sb.content_margin_bottom = 0
+	sb.anti_aliasing = false
+	return sb
 
 
 ## Styl głównego przycisku akcji (oliwkowo-zielona tablica przełącznikowa PRL).

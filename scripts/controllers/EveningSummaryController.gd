@@ -40,6 +40,7 @@ func _ready() -> void:
 	next_day_btn.pressed.connect(func() -> void: GameManager.start_next_day())
 
 	_refresh()
+	ThemeBuilder.animate_stamp(stamp_panel)
 
 
 func _switch_tab(tab: StringName) -> void:
@@ -80,7 +81,8 @@ func _refresh() -> void:
 		for item in log_entries:
 			var ok := bool(item.get("victory", true))
 			var col := "#2b5e24" if ok else "#8c261f"
-			lines.append("[color=%s]• [b]%s:[/b] %s[/color]" % [col, item.get("title", ""), item.get("summary", "")])
+			var badge := "[ZAŁATWIONE]" if ok else "[NIEZAŁATWIONE]"
+			lines.append("[color=%s]• [b]%s %s:[/b] %s[/color]" % [col, badge, item.get("title", ""), item.get("summary", "")])
 
 	for note in report.get("notes", []):
 		lines.append("[color=#8c261f]• UWAGA: %s[/color]" % note)
@@ -168,6 +170,7 @@ func _on_barter_pressed(offer: Dictionary) -> void:
 	var res := GameState.execute_barter(offer)
 	status_lbl.text = res.get("message", "")
 	_refresh()
+	ThemeBuilder.animate_stamp(stamp_panel)
 
 
 func _on_upgrade_pressed(u: UpgradeData) -> void:
@@ -175,6 +178,7 @@ func _on_upgrade_pressed(u: UpgradeData) -> void:
 	var res := GameState.buy_upgrade(u)
 	status_lbl.text = res.get("message", "")
 	_refresh()
+	ThemeBuilder.animate_stamp(stamp_panel)
 
 
 func _format_dict(d: Dictionary) -> String:
