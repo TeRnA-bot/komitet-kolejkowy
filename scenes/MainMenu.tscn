@@ -65,7 +65,7 @@ layout_mode = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.858824, 0.301961, 0.258824, 1)
 theme_override_font_sizes/font_size = 7
-text = "WERSJA 0.6"
+text = "WERSJA 0.7"
 
 [node name="Banner" type="ColorRect" parent="Center/Panel/VBox"]
 custom_minimum_size = Vector2(0, 34)
@@ -92,7 +92,7 @@ vertical_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
 theme_override_font_sizes/font_size = 8
-text = "NASZE OSIEDLE 1984 · KAMPANIA „ZIMA IDZIE” · PEWEX I PSS SPOŁEM"
+text = "GŁĘBIA ROZGRYWKI 1984 · 10 MINIGIER · KOLEJKA 2.0 · PEWEX"
 horizontal_alignment = 1
 
 [node name="NewGameBtn" type="Button" parent="Center/Panel/VBox"]

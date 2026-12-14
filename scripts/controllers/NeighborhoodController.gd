@@ -9,7 +9,7 @@ extends Node2D
 
 const WORLD_SIZE := Vector2(2048.0, 1138.0)
 const ZOOM_OVERVIEW := 0.3125
-const ZOOM_MEDIUM := 0.62
+const ZOOM_MEDIUM := 0.5
 const ZOOM_CLOSE := 1.0
 
 ## 25 lokacji w 5 obszarach układu A+C — WYŁĄCZNIE pełne polskie nazwy (zero skrótów!).
@@ -237,6 +237,7 @@ const LOCATIONS := [
 # --- Warstwy żyjącego świata 2048 × 1138 ---
 @onready var world_modulate: CanvasModulate = $WorldModulate
 @onready var map_camera: Camera2D = $MapWorld/MapCamera
+@onready var detail_layer: EstateDetailLayer = $MapWorld/DetailLayer
 @onready var buildings_layer: Node2D = $MapWorld/BuildingsLayer
 @onready var ambient_npcs: AmbientNPCSystem = $MapWorld/YSortWorld/AmbientNPCs
 @onready var traffic: TrafficSystem = $MapWorld/YSortWorld/Traffic
@@ -401,7 +402,7 @@ func _process(delta: float) -> void:
 			var spd := 480.0 / maxf(0.35, map_camera.zoom.x)
 			_set_camera_target(_cam_target + pan.normalized() * spd * delta)
 
-	map_camera.position = map_camera.position.lerp(_cam_target, minf(1.0, delta * 10.0))
+	map_camera.position = map_camera.position.lerp(_cam_target, minf(1.0, delta * 12.0)).round()
 
 	if AudioManager != null:
 		if AudioManager.has_method("set_listener_position"):
@@ -487,21 +488,26 @@ func _apply_zoom_tier(tier: int, play_sfx: bool) -> void:
 	overview_mode = (zoom_tier == 0)
 	var z := ZOOM_OVERVIEW if zoom_tier == 0 else (ZOOM_MEDIUM if zoom_tier == 1 else ZOOM_CLOSE)
 	map_camera.zoom = Vector2(z, z)
+	if detail_layer != null:
+		detail_layer.set_lod_tier(zoom_tier)
+	for bld in _buildings:
+		bld.set_lod_tier(zoom_tier)
 	if zoom_tier == 0:
 		map_camera.limit_left = -80
 		map_camera.limit_right = 2128
 		map_camera.limit_top = -180
 		map_camera.limit_bottom = 1320
 		_cam_target = Vector2(1024.0, 569.0)
-		map_camera.position = _cam_target
+		map_camera.position = _cam_target.round()
 		if zoom_btn != null:
-			zoom_btn.text = "Zbliż osiedle"
+			zoom_btn.text = "Widok normalny"
 	elif zoom_tier == 1:
 		map_camera.limit_left = -20
 		map_camera.limit_right = 2068
 		map_camera.limit_top = -110
 		map_camera.limit_bottom = 1260
 		_set_camera_target(_cam_target)
+		map_camera.position = _cam_target.round()
 		if zoom_btn != null:
 			zoom_btn.text = "Zbliżenie 1:1"
 	else:
@@ -510,8 +516,9 @@ func _apply_zoom_tier(tier: int, play_sfx: bool) -> void:
 		map_camera.limit_top = -60
 		map_camera.limit_bottom = 1210
 		_set_camera_target(_cam_target)
+		map_camera.position = _cam_target.round()
 		if zoom_btn != null:
-			zoom_btn.text = "Całe osiedle"
+			zoom_btn.text = "Widok ogólny"
 	if play_sfx and AudioManager != null:
 		AudioManager.play_click()
 
@@ -642,6 +649,8 @@ func _refresh() -> void:
 
 	var has_delivery := GameState.missions.has_active_delivery_at(&"butcher_shop") or GameState.missions.has_active_delivery_at(&"grocery_shop")
 	var lights_a := GameState.time_of_day.get_lights_alpha()
+	if detail_layer != null:
+		detail_layer.set_evening_alpha(lights_a)
 	for ib in _buildings:
 		ib.set_evening_glow(lights_a)
 
@@ -928,11 +937,12 @@ func _open_location(loc: Dictionary) -> void:
 				ev_v.add_child(cbtn)
 			loc_actions_box.add_child(ev_box)
 
-	# 3. NOWOŚĆ v0.6: Katalog sklepu PEWEX (za Dolary i Bony Pekao!) + Cinkciarz Waldek!
+	# 3. NOWOŚĆ v0.6/v0.7: Katalog sklepu PEWEX + Cinkciarz Waldek + Dedykowane minigry v0.7!
 	if lid == &"pewex":
 		_append_pewex_and_cinkciarz_ui(true)
 	elif lid == &"market_edge":
 		_append_pewex_and_cinkciarz_ui(false)
+	_append_location_minigames(lid)
 
 	# 4. Siedziba Komitetu – piwnica LUB decyzje lokacyjne (zero pustych klik-nagród!)
 	if lid == &"cellar_hq":
@@ -993,6 +1003,42 @@ func _open_location(loc: Dictionary) -> void:
 			calm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			calm.text = "Spokojny zakątek osiedla — obserwuj tutejsze życie mieszkańców i scenki z 1984 roku. Brak otwartych zadań."
 			loc_actions_box.add_child(calm)
+
+
+func _append_location_minigames(lid: StringName) -> void:
+	var offers: Array[Dictionary] = []
+	match lid:
+		&"cellar_hq":
+			offers.append({"id": &"pipe_repair", "label": "MINIGRA: Naprawa rury w piwnicy (refleks / oscylujący wskaźnik)"})
+			offers.append({"id": &"meeting_seating", "label": "MINIGRA: Zebranie mieszkańców przy stole (łamigłówka relacji)"})
+		&"boiler_house":
+			offers.append({"id": &"heating_control", "label": "MINIGRA: Regulacja ogrzewania (3 manometry w kotłowni)"})
+		&"grocery_shop":
+			offers.append({"id": &"cargo_logistics", "label": "MINIGRA: Dostawa towaru (układanka skrzynek na pace Żuka 6×4)"})
+		&"pewex":
+			offers.append({"id": &"pewex_budget", "label": "MINIGRA: Zakupy zlecenia w Pewexie (3 tury zmiennych cen)"})
+		&"kiosk", &"block_flats":
+			offers.append({"id": &"radio_unitra", "label": "MINIGRA: Strojenie odbiornika Radio Unitra (skala UKF)"})
+			if lid == &"block_flats":
+				offers.append({"id": &"inspection_audit", "label": "MINIGRA: Przegląd pomieszczeń przed kontrolą administracji"})
+		&"courtyard", &"garages":
+			offers.append({"id": &"wigry_investigation", "label": "MINIGRA: Śledztwo i tablica dowodowa — Zaginiony Wigry 3"})
+	if offers.is_empty():
+		return
+	var hdr := Label.new()
+	hdr.add_theme_font_size_override("font_size", 8)
+	hdr.add_theme_color_override("font_color", Color("86d98a"))
+	hdr.text = "INTERAKTYWNE MINIGRY W TEJ LOKACJI (v0.7):"
+	loc_actions_box.add_child(hdr)
+	for of in offers:
+		var btn := Button.new()
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.add_theme_font_size_override("font_size", 7)
+		btn.text = "► " + String(of["label"])
+		btn.add_theme_stylebox_override("normal", ThemeBuilder.make_stamp_button(Color("284231"), Palette.PATIENCE_HIGH))
+		var mg_id: StringName = of["id"]
+		btn.pressed.connect(func() -> void: GameManager.launch_minigame(mg_id))
+		loc_actions_box.add_child(btn)
 
 
 func _append_pewex_and_cinkciarz_ui(show_pewex_shelf: bool) -> void:

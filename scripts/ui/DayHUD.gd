@@ -45,6 +45,17 @@ var cards: Array[UnitCard] = []
 var _hint_time := 0.0
 var _paused_by_help := false
 
+# Elementy Kolejki 2.0 (Etap A, Etap B i pasek 3 akcji Etapu C)
+var _stage_panel: PanelContainer = null
+var _stage_title_lbl: Label = null
+var _stage_desc_lbl: Label = null
+var _stage_actions_box: HBoxContainer = null
+var _tactics_bar: PanelContainer = null
+var _talk_btn: Button = null
+var _negotiate_btn: Button = null
+var _counter_btn: Button = null
+var _stage_badge_lbl: Label = null
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -75,6 +86,7 @@ func bind(ctrl: DayPhaseController) -> void:
 	controller.log_message.connect(event_log.add_entry)
 	controller.hint_requested.connect(_show_hint)
 	controller.targeting_changed.connect(_on_targeting_changed)
+	controller.stage_changed.connect(_on_stage_changed)
 	controller.level_ended.connect(_on_level_ended)
 
 	for child in cards_box.get_children():
@@ -87,7 +99,124 @@ func bind(ctrl: DayPhaseController) -> void:
 		card.bind(controller, controller.units[i], i)
 		cards.append(card)
 
+	_build_queue_v2_ui()
+	_rebuild_stage_panel()
 	_refresh_all()
+
+
+func _build_queue_v2_ui() -> void:
+	var root := $Root
+	if _stage_panel != null and is_instance_valid(_stage_panel):
+		return
+	# Kompaktowy panel Etapu A (Przed dostawą) / Etapu B (Dostawa) u góry planszy (nie zasłania kart jednostek!)
+	_stage_panel = PanelContainer.new()
+	_stage_panel.name = "QueueV2StagePanel"
+	_stage_panel.position = Vector2(18, 28)
+	_stage_panel.size = Vector2(604, 72)
+	_stage_panel.add_theme_stylebox_override("panel", ThemeBuilder.make_metal_panel(Color("222526e8")))
+	var sv := VBoxContainer.new()
+	sv.add_theme_constant_override("separation", 3)
+	_stage_panel.add_child(sv)
+
+	_stage_title_lbl = Label.new()
+	_stage_title_lbl.add_theme_font_size_override("font_size", 8)
+	_stage_title_lbl.add_theme_color_override("font_color", Palette.AMBER_LAMP)
+	sv.add_child(_stage_title_lbl)
+
+	_stage_desc_lbl = Label.new()
+	_stage_desc_lbl.add_theme_font_size_override("font_size", 7)
+	_stage_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sv.add_child(_stage_desc_lbl)
+
+	_stage_actions_box = HBoxContainer.new()
+	_stage_actions_box.add_theme_constant_override("separation", 6)
+	sv.add_child(_stage_actions_box)
+	root.add_child(_stage_panel)
+
+	# Pasek 3 aktywnych interakcji Kolejki 2.0 w Etapie C (Sprzedaż)
+	_tactics_bar = PanelContainer.new()
+	_tactics_bar.name = "QueueV2TacticsBar"
+	_tactics_bar.position = Vector2(10, 224)
+	_tactics_bar.size = Vector2(620, 22)
+	_tactics_bar.add_theme_stylebox_override("panel", ThemeBuilder.make_metal_panel(Color("1e2122d8")))
+	var th := HBoxContainer.new()
+	th.add_theme_constant_override("separation", 6)
+	_tactics_bar.add_child(th)
+
+	_stage_badge_lbl = Label.new()
+	_stage_badge_lbl.add_theme_font_size_override("font_size", 7)
+	_stage_badge_lbl.add_theme_color_override("font_color", Palette.AMBER_LAMP)
+	th.add_child(_stage_badge_lbl)
+
+	_talk_btn = Button.new()
+	_talk_btn.add_theme_font_size_override("font_size", 7)
+	_talk_btn.text = "Rozmowa (+12 Cierpl.)"
+	_talk_btn.tooltip_text = "Zagadaj kolejkę żartem: +12 Cierpliwości dla wszystkich w szyku, ale +2.5s opóźnienia kasy."
+	_talk_btn.pressed.connect(func() -> void: controller.talk_to_neighbors())
+	th.add_child(_talk_btn)
+
+	_negotiate_btn = Button.new()
+	_negotiate_btn.add_theme_font_size_override("font_size", 7)
+	_negotiate_btn.text = "Negocjuj z kierowniczką"
+	_negotiate_btn.tooltip_text = "Kończy Przerwę techniczną lub dokłada towar spod lady (+2..+6 Podejrzeń; Babcia zniża ryzyko!)."
+	_negotiate_btn.pressed.connect(func() -> void: controller.negotiate_manager())
+	th.add_child(_negotiate_btn)
+
+	_counter_btn = Button.new()
+	_counter_btn.add_theme_font_size_override("font_size", 7)
+	_counter_btn.text = "Kontra na przepychankę"
+	_counter_btn.tooltip_text = "Odpycha Cwaniaka na 7s (-10 Cierpliwości wybranej jednostki, +5 Podejrzeń)."
+	_counter_btn.pressed.connect(func() -> void: controller.counter_shove())
+	th.add_child(_counter_btn)
+
+	root.add_child(_tactics_bar)
+
+
+func _on_stage_changed(_stage: int) -> void:
+	_rebuild_stage_panel()
+
+
+func _rebuild_stage_panel() -> void:
+	if controller == null or _stage_panel == null:
+		return
+	for ch in _stage_actions_box.get_children():
+		_stage_actions_box.remove_child(ch)
+		ch.queue_free()
+
+	var dinfo: Dictionary = DayPhaseController.DIFFICULTY_INFO[controller.difficulty_tier]
+	if controller.queue_stage == DayPhaseController.QueueStage.PRE_DELIVERY:
+		_stage_panel.visible = true
+		_tactics_bar.visible = false
+		_stage_title_lbl.text = "ETAP A · PRZED DOSTAWĄ — %s (%s)" % [
+			String(dinfo["name"]).to_upper(), controller.level.goods_name.to_upper()
+		]
+		_stage_desc_lbl.text = "%s Ustaw kolejność kartami na dole (Zamień / Rezerwa / Stołek), gdy gotowe — wpuść dostawę!" % String(dinfo["desc"])
+		var go_btn := Button.new()
+		go_btn.add_theme_font_size_override("font_size", 8)
+		go_btn.text = "ROZPOCZNIJ PRZYJAZD DOSTAWY →"
+		go_btn.add_theme_stylebox_override("normal", ThemeBuilder.make_stamp_button(Palette.OLIVE_DARK, Palette.PATIENCE_HIGH))
+		go_btn.pressed.connect(func() -> void: controller.advance_to_delivery())
+		_stage_actions_box.add_child(go_btn)
+	elif controller.queue_stage == DayPhaseController.QueueStage.DELIVERY:
+		_stage_panel.visible = true
+		_tactics_bar.visible = false
+		var tw: Dictionary = controller.current_delivery_twist
+		_stage_title_lbl.text = "ETAP B · DOSTAWA — %s" % String(tw.get("headline", "Samochód dostawczy pod sklepem!"))
+		_stage_desc_lbl.text = String(tw.get("detail", "Wybierz taktykę otwarcia przed ruszeniem sprzedaży:"))
+		var opts := [
+			"1. Negocjuj z kierowniczką (+3 towaru)",
+			"2. Uspokój kolejkę żartem (+14 Cierpl.)",
+			"3. Twardy szyk (+2 miejsca, +7 Podejrzeń)",
+		]
+		for i in range(opts.size()):
+			var b := Button.new()
+			b.add_theme_font_size_override("font_size", 7)
+			b.text = opts[i]
+			b.pressed.connect(func() -> void: controller.confirm_delivery_choice(i))
+			_stage_actions_box.add_child(b)
+	else:
+		_stage_panel.visible = false
+		_tactics_bar.visible = not controller.finished
 
 
 func _process(delta: float) -> void:
@@ -151,11 +280,21 @@ func _refresh_all() -> void:
 	resources_label.tooltip_text = "Zasoby z przygotowań:\n• Termosy (%d): +35 Cierpliwości\n• Listy społeczne (%d): umiejętność Kuzyna\n• Stołki (%d): trzymają miejsce po wycofaniu" \
 			% [GameState.thermoses, GameState.queue_lists, GameState.stools]
 
-	# Wydarzenia (przerwa techniczna / mżawka)
+	# Wydarzenia (przerwa techniczna / mżawka / zwroty akcji Kolejki 2.0)
 	var ev_text := controller.day_events.get_status_text()
-	event_banner.visible = ev_text != "" and not controller.finished
+	event_banner.visible = ev_text != "" and not controller.finished and controller.queue_stage == DayPhaseController.QueueStage.SELLING
 	if event_banner.visible:
 		event_banner_label.text = ev_text
+
+	if _tactics_bar != null and _tactics_bar.visible:
+		var dinfo: Dictionary = DayPhaseController.DIFFICULTY_INFO[controller.difficulty_tier]
+		_stage_badge_lbl.text = "ETAP C · %s:" % String(dinfo["name"]).to_upper()
+		_talk_btn.disabled = controller.talk_cooldown > 0.0
+		_talk_btn.text = "Rozmowa (%ds)" % ceili(controller.talk_cooldown) if controller.talk_cooldown > 0.0 else "Rozmowa (+12 Cierpl.)"
+		_negotiate_btn.disabled = controller.negotiate_cooldown > 0.0
+		_negotiate_btn.text = "Negocjacje (%ds)" % ceili(controller.negotiate_cooldown) if controller.negotiate_cooldown > 0.0 else ("Skróć przerwę!" if controller.day_events.is_serving_paused() else "Negocjuj z kierowniczką")
+		_counter_btn.disabled = controller.counter_shove_cooldown > 0.0
+		_counter_btn.text = "Kontra (%ds)" % ceili(controller.counter_shove_cooldown) if controller.counter_shove_cooldown > 0.0 else "Kontra na przepychankę"
 
 	for card in cards:
 		card.refresh()

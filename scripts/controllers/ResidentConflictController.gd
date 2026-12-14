@@ -135,23 +135,42 @@ func _get_radio_stages() -> Array[Dictionary]:
 				"reply": "Pan Mietek kiwa głową z uznaniem: „Rozsądny pomysł, sam bym nie dał rady go przesunąć.”",
 			}
 
+	var clue_opt: Dictionary = {}
+	if GameState.campaign.has_flag(&"elevator_failed") or GameState.campaign.has_flag(&"elevator_ignored"):
+		clue_opt = {
+			"text": "[Kontekst z bloku] „Sąsiadka: Ja tu mieszkam od '72, wiem jak blok działa! — Sąsiad: Właśnie widać, od '72 nie działa winda!” (rozładuj śmiechem!)",
+			"tension": -22, "mood": 24, "susp": 0.0,
+			"reply": "Obaj panowie wybuchają śmiechem nad absurdem bloku i od razu spuszczają z tonu!",
+		}
+	elif GameState.campaign.has_flag(&"leak_fixed") or GameState.campaign.has_flag(&"heating_stable"):
+		clue_opt = {
+			"text": "[Kontekst z bloku] „Dopiero co wspólnie uratowaliśmy piwnicę i ogrzewanie — nie psujmy tego kłótnią o radio!”",
+			"tension": -24, "mood": 22, "susp": 0.0,
+			"reply": "Wspomnienie wspólnego sukcesu Komitetu działa natychmiast — obaj sąsiedzi przyznają rację.",
+		}
+
+	var first_choices: Array = [
+		special_opt_1,
+		{
+			"text": "Wysłuchaj spokojnie obu stron i poproś, żeby nie wzywać patrolu.",
+			"tension": -14, "mood": 10, "susp": 0.0,
+			"reply": "Pan Zdzisław trochę się uspokaja, choć nadal patrzy wilkiem na drzwi naprzeciwko.",
+		},
+		{
+			"text": "Stań twardo po stronie Zdzisława i nakaż Mietkowi natychmiast wyłączyć radio.",
+			"tension": 15, "mood": -12, "susp": 4.0,
+			"reply": "Pan Mietek trzaska drzwiami: „Nikt mi w moim mieszkaniu rozkazywać nie będzie!”",
+		},
+	]
+	if not clue_opt.is_empty():
+		first_choices.insert(1, clue_opt)
+
+	var obs := "Obserwacja: Zdzisław nerwowo stuka palcami, Mietek ściska pokrętło Kasprzaka." if tension >= 50 else "Obserwacja: Obaj rozmówcy spuszczają z tonu i słuchają argumentów."
 	return [
 		{
-			"speaker": "Pan Zdzisław (m. 12)",
+			"speaker": "Pan Zdzisław (m. 12) · " + obs,
 			"text": "„Panie kochany, już trzeci dzień u Mietka gra ten Kasprzak na cały regulator! Nie idzie Dziennika obejrzeć ani oka zmrużyć! Zaraz zadzwonię po milicję!”",
-			"choices": [
-				special_opt_1,
-				{
-					"text": "Wysłuchaj spokojnie obu stron i poproś, żeby nie wzywać patrolu.",
-					"tension": -14, "mood": 10, "susp": 0.0,
-					"reply": "Pan Zdzisław trochę się uspokaja, choć nadal patrzy wilkiem na drzwi naprzeciwko.",
-				},
-				{
-					"text": "Stań twardo po stronie Zdzisława i nakaż Mietkowi natychmiast wyłączyć radio.",
-					"tension": 15, "mood": -12, "susp": 4.0,
-					"reply": "Pan Mietek trzaska drzwiami: „Nikt mi w moim mieszkaniu rozkazywać nie będzie!”",
-				},
-			],
+			"choices": first_choices,
 		},
 		{
 			"speaker": "Pan Mietek (m. 14)",

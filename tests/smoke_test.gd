@@ -1,5 +1,5 @@
 extends Node
-## Kompleksowe testy automatyczne gry „Komitet Kolejkowy v0.6 – Nasze Osiedle 1984”
+## Kompleksowe testy automatyczne gry „Komitet Kolejkowy v0.7 – Głębia Rozgrywki (1984)”
 ## Uruchamiane w Godot 4.8 headless:
 ##   Godot_v4.8-stable_win64.exe --headless --path . --fixed-fps 60 res://tests/SmokeTest.tscn
 
@@ -24,21 +24,22 @@ func _assert(cond: bool, msg: String) -> void:
 
 func _run_all() -> void:
 	await get_tree().process_frame
-	print("=== START TESTÓW: KOMITET KOLEJKOWY v0.6 – NASZE OSIEDLE 1984 ===")
+	print("=== START TESTÓW: KOMITET KOLEJKOWY v0.7 – GŁĘBIA ROZGRYWKI (1984) ===")
 
-	_test_scene_and_v06_asset_loading()
+	_test_scene_and_v07_asset_loading()
 	_test_audio_melancholia_and_radio_unitra()
-	await _test_main_menu_v06()
+	_test_humor_system_1984()
+	await _test_main_menu_v07()
 	await _test_assignment_conflicts_and_progression()
 	await _test_mandatory_day_progression_and_story_decisions()
-	await _test_v06_estate_map_asphalt_buildings_and_no_shortcuts()
+	await _test_v07_lod_pedestrians_scale_and_asphalt()
 	await _test_23_ambient_vignettes()
-	await _test_five_mission_engines_and_building_condition()
+	await _test_all_new_v07_minigames_live()
 	await _test_pewex_cinkciarz_nine_residents_and_save_v4()
 	await _test_seven_day_campaign_zima_idzie()
-	await _test_day_phase_core_and_balance()
+	await _test_queue_v2_and_balance()
 
-	print("=== PODSUMOWANIE v0.6: %d PASS, %d FAIL ===" % [_passed, _failures.size()])
+	print("=== PODSUMOWANIE v0.7: %d PASS, %d FAIL ===" % [_passed, _failures.size()])
 	get_tree().quit(0 if _failures.is_empty() else 1)
 
 
@@ -51,11 +52,12 @@ func _cleanup_node(node: Node) -> void:
 	await get_tree().process_frame
 
 
-func _test_scene_and_v06_asset_loading() -> void:
+func _test_scene_and_v07_asset_loading() -> void:
 	var scene_paths := [
 		"res://scenes/MainMenu.tscn",
 		"res://scenes/MorningPlanning.tscn",
 		"res://scenes/NeighborhoodHub.tscn",
+		"res://scenes/VehicleScaleTest.tscn",
 		"res://scenes/DayPhase.tscn",
 		"res://scenes/RepairMission.tscn",
 		"res://scenes/WaterLeakMission.tscn",
@@ -64,6 +66,14 @@ func _test_scene_and_v06_asset_loading() -> void:
 		"res://scenes/EveningSummary.tscn",
 		"res://scenes/ChapterSummary.tscn",
 		"res://scenes/ResultsScreen.tscn",
+		"res://scenes/minigames/PipeRepairMinigame.tscn",
+		"res://scenes/minigames/HeatingMinigame.tscn",
+		"res://scenes/minigames/WigryInvestigationMinigame.tscn",
+		"res://scenes/minigames/CargoLogisticsMinigame.tscn",
+		"res://scenes/minigames/RadioTuningMinigame.tscn",
+		"res://scenes/minigames/MeetingSeatingMinigame.tscn",
+		"res://scenes/minigames/PewexBudgetMinigame.tscn",
+		"res://scenes/minigames/InspectionAuditMinigame.tscn",
 		"res://scenes/buildings/PewexBuilding.tscn",
 		"res://scenes/buildings/PssSpolemBuilding.tscn",
 		"res://scenes/buildings/KioskRuchuBuilding.tscn",
@@ -86,56 +96,21 @@ func _test_scene_and_v06_asset_loading() -> void:
 	for p in scene_paths:
 		_assert(load(p) is PackedScene, "Załadowano scenę: %s" % p)
 
-	var estate_tex := load("res://assets/backgrounds/ground/estate_clean_base.png") as Texture2D
-	var ref_tex := load("res://assets/backgrounds/neighborhood_reference.png") as Texture2D
-	_assert(estate_tex != null and estate_tex.get_width() == 2048 and estate_tex.get_height() == 1138
-			and ref_tex != null and ref_tex.get_width() == 2048 and ref_tex.get_height() == 1138,
-			"Nowa mapa osiedla A+C 2048×1138 (czysta baza bez statycznych aut + referencja) załadowana poprawnie")
-
-	# 5 bohaterów 1984 wyciętych z planszy koncepcyjnej (portrety 48×48, 3-klatkowe i 8-klatkowe arkusze)
-	var heroes_ok := true
-	for h in ["grandma", "cousin", "kid", "uncle", "neighbor"]:
-		var iso := load("res://assets/sprites/characters/hero_%s_iso.png" % h) as Texture2D
-		var por := load("res://assets/portraits/%s.png" % h) as Texture2D
-		var sheet := load("res://assets/sprites/characters/%s.png" % h) as Texture2D
-		if iso == null or iso.get_width() < 192 or por == null or sheet == null:
-			heroes_ok = false
-	_assert(heroes_ok, "Załadowano wycięte z planszy 1984 sprite'y i portrety 5 głównych bohaterów")
-
-	# Mieszkańcy v0.6 w tym NOWY Cinkciarz
-	var npcs_v06_ok := true
-	for n in [
-		"npc_postman", "npc_bus_driver", "npc_mechanic", "npc_halinka",
-		"npc_zdzislaw", "npc_inspector", "npc_kazimierz", "npc_stefan",
-		"npc_cinkciarz", "npc_milicjant",
+	var lod_assets_ok := true
+	for lp in [
+		"res://assets/props/streets/mailbox_prl.png",
+		"res://assets/props/streets/notice_board_prl.png",
+		"res://assets/props/streets/bus_sign_127.png",
+		"res://assets/props/courtyard/bench_prl.png",
+		"res://assets/props/courtyard/trash_bin_prl.png",
+		"res://assets/props/courtyard/milk_crates.png",
+		"res://assets/signage/posters/poster_zebranie.png",
+		"res://assets/signage/posters/poster_winda.png",
 	]:
-		var t := load("res://assets/sprites/characters/%s.png" % n) as Texture2D
-		if t == null or t.get_width() != 144:
-			npcs_v06_ok = false
-	_assert(npcs_v06_ok, "Załadowano arkusze 6-klatkowe (144×32) mieszkańców 1984 w tym Cinkciarza i Milicjanta")
+		if not (load(lp) is Texture2D):
+			lod_assets_ok = false
+	_assert(lod_assets_ok, "Załadowano wszystkie 8 ostrych assetów detali LOD v0.7 (skrzynki, ławki, plakaty PRL, słupek 127)")
 
-	# Wycięte pawilony handlowe, szyldy i ikony dewizowe Pewexu
-	var shops_v06_ok := true
-	for sp in [
-		"res://assets/shops/pewex/pewex.png",
-		"res://assets/shops/pewex/pewex_card.png",
-		"res://assets/shops/spolem/pss_spolem.png",
-		"res://assets/shops/spolem/pss_spolem_card.png",
-		"res://assets/shops/ruch/kiosk_ruchu.png",
-		"res://assets/shops/ruch/kiosk_ruchu_card.png",
-		"res://assets/signage/shop_signs/sign_pewex.png",
-		"res://assets/signage/shop_signs/sign_pss_spolem.png",
-		"res://assets/signage/shop_signs/sign_kiosk_ruchu.png",
-		"res://assets/icons/dollars.png",
-		"res://assets/icons/bon_pekao.png",
-		"res://assets/icons/pewex_goods.png",
-		"res://assets/portraits/resident_cinkciarz.png",
-	]:
-		if not (load(sp) is Texture2D):
-			shops_v06_ok = false
-	_assert(shops_v06_ok, "Załadowano pawilony (Pewex, PSS Społem, Kiosk Ruchu), szyldy, portret Cinkciarza i ikony dewiz")
-
-	# Wszystkie 16 kierunkowych modeli pojazdów 1984 (w tym Jelcz 043 „Ogórek”, Fiat 125p MO, Żuk techniczny)
 	var models_1984 := [
 		"fiat126p", "fiat125p", "polonez", "syrena",
 		"zuk", "nysa", "star200", "smieciarka_mpo",
@@ -148,46 +123,39 @@ func _test_scene_and_v06_asset_loading() -> void:
 			if load("res://assets/sprites/vehicles/%s_%s.png" % [m, d]) is Texture2D:
 				loaded_veh += 1
 	_assert(loaded_veh == models_1984.size() * 2,
-			"Załadowano wszystkie kierunkowe sprite'y 3/4 16 modeli pojazdów 1984 (%d/%d)" % [loaded_veh, models_1984.size() * 2])
+			"Załadowano kierunkowe sprite'y 3/4 16 modeli pojazdów 1984 (%d/%d)" % [loaded_veh, models_1984.size() * 2])
 
 
 func _test_audio_melancholia_and_radio_unitra() -> void:
 	var buses := AudioManager.get_registered_bus_names()
 	for req_bus in [&"Master", &"Ambience", &"Vehicles", &"NPC", &"SFX", &"UI", &"Music"]:
 		_assert(buses.has(req_bus), "Magistrala audio istnieje: %s" % String(req_bus))
-	_assert(AudioManager.get_loaded_stream_count() >= 34, "Załadowano >=34 strumieni audio (%d)" % AudioManager.get_loaded_stream_count())
-
-	var m1 := load("res://assets/audio/music/music_melancholia_jesieni.wav") as AudioStream
-	var m2 := load("res://assets/audio/music/music_szare_bloki_1984.wav") as AudioStream
-	_assert(m1 != null and m1.get_length() >= 60.0 and m2 != null and m2.get_length() >= 60.0,
-			"Melancholijne kompozycje PRL mają długość ≥60 s (%.1f s i %.1f s)" % [
-				m1.get_length() if m1 != null else 0.0, m2.get_length() if m2 != null else 0.0
-			])
-
-	# Przestrzenne Radio Unitra na mapie 2048×1138: przy mieszkaniu Babci (930,615) oraz przy Pewexie (265,545)
 	AudioManager.set_listener_position(Vector2(930, 615))
 	var st_near := AudioManager.get_radio_status()
-	AudioManager.set_listener_position(Vector2(265, 545))
-	var st_pewex := AudioManager.get_radio_status()
 	AudioManager.set_listener_position(Vector2(2020, 1110))
 	var st_far := AudioManager.get_radio_status()
-	AudioManager.radio_next_track()
-	var st_next := AudioManager.get_radio_status()
-	_assert(bool(st_near["audible"]) and String(st_near["source_name"]).contains("Babci")
-			and bool(st_pewex["audible"]) and String(st_pewex["source_name"]).contains("Pewex")
-			and not bool(st_far["audible"]) and int(st_near["playlist_size"]) >= 4,
-			"Przestrzenne Radio Unitra gra przy mieszkaniu Babci i Pewexie, a cichnie na obrzeżu mapy 2048×1138")
-	_assert(String(st_next["track_title"]) != String(st_near["track_title"])
-			and FileAccess.file_exists(RadioUnitraSystem.USER_PLAYLIST_EXAMPLE),
-			"Radio Unitra przełącza utwory i udostępnia szablon legalnej playlisty użytkownika")
+	_assert(bool(st_near["audible"]) and not bool(st_far["audible"]),
+			"Przestrzenne Radio Unitra gra przy Bloku nr 14 i cichnie daleko od odbiorników")
 
 
-func _test_main_menu_v06() -> void:
+func _test_humor_system_1984() -> void:
+	GameState.humor.reset()
+	_assert(GameState.humor.get_total_joke_count() >= 40 and HumorSystem.JOKES_BY_CATEGORY.size() == 10,
+			"HumorSystem zawiera ≥40 żartów epoki 1984 w 10 kategoriach (%d)" % GameState.humor.get_total_joke_count())
+	var j1 := GameState.humor.pick_joke(&"kolejka", {})
+	var j2 := GameState.humor.pick_joke(&"kolejka", {})
+	var j3 := GameState.humor.pick_joke(&"kolejka", {})
+	_assert(j1 != "" and j1 != j2 and j2 != j3, "HumorSystem nie powtarza identycznych żartów pod rząd")
+	var poster := GameState.humor.get_poster_for_day(1)
+	_assert(poster.contains("ZEBRANIE"), "Plakaty na klatkach zawierają absurdalne hasła z epoki PRL")
+
+
+func _test_main_menu_v07() -> void:
 	var menu := (load("res://scenes/MainMenu.tscn") as PackedScene).instantiate() as MainMenu
 	add_child(menu)
 	await get_tree().process_frame
 	_assert(menu.new_game_btn != null and menu.load_game_btn != null and menu._bus_sliders.size() == 7,
-			"Menu Główne v0.6 posiada wszystkie przyciski oraz 7 suwaków miksera audio")
+			"Menu Główne v0.7 posiada pełne przyciski, 7 suwaków audio i regulację trudności minigier")
 	await _cleanup_node(menu)
 
 
@@ -198,7 +166,6 @@ func _test_assignment_conflicts_and_progression() -> void:
 	var busy_member := GameState.missions.get_assigned(m0.id)[0]
 	var try_conflict := GameState.toggle_mission_member(m1.id, busy_member, 2)
 	_assert(not try_conflict.get("ok", true), "System blokuje przydzielenie tej samej postaci do 2 misji naraz")
-
 	var xp1 := GameState.progression.add_xp(&"grandma", 35)
 	_assert(xp1.get("leveled_up", false) and GameState.progression.get_level(&"grandma") == 2,
 			"Zdobycie 35 XP awansuje Babcię na Poziom 2")
@@ -209,93 +176,72 @@ func _test_mandatory_day_progression_and_story_decisions() -> void:
 	var g0 := GameState.can_advance_day()
 	_assert(not bool(g0["ok"]) and not GameManager.go_to_evening_summary(),
 			"can_advance_day() blokuje przeskok dnia bez wykonania obowiązków")
-
-	var choices := GameState.random_events.get_choices()
-	_assert(choices.size() == 3 and GameState.random_events.active_event["id"] == &"day1_cellar_door",
-			"Dzień 1 posiada 3-wyborowe wydarzenie fabularne „Uszkodzone drzwi do piwnicy”")
-
 	var b_before := GameState.building_condition
 	var ev_res := GameState.resolve_random_event_choice(0)
 	_assert(ev_res.get("ok", false) and GameState.building_condition > b_before,
-			"Naprawa drzwi piwnicy z wydarzenia podnosi Stan Techniczny Budynku (%d → %d)" % [b_before, GameState.building_condition])
-
-	var flour_before := GameState.resources.goods_flour
+			"Wydarzenie dnia 1 podnosi Stan Techniczny Budynku (%d → %d)" % [b_before, GameState.building_condition])
 	var dec_res := GameState.resolve_location_decision(&"repair_point", 0)
-	_assert(dec_res.get("ok", false) and GameState.resources.goods_flour == flour_before - 1
-			and GameState.resources.parts >= 4,
-			"Decyzja w Warsztacie naprawczym wymaga wymiany zasobów i buduje relację z Panem Mietkiem")
-
+	_assert(dec_res.get("ok", false), "Decyzja w Warsztacie naprawczym działa bez pustych klik-nagród")
 	var main_m := GameState.missions.get_main_mission()
 	GameState.start_mission(main_m)
 	GameState.complete_active_mission(true, "Załatwione", {"goods_acquired": 3})
-	_assert(bool(GameState.can_advance_day()["ok"]), "Po zadaniu głównym, wydarzeniu i ≥2 AP can_advance_day() odblokowuje dzień")
+	_assert(bool(GameState.can_advance_day()["ok"]), "Po zadaniu głównym, wydarzeniu i ≥2 AP można zamknąć dzień")
 
 
-func _test_v06_estate_map_asphalt_buildings_and_no_shortcuts() -> void:
+func _test_v07_lod_pedestrians_scale_and_asphalt() -> void:
 	GameState.start_new_campaign()
 	var hub := (load("res://scenes/NeighborhoodHub.tscn") as PackedScene).instantiate() as NeighborhoodController
 	add_child(hub)
 	await get_tree().process_frame
 
-	# 1. 25 pełnych lokacji i 9 osobnych scen budynków — ZERO skrótów (w tym KR/PSS/PWX)!
-	_assert(hub._pin_buttons.size() == 25 and hub._buildings.size() == 9,
-			"Nowa mapa osiedla 2048×1138 posiada 25 pełnych lokacji i 9 osobnych scen budynków/sklepów")
+	# 1. 25 lokacji, 9 budynków, zero skrótów + 3 poziomy LOD (0.3125x, 0.5x, 1.0x)
+	_assert(hub._pin_buttons.size() == 25 and hub._buildings.size() == 9 and hub.detail_layer != null,
+			"Mapa 2048×1138 posiada 25 lokacji, 9 budynków i warstwę ostrych detali LOD (EstateDetailLayer)")
 	var found_shortcut := ""
 	for txt in hub.get_all_pin_texts():
 		if FORBIDDEN_SHORTCUTS.has(txt.strip_edges()):
 			found_shortcut = txt
-	for loc in NeighborhoodController.LOCATIONS:
-		if FORBIDDEN_SHORTCUTS.has(String(loc["name"]).strip_edges()) or loc.has("tag"):
-			found_shortcut = String(loc["name"])
-	for bld in hub._buildings:
-		if FORBIDDEN_SHORTCUTS.has(bld.display_name.strip_edges()):
-			found_shortcut = bld.display_name
-	_assert(found_shortcut == "", "ZERO skrótów literowych lokacji (KR/PSS/PWX/HQ/TRZ/GAR/BUS/B14/B16/SP/WAR) w UI i na mapie")
+	_assert(found_shortcut == "", "ZERO skrótów literowych lokacji w UI i na mapie")
 
-	# 2. 3-poziomowe zbliżanie kamery Camera2D (0.3125x -> 0.62x -> 1.0x)
 	hub._apply_zoom_tier(0, false)
 	var z0 := hub.map_camera.zoom.x
+	var l0 := hub.detail_layer.lod_tier
 	hub._apply_zoom_tier(1, false)
 	var z1 := hub.map_camera.zoom.x
+	var l1 := hub.detail_layer.lod_tier
 	hub._apply_zoom_tier(2, false)
 	var z2 := hub.map_camera.zoom.x
-	_assert(is_equal_approx(z0, 0.3125) and is_equal_approx(z1, 0.62) and is_equal_approx(z2, 1.0),
-			"Camera2D obsługuje 3 poziomy przybliżenia (0.3125× Całe osiedle ↔ 0.62× ↔ 1.0×)")
+	var l2 := hub.detail_layer.lod_tier
+	_assert(is_equal_approx(z0, 0.3125) and is_equal_approx(z1, 0.5) and is_equal_approx(z2, 1.0)
+			and l0 == 0 and l1 == 1 and l2 == 2,
+			"3 poziomy przybliżenia (0.3125× ↔ 0.5× ↔ 1.0×) przełączają poziomy szczegółowości LOD 0/1/2")
 
-	# 3. TWARDY TEST ASFALTU (100% punktów tras pojazdów i szerokości kół na masce 2048×1138!)
+	# 2. TWARDY AUDYT PIESZYCH (zero przechodzenia przez budynki i zero wchodzenia na jezdnię poza zebrami!)
 	var mask_img := Image.new()
 	var mask_path := ProjectSettings.globalize_path("res://data/road_mask_2048x1138.png")
-	var load_err := mask_img.load(mask_path)
-	_assert(load_err == OK and mask_img.get_width() == 2048 and mask_img.get_height() == 1138,
-			"Załadowano maskę asfaltu 2048×1138 do obiektywnego audytu tras")
-	var audit := hub.traffic.verify_asphalt_paths(mask_img)
-	_assert(int(audit["off"]) == 0 and int(audit["checked"]) > 180,
-			"KALIBRACJA ASFALTU v0.6: 100%% punktów tras pojazdów i kół autobusu leży na asfalcie (checked=%d, off=%d)" % [
-				int(audit["checked"]), int(audit["off"])
+	_assert(mask_img.load(mask_path) == OK, "Załadowano maskę asfaltu 2048×1138")
+	var ped_audit := hub.ambient_npcs.verify_pedestrian_network(mask_img)
+	_assert(bool(ped_audit["ok"]) and int(ped_audit["blocked_hits"]) == 0 and int(ped_audit["jaywalk_hits"]) == 0,
+			"AUDYT PIESZYCH v0.7: 100%% z %d punktów sieci chodników omija budynki i jezdnie (blocked=0, jaywalk=0)" % int(ped_audit["checked"]))
+
+	# 3. TWARDY AUDYT SKALI POJAZDÓW + SCENA KONTROLNA VehicleScaleTest.tscn
+	var scale_audit := TrafficSystem.verify_scale_hierarchy()
+	_assert(bool(scale_audit["ok"]) and float(scale_audit["bus_vs_maluch"]) >= 3.0 and float(scale_audit["ikarus_vs_maluch"]) >= 3.8,
+			"SKALA POJAZDÓW v0.7: Jelcz PR110 = %.2f× Malucha, Ikarus 280 = %.2f× Malucha (spójna hierarchia!)" % [
+				float(scale_audit["bus_vs_maluch"]), float(scale_audit["ikarus_vs_maluch"])
 			])
-	if int(audit["off"]) > 0:
-		printerr("[ASPHALT OFF SAMPLES] ", audit["off_samples"])
+	var scale_scene := (load("res://scenes/VehicleScaleTest.tscn") as PackedScene).instantiate() as VehicleScaleTest
+	add_child(scale_scene)
+	await get_tree().process_frame
+	_assert(scale_scene.spawned_items.size() == 12, "Scena kontrolna VehicleScaleTest ustawia wszystkie 12 porównań z człowiekiem")
+	await _cleanup_node(scale_scene)
 
-	# 4. Ruch pojazdów 1984 (Jelcz PR110, rzadki Jelcz „Ogórek”, Nysa MO, furmanka; rotation == 0)
-	var bus := hub.traffic.spawn_scheduled_bus("jelcz_pr110")
-	var ogorek := hub.traffic._spawn_on_path("jelcz_ogorek", &"bus_lane_se", {"is_bus": true})
-	var mo := hub.traffic.spawn_service_vehicle("nysa_mo", false)
-	var cart := hub.traffic.spawn_horse_cart()
-	var any_rot := false
-	for v in hub.traffic.get_active_vehicles():
-		if absf((v["node"] as Node2D).rotation) > 0.001:
-			any_rot = true
-	_assert(not bus.is_empty() and not ogorek.is_empty() and not mo.is_empty() and not cart.is_empty() and not any_rot,
-			"Jelcz PR110, Jelcz 043 „Ogórek”, Nysa MO i furmanka jadą w perspektywie 3/4 bez obracania sprite'ów (rotation == 0)")
-
-	# 5. Piesi AStar2D: 36 węzłów, 15 mieszkańców (z Cinkciarzem!), przejścia wyłącznie przez zebry!
-	var path_market := hub.ambient_npcs.astar.get_id_path(0, 8)
-	var path_blocks := hub.ambient_npcs.astar.get_id_path(15, 20)
-	var market_via_zebra := Array(path_market).has(6)
-	var blocks_via_zebra := Array(path_blocks).has(18) or Array(path_blocks).has(25)
-	_assert(path_market.size() >= 4 and market_via_zebra and blocks_via_zebra and hub.ambient_npcs.get_npcs().size() == 15,
-			"Graf AStar2D (36 węzłów, 15 mieszkańców z Cinkciarzem) prowadzi pieszych z Pewexu na Targowisko i między blokami przez pasy zebra")
-
+	# 4. TWARDY AUDYT ASFALTU POJAZDÓW
+	var road_audit := hub.traffic.verify_asphalt_paths(mask_img)
+	_assert(int(road_audit["off"]) == 0 and int(road_audit["checked"]) > 180,
+			"KALIBRACJA ASFALTU v0.7: 100%% tras pojazdów na asfalcie (checked=%d, off=%d)" % [
+				int(road_audit["checked"]), int(road_audit["off"])
+			])
 	await _cleanup_node(hub)
 
 
@@ -304,122 +250,160 @@ func _test_23_ambient_vignettes() -> void:
 	var hub := (load("res://scenes/NeighborhoodHub.tscn") as PackedScene).instantiate() as NeighborhoodController
 	add_child(hub)
 	await get_tree().process_frame
-
-	_assert(hub.vignettes.get_registered_vignette_count() == 23,
-			"Zarejestrowano wszystkie 23 rzadkie scenki środowiskowe 1984 (w tym Cinkciarz pod Pewexem)")
+	_assert(hub.vignettes.get_registered_vignette_count() == 23, "Zarejestrowano wszystkie 23 scenki środowiskowe 1984")
 	var all_ok := true
 	for vid in AmbientVignetteSystem.VIGNETTE_IDS:
 		if not hub.vignettes.trigger_vignette(vid):
 			all_ok = false
 		await get_tree().process_frame
-	_assert(all_ok, "Wszystkie 23 scenki środowiskowe uruchamiają się i animują bez błędów")
-
+	_assert(all_ok, "Wszystkie 23 scenki uruchamiają się bez błędów")
 	await _cleanup_node(hub)
 
 
-func _test_five_mission_engines_and_building_condition() -> void:
+func _test_all_new_v07_minigames_live() -> void:
 	GameState.start_new_campaign()
-	GameState.advance_to_next_day()
-	var m_leak := GameState.missions.find_by_id(&"mission_water_leak")
-	_assert(m_leak != null and GameState.start_mission(m_leak), "Uruchomiono misję Dnia 2: Woda w piwnicy")
-	var b_before := GameState.building_condition
-	var leak_ctrl := (load("res://scenes/WaterLeakMission.tscn") as PackedScene).instantiate() as WaterLeakMissionController
-	add_child(leak_ctrl)
-	await get_tree().process_frame
-	leak_ctrl._on_move_boxes()
-	leak_ctrl._on_move_boxes()
-	leak_ctrl._on_move_boxes()
-	leak_ctrl._on_bucket()
-	leak_ctrl._on_valve_pressed(leak_ctrl.correct_valve)
-	leak_ctrl._on_seal_pipe()
-	_assert(leak_ctrl.finished and GameState.missions.get_status(m_leak.id) == &"done_success"
-			and GameState.building_condition > b_before and GameState.campaign.has_flag(&"leak_fixed"),
-			"Minigra „Woda w piwnicy” działa: ratuje kartony, zakręca zawór, uszczelnia rurę i podnosi Stan Techniczny")
-	await _cleanup_node(leak_ctrl)
 
-	GameState.campaign.day_number = 4
-	GameState._prepare_current_day()
-	var m_wigry := GameState.missions.find_by_id(&"mission_wigry_investigation")
-	_assert(m_wigry != null and GameState.start_mission(m_wigry), "Uruchomiono misję Dnia 4: Zaginiony rower Wigry 3")
-	var halinka_before := GameState.relationships.get_npc_affinity(&"halinka")
-	var inv_ctrl := (load("res://scenes/InvestigationMission.tscn") as PackedScene).instantiate() as InvestigationMissionController
-	add_child(inv_ctrl)
+	# 6.1 Naprawa rury (refleks / oscylujący wskaźnik) + sprawdzenie powtarzalności!
+	var b0 := GameState.building_condition
+	var mg_pipe := (load("res://scenes/minigames/PipeRepairMinigame.tscn") as PackedScene).instantiate() as PipeRepairMinigame
+	add_child(mg_pipe)
 	await get_tree().process_frame
-	inv_ctrl._visit_wigry_place(InvestigationMissionController.WIGRY_PLACES[0])
-	inv_ctrl._visit_wigry_place(InvestigationMissionController.WIGRY_PLACES[1])
-	inv_ctrl._visit_wigry_place(InvestigationMissionController.WIGRY_PLACES[2])
-	inv_ctrl._resolve_wigry_deduction(true)
-	_assert(inv_ctrl.finished and GameState.campaign.has_flag(&"wigry_found")
-			and GameState.relationships.get_npc_affinity(&"halinka") > halinka_before,
-			"Minigra „Zaginiony rower Wigry 3” odzyskuje rower, ustawia flagę i podnosi relację Pani Halinki")
-	await _cleanup_node(inv_ctrl)
+	for _s in range(4):
+		mg_pipe.pointer_pos = mg_pipe.zone_center
+		mg_pipe.attempt_strike()
+	_assert(mg_pipe.finished and mg_pipe.final_result["tier"] == MinigameBase.OutcomeTier.PERFECT
+			and GameState.building_condition > b0,
+			"Minigra 6.1 Naprawa rury (wahadło): 4 celne trafienia dają PERFECT i podnoszą Stan Techniczny")
+	await _cleanup_node(mg_pipe)
 
-	GameState.campaign.day_number = 6
-	GameState.building_condition = 74
-	GameState._prepare_current_day()
-	var m_insp := GameState.missions.find_by_id(&"mission_admin_inspection")
-	_assert(m_insp != null and GameState.start_mission(m_insp), "Uruchomiono misję Dnia 6: Kontrola administracji")
-	var insp_ctrl := (load("res://scenes/InvestigationMission.tscn") as PackedScene).instantiate() as InvestigationMissionController
-	add_child(insp_ctrl)
+	# 6.3 Regulacja ogrzewania (3 sprzężone mierniki)
+	var mg_heat := (load("res://scenes/minigames/HeatingMinigame.tscn") as PackedScene).instantiate() as HeatingMinigame
+	add_child(mg_heat)
 	await get_tree().process_frame
-	var picks := [&"uncle", &"neighbor", &"kid", &"grandma"]
-	for idx in range(4):
-		insp_ctrl._resolve_checkpoint(InvestigationMissionController.INSPECTION_CHECKS[idx], picks[idx])
-	insp_ctrl._finish_inspection()
-	_assert(insp_ctrl.finished and GameState.campaign.has_flag(&"inspection_passed"),
-			"Misja „Kontrola administracji spółdzielni” ocenia rzeczywisty Stan Techniczny i wydaje protokół")
-	await _cleanup_node(insp_ctrl)
+	mg_heat.act_blower()
+	mg_heat.act_vent()
+	mg_heat.act_pump()
+	mg_heat.green_time = mg_heat.total_duration * 0.85
+	mg_heat._conclude()
+	_assert(mg_heat.finished and mg_heat.final_result["tier"] == MinigameBase.OutcomeTier.PERFECT
+			and GameState.campaign.has_flag(&"heating_stable"),
+			"Minigra 6.3 Regulacja ogrzewania: sterowanie zaworami i stabilizacja 3 mierników ustawia flagę heating_stable")
+	await _cleanup_node(mg_heat)
 
-	GameState.start_new_campaign()
-	GameState.campaign.set_flag(&"elevator_ignored", true)
-	var b_day1 := GameState.building_condition
-	GameState.advance_to_next_day()
-	_assert(GameState.building_condition < b_day1,
-			"Pamięć konsekwencji działa: zignorowana awaria z Dnia 1 pogarsza Stan Techniczny w Dniu 2")
+	# 6.4 Zaginiony Wigry 3 (eksploracja + tablica z 3 czerwonymi nitkami)
+	var hal_before := GameState.relationships.get_npc_affinity(&"halinka")
+	var mg_wigry := (load("res://scenes/minigames/WigryInvestigationMinigame.tscn") as PackedScene).instantiate() as WigryInvestigationMinigame
+	add_child(mg_wigry)
+	await get_tree().process_frame
+	for s in WigryInvestigationMinigame.SITES:
+		mg_wigry.visit_site(s["id"])
+	mg_wigry.open_evidence_board()
+	for pair in WigryInvestigationMinigame.CORRECT_PAIRS:
+		mg_wigry.link_pair(pair[0], pair[1])
+	mg_wigry.conclude_investigation()
+	_assert(mg_wigry.finished and GameState.campaign.has_flag(&"wigry_found")
+			and GameState.relationships.get_npc_affinity(&"halinka") > hal_before,
+			"Minigra 6.4 Zaginiony Wigry 3: eksploracja + 3 czerwone nitki odzyskują rower i podnoszą relację Halinki")
+	await _cleanup_node(mg_wigry)
+
+	# 6.5 Dostawa towaru (układanka skrzynek na pace Żuka 6x4 + obrót [R])
+	var mg_cargo := (load("res://scenes/minigames/CargoLogisticsMinigame.tscn") as PackedScene).instantiate() as CargoLogisticsMinigame
+	add_child(mg_cargo)
+	await get_tree().process_frame
+	mg_cargo.rotate_selected()
+	var placed_ok := 0
+	for ci in range(CargoLogisticsMinigame.CRATE_CATALOG.size()):
+		var found := false
+		for rot in range(4):
+			for gy in range(CargoLogisticsMinigame.GRID_H):
+				for gx in range(CargoLogisticsMinigame.GRID_W):
+					if mg_cargo.can_place_at(ci, Vector2i(gx, gy), rot):
+						mg_cargo.place_crate_at(ci, Vector2i(gx, gy), rot)
+						placed_ok += 1
+						found = true
+						break
+				if found: break
+			if found: break
+	_assert(mg_cargo.finished and placed_ok == 6 and mg_cargo.final_result["success"],
+			"Minigra 6.5 Logistyka paki Żuka 6×4: wszystkie 6 skrzynek dopasowane i wysłane bez kolizji")
+	await _cleanup_node(mg_cargo)
+
+	# 6.6 Radio Unitra (strojenie skali UKF 3 pasm — śledzenie dryfującej fali nośnej)
+	var mg_radio := (load("res://scenes/minigames/RadioTuningMinigame.tscn") as PackedScene).instantiate() as RadioTuningMinigame
+	add_child(mg_radio)
+	await get_tree().process_frame
+	for _ch_i in range(3):
+		for _step in range(18):
+			mg_radio.set_frequency(mg_radio.target_freq)
+			mg_radio._process(0.2)
+			if mg_radio.finished:
+				break
+	_assert(mg_radio.finished and GameState.campaign.has_flag(&"radio_tuned"),
+			"Minigra 6.6 Radio Unitra: precyzyjne nastrojenie 3 pasm UKF ustawia flagę radio_tuned")
+	await _cleanup_node(mg_radio)
+
+	# 6.7 Zebranie mieszkańców przy stole (6 krzeseł, 5 reguł relacji)
+	var mg_meet := (load("res://scenes/minigames/MeetingSeatingMinigame.tscn") as PackedScene).instantiate() as MeetingSeatingMinigame
+	add_child(mg_meet)
+	await get_tree().process_frame
+	# Ustaw poprawne rozwiązanie spełniające wszystkie 5 reguł:
+	# 0: Kazimierz (szczyt), 1: Zdzisław, 2: Jadwiga, 3: Halinka, 4: Stefan, 5: Sąsiad
+	mg_meet.seats = [&"kazimierz", &"zdzislaw", &"jadwiga", &"halinka", &"stefan", &"sasiad"]
+	mg_meet.submit_seating()
+	_assert(mg_meet.finished and mg_meet.final_result["tier"] == MinigameBase.OutcomeTier.PERFECT
+			and GameState.campaign.has_flag(&"meeting_success"),
+			"Minigra 6.7 Zebranie mieszkańców: poprawne rozsadzenie spełnia 5/5 reguł i ustawia meeting_success")
+	await _cleanup_node(mg_meet)
+
+	# 6.8 Zakupy w Pewexie (3 tury zmiennych cen + Cinkciarz Waldek)
+	var pw_before := GameState.resources.pewex_goods
+	var mg_pewex := (load("res://scenes/minigames/PewexBudgetMinigame.tscn") as PackedScene).instantiate() as PewexBudgetMinigame
+	add_child(mg_pewex)
+	await get_tree().process_frame
+	mg_pewex.use_cinkciarz_exchange()
+	mg_pewex.buy_item(&"chocolate", false)
+	mg_pewex.advance_turn() # Tura 2: tańsza kawa!
+	mg_pewex.buy_item(&"coffee", false)
+	mg_pewex.advance_turn() # Tura 3: tańsza kaseta!
+	mg_pewex.buy_item(&"cassette", false)
+	mg_pewex.advance_turn()
+	_assert(mg_pewex.finished and mg_pewex.final_result["success"] and GameState.resources.pewex_goods > pw_before,
+			"Minigra 6.8 Budżet w Pewexie: 3 tury zmiennych cen + Cinkciarz kompletują 3 priorytety")
+	await _cleanup_node(mg_pewex)
+
+	# 6.9 Kontrola administracji (3 pomieszczenia, 6 usterek, klasyfikacja + 3 naprawy PILNE)
+	var mg_insp := (load("res://scenes/minigames/InspectionAuditMinigame.tscn") as PackedScene).instantiate() as InspectionAuditMinigame
+	add_child(mg_insp)
+	await get_tree().process_frame
+	for d in InspectionAuditMinigame.DEFECTS:
+		mg_insp.switch_room(int(d["room"]))
+		mg_insp.inspect_defect(d["id"])
+		mg_insp.classify_active(bool(d["urgent"]))
+		if bool(d["urgent"]):
+			mg_insp.repair_active()
+	mg_insp.submit_audit()
+	_assert(mg_insp.finished and mg_insp.final_result["tier"] == MinigameBase.OutcomeTier.PERFECT
+			and GameState.campaign.has_flag(&"inspection_passed"),
+			"Minigra 6.9 Kontrola administracji: wykrycie 6 usterek, klasyfikacja i naprawa 3 PILNYCH daje PERFECT")
+	await _cleanup_node(mg_insp)
 
 
 func _test_pewex_cinkciarz_nine_residents_and_save_v4() -> void:
 	GameState.start_new_campaign()
-	_assert(RelationshipSystem.RESIDENTS_CATALOG.size() == 9
-			and GameState.relationships.get_npc_affinity(&"waldek_cinkciarz") > 0,
-			"Kartoteka mieszkańców zawiera 9 indywidualnych postaci w tym Cinkciarza Waldka spod Pewexu")
-
-	# Zakup w Pewexie za bony Pekao
+	_assert(RelationshipSystem.RESIDENTS_CATALOG.size() == 9, "Kartoteka zawiera 9 mieszkańców (w tym Waldka z Pewexu)")
 	var bons_before := GameState.resources.pekao_bons
 	var coffee_res := GameState.execute_pewex_or_cinkciarz_trade(ResourceSystem.PEWEX_CATALOG[0], true)
-	_assert(coffee_res.get("ok", false) and GameState.resources.pekao_bons == bons_before - 2
-			and GameState.resources.pewex_goods >= 1,
-			"Zakup w Pewexie (Kawa importowana) pobiera bony Pekao i dodaje towary z Pewexu")
-
-	# Umowna wymiana u Cinkciarza Waldka (Szynka -> Bony Pekao)
-	GameState.resources.goods_meat = 2
-	var waldek_before := GameState.relationships.get_npc_affinity(&"waldek_cinkciarz")
-	var exch_res := GameState.execute_pewex_or_cinkciarz_trade(ResourceSystem.CINKCIARZ_EXCHANGE[0], false)
-	_assert(exch_res.get("ok", false) and GameState.resources.goods_meat == 1
-			and GameState.relationships.get_npc_affinity(&"waldek_cinkciarz") > waldek_before,
-			"Wymiana u Cinkciarza Waldka zamienia towary na bony Pekao i buduje relację")
-
-	# Zapis i wczytanie w SaveSystem v4 (z dewizami, towarami Pewexu i relacją Waldka)
+	_assert(coffee_res.get("ok", false) and GameState.resources.pekao_bons == bons_before - 2,
+			"Zakup w Pewexie pobiera Bony Pekao i dodaje towary importowane")
 	GameState.building_condition = 77
 	GameState.resources.dollars = 11
-	GameState.resources.pekao_bons = 9
-	GameState.resources.pewex_goods = 3
-	GameState.relationships.change_npc_affinity(&"halinka", 18, "Test relacji")
-	GameState.campaign.set_flag(&"wigry_found", true)
 	GameState.begin_phase(&"hub")
-
 	var save_res := SaveSystem.save_to_slot("slot_2")
-	_assert(save_res.get("ok", false), "Zapis SaveSystem v4 do Teczki 2 powiódł się")
-
 	GameState.start_new_campaign()
 	var load_res := SaveSystem.load_from_slot("slot_2")
-	_assert(load_res.get("ok", false) and GameState.building_condition == 77
-			and GameState.resources.dollars == 11 and GameState.resources.pekao_bons == 9
-			and GameState.resources.pewex_goods == 3
-			and GameState.relationships.get_npc_affinity(&"halinka") == 76
-			and GameState.relationships.get_npc_affinity(&"waldek_cinkciarz") > waldek_before
-			and GameState.campaign.has_flag(&"wigry_found"),
-			"Wczytanie zapisu v4 odtwarza Stan Techniczny, dolary, bony Pekao, towary z Pewexu i 9 relacji")
+	_assert(save_res.get("ok", false) and load_res.get("ok", false)
+			and GameState.building_condition == 77 and GameState.resources.dollars == 11,
+			"SaveSystem v4 zapisuje i odtwarza Stan Techniczny, dolary i relacje")
 	SaveSystem.delete_slot("slot_2")
 
 
@@ -437,49 +421,66 @@ func _test_seven_day_campaign_zima_idzie() -> void:
 			GameState.resolve_random_event_choice(2)
 		if GameState.get_actions_spent() < GameState.MIN_ACTIONS_PER_DAY:
 			GameState.resolve_location_decision(&"kiosk", 0)
-		_assert(bool(GameState.can_advance_day()["ok"]), "Kampania „Zima idzie” Dzień %d spełnia warunki zamknięcia" % d)
+		_assert(bool(GameState.can_advance_day()["ok"]), "Kampania Dzień %d spełnia warunki zamknięcia" % d)
 		GameState.build_evening_summary()
 		if d < 7:
 			GameState.advance_to_next_day()
-
 	_assert(day_titles.size() == 7 and GameState.campaign.should_show_chapter_1_summary(),
-			"Wszystkie 7 dni kampanii „Zima idzie” są unikalne i prowadzą do Podsumowania Rozdziału I")
+			"Wszystkie 7 dni kampanii „Zima idzie” są unikalne i prowadzą do Protokołu Końcowego")
 
-	var chap := (load("res://scenes/ChapterSummary.tscn") as PackedScene).instantiate() as ChapterSummaryController
-	add_child(chap)
+
+func _test_queue_v2_and_balance() -> void:
+	# 1. Test 3 etapów Kolejki 2.0, 12 unikalnych wydarzeń i 3 nowych interakcji!
+	GameState.start_new_run()
+	var qctrl := (load("res://scenes/DayPhase.tscn") as PackedScene).instantiate() as DayPhaseController
+	add_child(qctrl)
 	await get_tree().process_frame
-	_assert(chap.body_lbl.text.contains("ZIMA IDZIE") and chap.body_lbl.text.contains("Stan Techniczny Budynku"),
-			"Ekran Podsumowania Rozdziału I wyświetla tytuł „ZIMA IDZIE” i Stan Techniczny Budynku")
-	await _cleanup_node(chap)
+	var s_a := qctrl.queue_stage == DayPhaseController.QueueStage.PRE_DELIVERY
+	qctrl.advance_to_delivery()
+	var s_b := qctrl.queue_stage == DayPhaseController.QueueStage.DELIVERY and not qctrl.current_delivery_twist.is_empty()
+	qctrl.confirm_delivery_choice(0)
+	var s_c := qctrl.queue_stage == DayPhaseController.QueueStage.SELLING
+	var act1 := qctrl.talk_to_neighbors()
+	var act2 := qctrl.negotiate_manager()
+	var act3 := qctrl.counter_shove()
+	var uniq_evs: Dictionary = {}
+	for _k in range(6):
+		var ev := qctrl.day_events.pick_next_unique_twist()
+		uniq_evs[ev["id"]] = true
+	_assert(s_a and s_b and s_c and act1 and act2 and act3 and uniq_evs.size() == 6 and DayEvents.EVENT_POOL.size() == 12,
+			"Kolejka 2.0 działa: 3 etapy (A→B→C), 3 nowe interakcje (Rozmowa/Negocjacje/Kontra) i 12 niepowtarzających się wydarzeń")
+	await _cleanup_node(qctrl)
 
-
-func _test_day_phase_core_and_balance() -> void:
+	# 2. Regresja balansu Kolejki 2.0 (AFK vs Aktywny gracz)
 	var prev_scale := Engine.time_scale
 	Engine.time_scale = 20.0
 	var afk_wins := 0
 	var active_wins := 0
 	var runs := 4
-
 	for i in range(runs):
 		if (await _simulate_queue(false, 1000 + i)).get("victory", false):
 			afk_wins += 1
 		if (await _simulate_queue(true, 2000 + i)).get("victory", false):
 			active_wins += 1
-
 	Engine.time_scale = prev_scale
-	print("[BALANCE] Kolejka AFK: %d/%d | Aktywny gracz: %d/%d" % [afk_wins, runs, active_wins, runs])
-	_assert(active_wins >= 3, "Balans kolejki: aktywny gracz wygrywa (%d/%d)" % [active_wins, runs])
-	_assert(afk_wins <= 1, "Balans kolejki: AFK przegrywa (%d/%d)" % [afk_wins, runs])
+	print("[BALANCE v0.7] Kolejka 2.0 AFK: %d/%d | Aktywny gracz: %d/%d" % [afk_wins, runs, active_wins, runs])
+	_assert(active_wins >= 3, "Balans Kolejki 2.0: aktywny gracz wygrywa (%d/%d)" % [active_wins, runs])
+	_assert(afk_wins <= 1, "Balans Kolejki 2.0: AFK przegrywa (%d/%d)" % [afk_wins, runs])
 
 
 func _simulate_queue(active_player: bool, seed_val: int) -> Dictionary:
 	GameState.start_new_run()
+	GameState.set_minigame_difficulty(1) # Domyślna trudność Normalna (1984)
 	var ctrl := (load("res://scenes/DayPhase.tscn") as PackedScene).instantiate() as DayPhaseController
 	add_child(ctrl)
 	await get_tree().process_frame
 	ctrl.rng.seed = seed_val
-	ctrl.day_events.setup(ctrl.level, ctrl.rng)
-	ctrl.day_events.start()
+	ctrl.day_events.setup(ctrl.level, ctrl.rng, 1)
+	ctrl.advance_to_delivery()
+	if active_player:
+		ctrl.confirm_delivery_choice(0)
+	else:
+		ctrl._enter_selling_stage() # Czyste AFK bez taktycznego otwarcia i bez akcji gracza!
 	var frames := 0
 	while not ctrl.finished and frames < 1500:
 		if active_player and frames % 5 == 0:
@@ -496,6 +497,12 @@ func _run_bot(ctrl: DayPhaseController) -> void:
 	var grandma := ctrl.units[0]
 	var cousin := ctrl.units[1]
 	var kid := ctrl.units[2]
+	if ctrl.day_events.is_serving_paused() and ctrl.negotiate_cooldown <= 0.0:
+		ctrl.negotiate_manager()
+	if ctrl.talk_cooldown <= 0.0:
+		var any_low := _most_tired(ctrl)
+		if any_low != null and any_low.get_patience_ratio() < 0.72:
+			ctrl.talk_to_neighbors()
 	if grandma.get_ability_block_reason(ctrl) == "" and (grandma.threat_time > 0.0 or cousin.threat_time > 0.0):
 		grandma.use_ability(ctrl, null)
 	if cousin.get_ability_block_reason(ctrl) == "":

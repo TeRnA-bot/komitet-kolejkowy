@@ -42,6 +42,13 @@ var missions := MissionManager.new()
 var random_events := RandomEventSystem.new()
 var weather := WeatherSystem.new()
 var time_of_day := TimeOfDaySystem.new()
+var humor := HumorSystem.new()
+
+var active_mission: MissionData:
+	get:
+		return missions.active_mission
+var seen_minigame_tutorials: Dictionary = {}
+var minigame_history: Array[Dictionary] = []
 
 var members: Array[MemberData] = []
 var upgrades: Array[UpgradeData] = []
@@ -83,6 +90,7 @@ var settings := {
 	"bus_ui": 0.80,
 	"bus_music": 0.55,
 	"traffic_density": 1,
+	"minigame_difficulty": 1,
 	"debug_paths": false,
 }
 
@@ -224,18 +232,28 @@ func _prepare_current_day() -> void:
 		morning_ap = maxi(1, morning_ap - 1)
 		morning_notes.append("Konsekwencja Alarmu 100%: kontrola na klatce zabrała 1 poranną akcję!")
 
-	# Pamięć konsekwencji technicznych między dniami (kampania „Zima idzie”)
+	# Pamięć konsekwencji technicznych między dniami (kampania „Zima idzie” + v0.7)
 	if campaign.day_number > 1:
 		if campaign.has_flag(&"elevator_ignored") and not campaign.has_flag(&"elevator_fixed"):
 			change_building_condition(-5)
 			morning_notes.append("Nienaprawiona winda pogarsza Stan Techniczny Bloku nr 14 (-5).")
+		if campaign.has_flag(&"elevator_limited") and not campaign.has_flag(&"elevator_fixed"):
+			change_building_condition(-2)
+			morning_notes.append("Winda po prowizorycznej naprawie skrzypi na 2. piętrze (-2 Stan Techniczny).")
+		if campaign.has_flag(&"pipe_provisional") and not campaign.has_flag(&"leak_fixed"):
+			change_building_condition(-3)
+			morning_notes.append("Prowizoryczna opaska na rurze znowu przepuszcza krople (-3 Stan Techniczny).")
 		if campaign.has_flag(&"leak_worsened") and not campaign.has_flag(&"leak_fixed"):
 			change_building_condition(-7)
 			morning_notes.append("Zalegająca woda w piwnicy podmywa tynki i instalację (-7 Stan Techniczny)!")
-		if campaign.has_flag(&"heating_failed") and not campaign.has_flag(&"heating_fixed"):
+		if (campaign.has_flag(&"heating_failed") or campaign.has_flag(&"heating_cold")) and not campaign.has_flag(&"heating_stable"):
 			change_building_condition(-7)
 			relationships.change_resident_trust(-4)
 			morning_notes.append("Chłodne grzejniki przed zimą budzą złość lokatorów (-7 Stan Techniczny, -4 Zaufania).")
+		if campaign.has_flag(&"meeting_success"):
+			relationships.change_resident_trust(3)
+			morning_notes.append("Po udanym zebraniu lokatorzy sami pilnują porządku (+3 Zaufania)!")
+	morning_notes.append("Ogłoszenie na klatce: %s" % humor.get_poster_for_day(campaign.day_number))
 
 	morning_notes.append("%s: %s" % [day_script.get("title", ""), day_script.get("intro", "")])
 	morning_notes.append("Stan Techniczny Budynku: %d/100 (%s) · Pogoda: %s" % [
@@ -418,6 +436,16 @@ func complete_active_mission(victory: bool, summary: String, details: Dictionary
 		relationships.change_rival_influence(rival_delta)
 		if b_delta != 0:
 			change_building_condition(b_delta)
+		if details.has("set_flag") and StringName(details["set_flag"]) != &"":
+			campaign.set_flag(StringName(details["set_flag"]), true)
+		if int(details.get("parts_delta", 0)) != 0:
+			resources.add("parts", int(details["parts_delta"]))
+		if int(details.get("pewex_delta", 0)) != 0:
+			resources.add("pewex_goods", int(details["pewex_delta"]))
+		if details.has("npc_affinity") and details["npc_affinity"] is Dictionary:
+			var aff_map: Dictionary = details["npc_affinity"]
+			for rid in aff_map:
+				relationships.change_npc_affinity(StringName(rid), int(aff_map[rid]), mission.title)
 		if mission.resident_id != &"":
 			relationships.change_npc_affinity(mission.resident_id, 10 if victory else -8, mission.title)
 
@@ -1121,6 +1149,58 @@ func set_traffic_density(level_idx: int) -> void:
 func set_debug_paths(enabled: bool) -> void:
 	settings["debug_paths"] = enabled
 	save_settings()
+	state_changed.emit()
+
+
+func get_minigame_difficulty() -> int:
+	return clampi(int(settings.get("minigame_difficulty", 1)), 0, 2)
+
+
+func set_minigame_difficulty(diff_idx: int) -> void:
+	settings["minigame_difficulty"] = clampi(diff_idx, 0, 2)
+	save_settings()
+	state_changed.emit()
+
+
+func is_tutorial_seen(mg_id: StringName) -> bool:
+	return bool(seen_minigame_tutorials.get(mg_id, false))
+
+
+func mark_tutorial_seen(mg_id: StringName) -> void:
+	seen_minigame_tutorials[mg_id] = true
+
+
+func pick_contextual_joke(category: StringName, _speaker: StringName = &"") -> String:
+	return humor.pick_joke(category, campaign.story_flags)
+
+
+func apply_standalone_minigame_result(res: Dictionary) -> void:
+	var eff: Dictionary = res.get("effects", {})
+	var trust_d := int(eff.get("trust_delta", 0))
+	var rival_d := int(eff.get("rival_delta", 0))
+	var b_d := int(eff.get("building_delta", 0))
+	var susp_d := float(eff.get("suspicion_delta", 0.0))
+	if trust_d != 0:
+		relationships.change_resident_trust(trust_d)
+	if rival_d != 0:
+		relationships.change_rival_influence(rival_d)
+	if b_d != 0:
+		change_building_condition(b_d)
+	if susp_d != 0.0:
+		add_suspicion(susp_d, String(res.get("title", "Minigra")))
+	if int(eff.get("parts_delta", 0)) != 0:
+		resources.add("parts", int(eff["parts_delta"]))
+	if int(eff.get("pewex_delta", 0)) != 0:
+		resources.add("pewex_goods", int(eff["pewex_delta"]))
+	if int(eff.get("goods_acquired", 0)) > 0:
+		resources.add("flour", int(eff["goods_acquired"]))
+	if eff.has("set_flag") and StringName(eff["set_flag"]) != &"":
+		campaign.set_flag(StringName(eff["set_flag"]), true)
+	if eff.has("npc_affinity") and eff["npc_affinity"] is Dictionary:
+		for rid in eff["npc_affinity"]:
+			relationships.change_npc_affinity(StringName(rid), int(eff["npc_affinity"][rid]), String(res.get("title", "Minigra")))
+	minigame_history.append(res)
+	resources_changed.emit()
 	state_changed.emit()
 
 

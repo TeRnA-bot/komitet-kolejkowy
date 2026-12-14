@@ -14,6 +14,18 @@ const SCENE_EVENING := "res://scenes/EveningSummary.tscn"
 const SCENE_CHAPTER_SUMMARY := "res://scenes/ChapterSummary.tscn"
 const SCENE_RESULTS := "res://scenes/ResultsScreen.tscn"
 
+## Katalog 7 nowych dedykowanych scen minigier v0.7 (wspólna baza MinigameBase!)
+const MINIGAME_SCENES := {
+	&"pipe_repair":          "res://scenes/minigames/PipeRepairMinigame.tscn",
+	&"heating_control":      "res://scenes/minigames/HeatingMinigame.tscn",
+	&"wigry_investigation":  "res://scenes/minigames/WigryInvestigationMinigame.tscn",
+	&"cargo_logistics":      "res://scenes/minigames/CargoLogisticsMinigame.tscn",
+	&"radio_unitra":         "res://scenes/minigames/RadioTuningMinigame.tscn",
+	&"meeting_seating":      "res://scenes/minigames/MeetingSeatingMinigame.tscn",
+	&"pewex_budget":         "res://scenes/minigames/PewexBudgetMinigame.tscn",
+	&"inspection_audit":     "res://scenes/minigames/InspectionAuditMinigame.tscn",
+}
+
 var ui_theme: Theme
 
 
@@ -83,11 +95,39 @@ func go_to_neighborhood_hub() -> void:
 	_change_scene(SCENE_HUB)
 
 
+func launch_minigame(mg_id: StringName) -> bool:
+	if not MINIGAME_SCENES.has(mg_id):
+		return false
+	if AudioManager != null:
+		AudioManager.play_click()
+	GameState.begin_phase(mg_id)
+	_change_scene(String(MINIGAME_SCENES[mg_id]))
+	return true
+
+
 func launch_mission(mission: MissionData) -> bool:
 	if not GameState.start_mission(mission):
 		return false
 	if AudioManager != null:
 		AudioManager.play_click()
+	# Routing kluczowych misji kampanii na nowe, zróżnicowane minigry v0.7!
+	if mission.id == &"mission_water_leak":
+		GameState.begin_phase(&"pipe_repair")
+		_change_scene(MINIGAME_SCENES[&"pipe_repair"])
+		return true
+	if mission.id == &"mission_wigry_investigation":
+		GameState.begin_phase(&"wigry_investigation")
+		_change_scene(MINIGAME_SCENES[&"wigry_investigation"])
+		return true
+	if mission.id == &"mission_admin_inspection":
+		GameState.begin_phase(&"inspection_audit")
+		_change_scene(MINIGAME_SCENES[&"inspection_audit"])
+		return true
+	if mission.id == &"mission_heating_repair" or mission.repair_scenario_id == &"heating":
+		GameState.begin_phase(&"heating_control")
+		_change_scene(MINIGAME_SCENES[&"heating_control"])
+		return true
+
 	match mission.type:
 		MissionData.MissionType.QUEUE:
 			GameState.begin_phase(&"day")
@@ -99,8 +139,8 @@ func launch_mission(mission: MissionData) -> bool:
 			GameState.begin_phase(&"conflict")
 			_change_scene(SCENE_CONFLICT)
 		MissionData.MissionType.WATER_LEAK:
-			GameState.begin_phase(&"water_leak")
-			_change_scene(SCENE_WATER_LEAK)
+			GameState.begin_phase(&"pipe_repair")
+			_change_scene(MINIGAME_SCENES[&"pipe_repair"])
 		MissionData.MissionType.INVESTIGATION:
 			GameState.begin_phase(&"investigation")
 			_change_scene(SCENE_INVESTIGATION)

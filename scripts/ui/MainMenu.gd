@@ -118,6 +118,24 @@ func _build_audio_bus_sliders() -> void:
 		_bus_sliders[key] = sl
 		_bus_labels[key] = val_lbl
 
+	# Regulacja trudności minigier i kolejki (v0.7)
+	var drow := HBoxContainer.new()
+	var dlbl := Label.new()
+	dlbl.custom_minimum_size = Vector2(126, 0)
+	dlbl.add_theme_font_size_override("font_size", 8)
+	dlbl.text = "Trudność minigier:"
+	drow.add_child(dlbl)
+	var dopt := OptionButton.new()
+	dopt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dopt.add_theme_font_size_override("font_size", 8)
+	dopt.add_item("Łatwa (Spokojna)", 0)
+	dopt.add_item("Normalna (1984)", 1)
+	dopt.add_item("Trudna (Kryzysowa)", 2)
+	dopt.select(GameState.get_minigame_difficulty())
+	dopt.item_selected.connect(func(i: int) -> void: GameState.set_minigame_difficulty(i))
+	drow.add_child(dopt)
+	bus_sliders_box.add_child(drow)
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:

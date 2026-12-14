@@ -21,6 +21,7 @@ signal building_unhovered(building_id: StringName)
 
 var hovered := false
 var evening_glow := 0.0
+var lod_tier: int = 1
 var _t := 0.0
 var _btn: Button
 
@@ -63,6 +64,13 @@ func set_evening_glow(alpha: float) -> void:
 	queue_redraw()
 
 
+func set_lod_tier(tier: int) -> void:
+	var next := clampi(tier, 0, 2)
+	if next != lod_tier:
+		lod_tier = next
+		queue_redraw()
+
+
 func _draw() -> void:
 	var half := hotspot_size * 0.5
 	# Subtelne podświetlenie obrysu budynku przy najechaniu kursorem
@@ -76,10 +84,12 @@ func _draw() -> void:
 		draw_rect(Rect2(-half.x * 0.65, half.y * 0.15, hotspot_size.x * 0.65, hotspot_size.y * 0.25),
 				Color(glow_color, 0.18 * evening_glow))
 
-	# Opcjonalny, czytelny szyld dla kluczowych punktów handlowych (bez żadnych skrótów!)
-	if show_sign_badge and sign_text != "":
-		var bw := clampf(float(sign_text.length()) * 5.2 + 12.0, 56.0, 136.0)
-		var rect := Rect2(-bw * 0.5, -half.y - 16.0, bw, 13.0)
+	# Ostre szyldy pixel-art w Widoku Normalnym (LOD 1) i Zbliżeniu (LOD 2) — ZERO skrótów!
+	var show_sign := (show_sign_badge or lod_tier >= 2) and sign_text != ""
+	if show_sign:
+		var bw := clampf(float(sign_text.length()) * 5.2 + 12.0, 56.0, 148.0)
+		var rect := Rect2((-bw * 0.5), (-half.y - 16.0), bw, 13.0)
+		rect.position = rect.position.round()
 		draw_rect(rect, sign_bg_color)
 		draw_rect(rect, sign_text_color, false, 1.0)
 		PixelArt.draw_text_centered(self, 0.0, rect.position.y + 9.5, sign_text, 7, sign_text_color)

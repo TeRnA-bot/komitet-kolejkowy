@@ -195,6 +195,24 @@ static func make_map_pin_style(bg: Color, border: Color) -> StyleBoxFlat:
 	return sb
 
 
+## Przycisk typu przełącznik/pieczątka PRL w wybranym kolorze tła i ramki.
+static func make_stamp_button(bg: Color, border: Color) -> StyleBoxFlat:
+	return _switch_box(bg, border, Palette.UI_BORDER)
+
+
+## Papierowa karta instrukcji / formularza PRL z subtelnym ciemnym obramowaniem.
+static func make_paper_card() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Palette.PAPER_FORM
+	sb.border_color = Color("5a4b38")
+	sb.set_border_width_all(1)
+	sb.border_width_bottom = 2
+	sb.border_width_right = 2
+	sb.set_content_margin_all(5)
+	sb.anti_aliasing = false
+	return sb
+
+
 ## Styl głównego przycisku akcji (oliwkowo-zielona tablica przełącznikowa PRL).
 static func style_primary_action_button(btn: Button) -> void:
 	btn.add_theme_stylebox_override("normal", _switch_box(Palette.UI_BTN_GREEN, Color("86ab75"), Palette.UI_BORDER))

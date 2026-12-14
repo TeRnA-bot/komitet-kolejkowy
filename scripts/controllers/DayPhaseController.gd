@@ -6,12 +6,70 @@ extends Node2D
 ## Cały interfejs (HUD) jest oddzielony – czyta stan i wywołuje publiczne komendy.
 
 enum TargetMode { NONE, SWAP, ABILITY }
+enum QueueStage { PRE_DELIVERY, DELIVERY, SELLING }
+enum DifficultyTier { CALM, TOUGH, CRISIS }
 
 signal log_message(text: String, category: StringName)
 signal hint_requested(text: String)
 signal targeting_changed(prompt: String)
 signal selection_changed(unit: Unit)
+signal stage_changed(new_stage: int)
 signal level_ended(result: Dictionary)
+
+const DIFFICULTY_INFO := {
+	DifficultyTier.CALM: {
+		"name": "Dostawa spokojna",
+		"extra_citizens": 0,
+		"stock_bonus": 0,
+		"desc": "Standardowa poranna kolejka. Dobre warunki do zaplanowania zmian i oszczędzania zasobów.",
+	},
+	DifficultyTier.TOUGH: {
+		"name": "Dostawa trudna",
+		"extra_citizens": 2,
+		"stock_bonus": -2,
+		"desc": "Większy tłok przed sklepem, szybsze zwroty akcji i aktywniejszy Cwaniak z innego osiedla.",
+	},
+	DifficultyTier.CRISIS: {
+		"name": "Dostawa kryzysowa",
+		"extra_citizens": 3,
+		"stock_bonus": -4,
+		"desc": "Deficyt towaru! Częste niespodzianki kierowniczki, konkurencja z Bloku nr 16 i wzmożone kontrole.",
+	},
+}
+
+const DELIVERY_TWISTS := [
+	{
+		"id": &"short_shipment",
+		"truck": "zuk",
+		"headline": "Podjeżdża dostawczy Żuk A07 — „Przywieźli o 3 porcje mniej!”",
+		"detail": "Kierowniczka kręci głową: „Z centrali obcięli przydział. Kto nie pilnuje szyku, ten odejdzie z pustą siatką.”",
+		"stock_delta": -3,
+	},
+	{
+		"id": &"wrong_crate",
+		"truck": "nysa",
+		"headline": "Podjeżdża Nysa 522 — „Pomyłka w magazynie: dorzucili skrzynkę herbaty!”",
+		"detail": "Mięsa jest o 2 szt. mniej, ale w ramach rekompensaty kierowniczka oddaje 1 pełny Termos herbaty.",
+		"stock_delta": -2,
+		"free_thermos": 1,
+	},
+	{
+		"id": &"late_big_star",
+		"truck": "star200",
+		"headline": "Ciężarówka Star 200 spóźniona — „Więcej towaru, ale kolejka nerwowa!”",
+		"detail": "Na pace jest +4 szt. dodatkowego towaru, jednak wszyscy stracili już po 10 pkt Cierpliwości od czekania.",
+		"stock_delta": 4,
+		"patience_delta": -10.0,
+	},
+	{
+		"id": &"rival_alert",
+		"truck": "zuk",
+		"headline": "Dostawczy Żuk i delegacja z Bloku nr 16!",
+		"detail": "Konkurencyjny Komitet już podbiega pod drzwi — przed sklepem robi się ciasno (+1 klient z przodu).",
+		"stock_delta": 0,
+		"extra_front": 1,
+	},
+]
 
 const THERMOS_HEAL := 35.0
 const KID_DELIVERY_HEAL := 30.0
@@ -59,6 +117,16 @@ var selected_unit: Unit = null
 var target_mode: TargetMode = TargetMode.NONE
 var target_source: Unit = null
 
+# Kolejka 2.0: 3 etapy, trudność, nowe akcje taktyczne z cooldownem i ciężarówka dostawcza
+var queue_stage: QueueStage = QueueStage.PRE_DELIVERY
+var difficulty_tier: DifficultyTier = DifficultyTier.CALM
+var current_delivery_twist: Dictionary = {}
+var talk_cooldown := 0.0
+var negotiate_cooldown := 0.0
+var counter_shove_cooldown := 0.0
+var backroom_bonus_ready := false
+var _delivery_truck_sprite: Sprite2D = null
+
 var _shown_hints: Dictionary = {}
 var _pending_result: Dictionary = {}
 var _results_sent := false
@@ -72,8 +140,19 @@ func _ready() -> void:
 	level = GameState.level
 
 	time_left = level.time_limit
-	stock = level.starting_stock
-	max_stock = level.starting_stock
+	# Dobór poziomu trudności dostawy (Spokojna / Trudna / Kryzysowa) z dnia kampanii lub ustawień!
+	var day_n := GameState.campaign.day_number if GameState.campaign_mode else 1
+	var diff_opt := int(GameState.get_minigame_difficulty()) if GameState.has_method("get_minigame_difficulty") else 1
+	if day_n >= 5 or diff_opt >= 2:
+		difficulty_tier = DifficultyTier.CRISIS
+	elif day_n >= 3 or diff_opt == 1:
+		difficulty_tier = DifficultyTier.TOUGH
+	else:
+		difficulty_tier = DifficultyTier.CALM
+	var dinfo: Dictionary = DIFFICULTY_INFO[difficulty_tier]
+
+	stock = maxi(10, level.starting_stock + int(dinfo.get("stock_bonus", 0)))
+	max_stock = stock
 	queue.capacity = level.queue_capacity
 	queue_path.visible_slots = level.queue_capacity
 	zone_overlay.queue_path = queue_path
@@ -82,6 +161,7 @@ func _ready() -> void:
 	queue.queue_changed.connect(_on_queue_changed)
 	day_events.event_started.connect(_on_event_started)
 	day_events.event_ended.connect(_on_event_ended)
+	day_events.queue_twist_triggered.connect(_on_queue_twist_triggered)
 	serve_timer.timeout.connect(_on_serve_timer_timeout)
 	arrival_timer.timeout.connect(_on_arrival_timer_timeout)
 	GameState.alarm_triggered.connect(_on_alarm_triggered)
@@ -91,12 +171,12 @@ func _ready() -> void:
 	_spawn_enemies()
 	_sync_positions(false)
 
-	day_events.setup(level, rng)
-	day_events.start()
-
+	# Etap A (PRE_DELIVERY): kolejka stoi i czeka na przyjazd dostawy; gracz może ustawić szyk!
+	queue_stage = QueueStage.PRE_DELIVERY
+	for enemy in enemies:
+		enemy.deactivate()
+	day_events.setup(level, rng, int(difficulty_tier))
 	serve_timer.wait_time = level.serve_interval
-	serve_timer.start()
-	_schedule_next_arrival()
 
 	if hud != null:
 		hud.bind(self)
@@ -104,8 +184,10 @@ func _ready() -> void:
 	if not units.is_empty():
 		select_unit(units[0])
 
-	log_event("Poziom: %s. Towar: %s (%d szt.)." % [level.title, level.goods_name, stock], &"event")
-	hint_once(&"start", "Cel: doprowadź choć jedną osobę z komitetu do drzwi sklepu. Kliknij kartę poniżej lub użyj klawiszy 1–3.")
+	log_event("ETAP A (Przed dostawą): %s · %s · %s (%d szt.)." % [
+		String(dinfo["name"]), level.title, level.goods_name, stock
+	], &"event")
+	hint_once(&"start", "Etap A: ustaw szyk startowy (Zamień / Rezerwa / Stołek), a potem rozpocznij przyjazd dostawy!")
 
 
 func _exit_tree() -> void:
@@ -122,7 +204,13 @@ func _process(delta: float) -> void:
 				GameManager.show_results(_pending_result)
 		return
 
+	if queue_stage != QueueStage.SELLING:
+		return
+
 	time_left = maxf(0.0, time_left - delta)
+	talk_cooldown = maxf(0.0, talk_cooldown - delta)
+	negotiate_cooldown = maxf(0.0, negotiate_cooldown - delta)
+	counter_shove_cooldown = maxf(0.0, counter_shove_cooldown - delta)
 
 	# Obsługa pauzy kasy podczas przerwy technicznej + wpływ pogody z kampanii
 	var on_break := day_events.is_serving_paused()
@@ -202,7 +290,8 @@ func _spawn_roster() -> void:
 
 
 func _populate_initial_queue() -> void:
-	for _i in range(level.initial_citizens_ahead):
+	var extra_ahead := int(DIFFICULTY_INFO[difficulty_tier].get("extra_citizens", 0))
+	for _i in range(level.initial_citizens_ahead + extra_ahead):
 		queue.append_member(_create_citizen(false))
 	for id_str in level.starting_queue_ids:
 		var unit := _find_unit_by_id(StringName(id_str))
@@ -216,6 +305,199 @@ func _populate_initial_queue() -> void:
 	for unit in units:
 		if not queue.has(unit):
 			unit.set_state(Unit.State.RESERVE)
+
+
+# --- Kolejka 2.0: przejścia Etap A -> Etap B (Dostawa) -> Etap C (Sprzedaż) ---
+
+func advance_to_delivery() -> Dictionary:
+	if queue_stage != QueueStage.PRE_DELIVERY or finished:
+		return current_delivery_twist
+	queue_stage = QueueStage.DELIVERY
+	current_delivery_twist = DELIVERY_TWISTS[rng.randi() % DELIVERY_TWISTS.size()]
+	var sd := int(current_delivery_twist.get("stock_delta", 0))
+	if sd != 0:
+		stock = maxi(8, stock + sd)
+		max_stock = maxi(max_stock, stock)
+	if int(current_delivery_twist.get("free_thermos", 0)) > 0:
+		GameState.thermoses += int(current_delivery_twist["free_thermos"])
+	var pd := float(current_delivery_twist.get("patience_delta", 0.0))
+	if pd < 0.0:
+		for u in units:
+			u.patience = maxf(18.0, u.patience + pd)
+	if int(current_delivery_twist.get("extra_front", 0)) > 0 and not queue.is_full():
+		queue.insert_member(0, _create_citizen(true))
+	_animate_delivery_truck(String(current_delivery_twist.get("truck", "zuk")))
+	log_event("ETAP B (Dostawa): %s" % String(current_delivery_twist["headline"]), &"event")
+	stage_changed.emit(int(queue_stage))
+	return current_delivery_twist
+
+
+func _animate_delivery_truck(truck_kind: String) -> void:
+	if is_instance_valid(_delivery_truck_sprite):
+		_delivery_truck_sprite.queue_free()
+	var path := "res://assets/sprites/vehicles/%s_se.png" % truck_kind
+	if not ResourceLoader.exists(path):
+		return
+	var spr := Sprite2D.new()
+	spr.texture = load(path) as Texture2D
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.position = Vector2(-60, 224)
+	spr.z_index = 6
+	actors_node.add_child(spr)
+	_delivery_truck_sprite = spr
+	var tw := create_tween()
+	tw.tween_property(spr, "position:x", 545.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func confirm_delivery_choice(choice_idx: int) -> void:
+	if queue_stage != QueueStage.DELIVERY or finished:
+		return
+	match choice_idx:
+		0: # Negocjacje z kierowniczką przed otwarciem
+			var has_grandma := false
+			for u in get_queued_units():
+				if u.data != null and u.data.id == &"grandma":
+					has_grandma = true
+			stock += 3
+			max_stock = maxi(max_stock, stock)
+			var sus_d := -3.0 if has_grandma else 4.0
+			GameState.add_suspicion(sus_d, "Rozmowa z kierowniczką przy rozładunku")
+			log_event("Negocjacje przy dostawie: +3 szt. towaru (%s Podejrzeń)." % [
+				"-3" if has_grandma else "+4"
+			], &"good")
+		1: # Uspokojenie kolejki herbatą i żartem
+			for u in units:
+				u.heal_patience(14.0)
+			log_event("Żart i ciepłe słowo przed otwarciem: +14 Cierpliwości dla całego Komitetu!", &"good")
+		2: # Twardy szyk przy drzwiach
+			var lead: Unit = null
+			var best_idx := 9999
+			for u in get_queued_units():
+				var idx := queue.index_of(u)
+				if idx >= 0 and idx < best_idx:
+					best_idx = idx
+					lead = u
+			if lead != null and best_idx >= 2:
+				queue.move_member(lead, best_idx - 2)
+			GameState.add_suspicion(7.0, "Ostre podejście pod drzwi przed otwarciem")
+			log_event("Twarde zajęcie szyku: lider 2 miejsca bliżej drzwi (+7 Podejrzeń).", &"warn")
+	_enter_selling_stage()
+
+
+func _enter_selling_stage() -> void:
+	queue_stage = QueueStage.SELLING
+	day_events.start()
+	serve_timer.start()
+	_schedule_next_arrival()
+	for enemy in enemies:
+		enemy.activate()
+	log_event("ETAP C (Sprzedaż): Sklep otwarty! Utrzymuj szyk i reaguj na wydarzenia.", &"event")
+	stage_changed.emit(int(queue_stage))
+
+
+## 3 nowe aktywne interakcje taktyczne Kolejki 2.0 (każda z własnym kosztem i cooldownem!)
+func talk_to_neighbors() -> bool:
+	if finished or queue_stage != QueueStage.SELLING or talk_cooldown > 0.0:
+		return false
+	talk_cooldown = 18.0
+	for u in get_queued_units():
+		u.heal_patience(12.0)
+	# Koszt: chwila zagadania spowalnia następną obsługę kasy o +2.5 s
+	if not serve_timer.is_stopped():
+		serve_timer.start(serve_timer.time_left + 2.5)
+	var joke := "„A co rzucili?” „Nie wiem, ale kolejka już jest!”"
+	if GameState.has_method("pick_contextual_joke"):
+		var j := GameState.pick_contextual_joke(&"kolejka", &"grandma")
+		if j != "":
+			joke = j
+	log_event("Rozmowa z sąsiadami (+12 Cierpliwości, +2.5s kolejki): %s" % joke, &"good")
+	FloatingText.spawn(effects_node, Vector2(310, 140), "+12 CIERPL.", Palette.PATIENCE_HIGH)
+	return true
+
+
+func negotiate_manager() -> bool:
+	if finished or queue_stage != QueueStage.SELLING or negotiate_cooldown > 0.0:
+		return false
+	negotiate_cooldown = 24.0
+	var has_grandma := false
+	for u in get_queued_units():
+		if u.data != null and u.data.id == &"grandma":
+			has_grandma = true
+	var sus_cost := 2.0 if has_grandma else 6.0
+	GameState.add_suspicion(sus_cost, "Negocjacje z kierowniczką sklepu")
+	if day_events.end_break_early():
+		log_event("Negocjacje z kierowniczką: Przerwa techniczna zakończona natychmiast (+%d Podejrzeń)!" % int(sus_cost), &"good")
+	else:
+		var bonus := 4 if backroom_bonus_ready else 2
+		backroom_bonus_ready = false
+		stock += bonus
+		max_stock = maxi(max_stock, stock)
+		log_event("Negocjacje z kierowniczką: wyłożono +%d szt. z zaplecza (+%d Podejrzeń)!" % [bonus, int(sus_cost)], &"good")
+		FloatingText.spawn(effects_node, Vector2(510, 128), "+%d TOWAR" % bonus, Palette.AMBER_LAMP)
+	return true
+
+
+func counter_shove() -> bool:
+	if finished or queue_stage != QueueStage.SELLING or counter_shove_cooldown > 0.0:
+		return false
+	var target_u := selected_unit if (selected_unit != null and selected_unit.state == Unit.State.QUEUED) else null
+	if target_u == null:
+		var qu := get_queued_units()
+		if qu.is_empty():
+			return false
+		target_u = qu[0]
+	counter_shove_cooldown = 16.0
+	target_u.patience = maxf(6.0, target_u.patience - 10.0)
+	GameState.add_suspicion(5.0, "Twarda kontra na przepychankę w kolejce")
+	for enemy in enemies:
+		if enemy.has_method("stun"):
+			enemy.stun(7.0)
+		elif "cooldown_left" in enemy:
+			enemy.cooldown_left = maxf(float(enemy.cooldown_left), 7.0)
+	log_event("Kontra na przepychankę (%s -10 Cierpl., +5 Podejrzeń): Cwaniak odepchnięty na 7 s!" % target_u.display_name, &"warn")
+	FloatingText.spawn(effects_node, target_u.position + Vector2(0, -24), "NIE PCHAĆ SIĘ!", Palette.AMBER_LAMP)
+	return true
+
+
+func _on_queue_twist_triggered(ev: Dictionary) -> void:
+	if finished or queue_stage != QueueStage.SELLING:
+		return
+	var kind: StringName = ev.get("kind", &"")
+	match kind:
+		&"stock_delta":
+			stock = maxi(3, stock + int(ev.get("amount", -2)))
+		&"wrong_product":
+			stock = maxi(4, stock - 2)
+			GameState.thermoses += 1
+		&"cut_in_front", &"extra_citizen":
+			if not queue.is_full():
+				var pos_i := 1 if kind == &"cut_in_front" else mini(3, queue.size())
+				queue.insert_member(pos_i, _create_citizen(true))
+		&"rival_push":
+			if not queue.is_full():
+				queue.insert_member(0, _create_citizen(true))
+			if GameState.campaign_mode:
+				GameState.relationships.change_rival_influence(2)
+		&"citizens_leave":
+			var to_remove := int(ev.get("amount", 2))
+			for _k in range(to_remove):
+				for i in range(queue.size()):
+					var m := queue.get_at(i)
+					if m is Citizen:
+						queue.remove_member(m)
+						m.queue_free()
+						break
+		&"humor_boost":
+			for u in get_queued_units():
+				u.heal_patience(10.0)
+		&"milicja_pass":
+			GameState.add_suspicion(4.0, "Przejazd patrolu MO pod sklepem")
+			for enemy in enemies:
+				if "cooldown_left" in enemy:
+					enemy.cooldown_left = maxf(float(enemy.cooldown_left), 8.0)
+		&"backroom_opportunity":
+			backroom_bonus_ready = true
+	_check_end_conditions()
 
 
 func _spawn_enemies() -> void:

@@ -83,6 +83,19 @@ func swap_members(a: QueueMember, b: QueueMember) -> bool:
 	return true
 
 
+func move_member(member: QueueMember, new_index: int) -> bool:
+	var cur := index_of(member)
+	if cur < 0:
+		return false
+	var target := clampi(new_index, 0, members.size() - 1)
+	if cur == target:
+		return false
+	members.remove_at(cur)
+	members.insert(target, member)
+	queue_changed.emit()
+	return true
+
+
 func get_units() -> Array[Unit]:
 	var result: Array[Unit] = []
 	for member in members:

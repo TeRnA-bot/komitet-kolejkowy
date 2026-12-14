@@ -1,28 +1,26 @@
 # Changelog — Komitet Kolejkowy
 
-## [v0.6 – Nasze Osiedle 1984 (Integracja mapy A+C, pojazdów, sklepów i postaci)]
+## [v0.7 – Głębia Rozgrywki (Ostrość LOD, Piesi, Skala Pojazdów, Kolejka 2.0, 10 Minigier, Humor 1984)]
 ### Najważniejsze zmiany
-- **Nowa warstwowa mapa osiedla `2048 × 1138` (układ A+C):** zintegrowano zatwierdzoną mapę osiedla (`assets/backgrounds/neighborhood_reference.png`) wraz z oczyszczoną bazą bez 9 statycznych pojazdów na asfalcie (`assets/backgrounds/ground/estate_clean_base.png`), maską asfaltu (`data/road_mask_2048x1138.png`) oraz 3-poziomową kamerą `Camera2D` (`0.3125×` ↔ `0.62×` ↔ `1.0×`).
-- **9 osobnych scen budynków/sklepów i 25 pełnych lokacji (ZERO skrótów):** dodano `InteractiveBuilding.gd` oraz sceny `PewexBuilding`, `PssSpolemBuilding`, `KioskRuchuBuilding`, `CentralCourtyardBuilding`, `BoilerHouseBuilding`, `ClinicBuilding`, `SchoolBuilding`, `GaragesBuilding` i `MarketStallsBuilding`. Wyeliminowano również skróty `PSS` i `PWX` z interfejsu i mapy.
-- **Wyodrębnione pojazdy 1984 w 4 kierunkach osi jezdni (16 modeli + furmanka):** wycięto z planszy koncepcyjnej (czyste PNG bez artefaktów) Fiat 126p, Fiat 125p, rzadką Syrenę 105, Żuka A07, Nysę 522, Stara 200, Jelcza PR110 i rzadkiego regionalnego **Jelcza 043 „Ogórek”**; przygotowano spójne warianty służb (**Fiat 125p MO**, **Nysa MO**, **Karetka Nysa**, **Straż Star 200**, **Żuk techniczny**) oraz pełne 4 kierunki `SE/SW/NW/NE` dla Poloneza i Ikarusa 280. Skalibrowano 10 tras `Path2D` — audyt `verify_asphalt_paths()` potwierdza **3648/3648 próbek (100%, `off = 0`) na asfalcie**.
-- **Pewex, gospodarka dewizowa i Cinkciarz Waldek:** wprowadzono **Dolary (`$`)**, **Bony towarowe Pekao** i **Towary z Pewexu** (`ResourceSystem.gd`, `TopStatusBar`, `GameState.execute_pewex_or_cinkciarz_trade()`), 9. mieszkańca osiedla (**Waldek spod Pewexu – Cinkciarz**) z własnym sprite'em `npc_cinkciarz.png` i portretem, handel towarami importowanymi w oknie Pewexu oraz 23. scenkę środowiskową (`cinkciarz_pewex`).
-- **Wycięte z planszy 1984 sylwetki i portrety 5 głównych bohaterów:** zaktualizowano portrety `48×48`, arkusze `96×44` (poprawione skalowanie w `Unit.gd` dla kolejki `DayPhase`) i arkusze izometryczne dla Babci, Kuzyna, Dzieciaka, Wujka i Sąsiada.
-- **Nowy graf chodników `AStar2D` (36 węzłów, 3 zebry, 15 mieszkańców):** ścieżki piesze na mapie A+C z wejściem na Centralne Podwórko przez otwartą wschodnią bramę (bez przecinania elewacji budynków) oraz zaktualizowane współrzędne 5 odbiorników **Radia Unitra** i 23 scenek środowiskowych.
-- **Nowa logiczna struktura assetów:** wypełniono katalogi `assets/{backgrounds,buildings,vehicles,characters,shops,props,signage}/...`.
-- **SaveSystem v4 + 85 testów automatycznych:** rozszerzono zapis/odczyt o dolary, bony Pekao, towary z Pewexu i 9 relacji; testy `SmokeTest.tscn` przechodzą w 100% (**85 PASS, 0 FAIL**, czysty `stderr`), a wszystkie 8 zrzutów `docs/screenshots/v06_*.png` przeszły ręczną kontrolę wizualną.
+- **Ostrość obrazu, pixel-snapping i 3 poziomy LOD:** wyostrzono pixel-artowo bazę mapy `estate_clean_base.png`, włączono `snap_2d_vertices_to_pixel=true`, przestawiono kamerę na czyste poziomy `0.3125×` (Ogólny) ↔ `0.5×` (Normalny) ↔ `1.0×` (Zbliżenie 1:1) oraz dodano niezależną warstwę `EstateDetailLayer.gd` z 8 ostrymi assetami detali (słupek 127, ławki, kosze, skrzynki pocztowe, skrzynki z mlekiem, tabliczki klatek, tablice ogłoszeń PRL i plakaty).
+- **Przebudowa nawigacji pieszych (`AmbientNPCSystem.gd`):** wprowadzono 14 poligonów kolizji budynków (`BLOCKED_ZONES`), 46 węzłów `AStar2D`, 3 przejścia zebra, bezpieczne omijanie mieszkańców z kontrolą `is_point_walkable()`, indywidualne stany aktywności, animacje gestów bez dymków oraz rozszerzony tryb debugowania `[F3]` z czerwonymi poligonami stref niedostępnych. Audyt `verify_pedestrian_network()`: **1126/1126 próbek czystych (`blocked_hits = 0`, `jaywalk_hits = 0`)**.
+- **Wspólna skala świata pojazdów + nowy przegubowy Ikarus 280:** ujednolicono proporcje wszystkich 16 pojazdów względem człowieka (`27 px`): Fiat 126p `42 px`, FSO 125p `58 px`, Żuk `64 px`, Nysa `68 px`, Star 200 `92 px`, Jelcz „Ogórek” `126 px` (`3,00×`), Jelcz PR110 `136 px` (`3,24×`), nowy przegubowy Ikarus 280 `168 px` (`4,00×`). Dodano scenę kontrolną `scenes/VehicleScaleTest.tscn`.
+- **Kolejka do sklepu 2.0:** 3 etapy (`Przed dostawą` → `Dostawa` z animowanym pojazdem i 3 wyborami otwarcia → `Sprzedaż`), 3 poziomy trudności (`Spokojna / Trudna / Kryzysowa`), 12 niepowtarzających się wydarzeń kolejkowych (`DayEvents.gd`) i 3 nowe aktywne interakcje z kosztem/cooldownem (*Rozmowa*, *Negocjuj z kierowniczką*, *Kontra na przepychankę*).
+- **Uniwersalny system `MinigameBase` i 10 unikalnych minigier:** dodano 7 nowych scen w `scenes/minigames/` (`PipeRepairMinigame`, `HeatingMinigame`, `WigryInvestigationMinigame`, `CargoLogisticsMinigame`, `RadioTuningMinigame`, `MeetingSeatingMinigame`, `PewexBudgetMinigame`, `InspectionAuditMinigame`), rozbudowano `RepairMission` o sukces częściowy (`elevator_limited`) i `ResidentConflict` o obserwację rozmówców i kontekst ze `story_flags`. Dodano 4-stopniowe wyniki, konsekwencje między dniami, pomijanie powtórzeń tutoriali i regulację trudności w Opcjach Menu Głównego.
+- **Humor i satyra z epoki 1984 (`HumorSystem.gd`):** 44 autentyczne żarty PRL w 10 kategoriach z pamięcią bez powtórzeń, żarty reaktywne na flagi kampanii, plakaty na klatkach oraz gesty sytuacyjne mieszkańców.
+- **Testy i weryfikacja wizualna:** `SmokeTest.tscn` osiągnął **90 PASS, 0 FAIL** (`EXIT=0`, czysty `stderr`), a 15 zrzutów ekranu `docs/screenshots/v07_*.png` przeszło pełną ręczną kontrolę wizualną.
 
-## [v0.4 – Prawdziwe Życie Osiedla („Zima idzie”, Jesień 1984)]
-### Najważniejsze zmiany
-- **Pełne nazwy wszystkich 24 lokacji — zero skrótów w UI:** usunięto skróty (`KR`, `HQ`, `TRZ`, `GAR`, `BUS`, `B14`, `B16`, `SP`, `WAR`, `PL`, `M`) ze wszystkich znaczników mapy i interfejsu.
-- **Główna kampania „Zima idzie” + Stan Techniczny Budynku (`0–100`):** 7-dniowy ciąg fabularny z pamięcią konsekwencji (`story_flags`).
-- **Dwie nowe minigry i koniec pustych klik-zadań:** `WaterLeakMission.tscn` (*„Woda w piwnicy”*), `InvestigationMission.tscn` (*„Zaginiony rower Wigry 3”* i *„Kontrola administracji spółdzielni”*), 3-wyborowe wydarzenia fabularne i realne decyzje lokacyjne.
-- **Kartoteka 8 Mieszkańców, 22 scenki, melancholijna muzyka PRL 1984 i przestrzenne Radio Unitra** z obsługą legalnej playlisty użytkownika (`user://radio_playlist/playlist.json`).
+## [v0.6 – Nasze Osiedle 1984]
+- Warstwowa mapa A+C `2048 × 1138` bez statycznych pojazdów, 9 osobnych scen budynków/sklepów (`Pewex`, `PSS Społem`, `Kiosk Ruchu` i in.), 16 pojazdów 1984 w 4 kierunkach osi, gospodarka dewizowa (Dolary, Bony Pekao, Cinkciarz Waldek), 5 wyciętych z planszy bohaterów 1984, 25 pełnych lokacji (zero skrótów).
+
+## [v0.4 – Prawdziwe Życie Osiedla („Zima idzie”)]
+- Kampania „Zima idzie”, Stan Techniczny Budynku, 24 pełne lokacje, 8 mieszkańców, melancholijna muzyka PRL i przestrzenne Radio Unitra.
 
 ## [v0.3 – Realistyczne Osiedle (1984)]
-- Kanon wizualny 1984, kierunkowe modele pojazdów 3/4 (zero obracania płaskich sprite'ów), furmanka konna, graf `AStar2D` dla pieszych, 15 scenek środowiskowych, obowiązkowy postęp dnia (`can_advance_day()`), 7-magistralowy system audio i tryb debug `[F3]`.
+- Kanon 1984, kierunkowe pojazdy 3/4, furmanka konna, graf `AStar2D`, obowiązkowy postęp dnia i 7-magistralowy dźwięk.
 
 ## [v0.2 – Żyjące Osiedle]
-- Brutalistyczny interfejs PRL (`ThemeBuilder`), animowani mieszkańcy, ruch uliczny, pogoda, pory dnia, rozwój 5 postaci (XP/poziomy), system zapisu w 3 slotach + autosave i 7-dniowa kampania.
+- Brutalistyczny interfejs PRL, animowane osiedle, pogoda, pory dnia, rozwój 5 postaci (XP), zapisy w 3 slotach + autosave.
 
 ## [v0.1 – Strategia Osiedlowa / MVP]
-- Pierwsza grywalna wersja: faza poranna w piwnicy, mapa osiedla, kolejka przed mięsnym, naprawa windy, konflikt sąsiedzki i podsumowanie wieczorne.
+- Pierwsza grywalna wersja MVP kolejki, piwnicy, naprawy windy i konfliktu sąsiedzkiego.

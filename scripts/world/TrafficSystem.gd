@@ -116,26 +116,60 @@ const HORSE_CART_PTS: Array[Vector2] = [
 	Vector2(2032, 906),
 ]
 
-## Katalog 16 pojazdów epoki 1984 wraz ze ścieżką w nowej strukturze assets/vehicles/
+## Wspólna skala świata v0.7 (człowiek 1.72 m ≈ 27 px wys.; Maluch 3.05 m = 42 px dł.;
+## Jelcz PR110 12.0 m = 136 px [3.24× Malucha!]; Ikarus 280 16.5 m = 168 px [4.00× Malucha!]).
+const HUMAN_REF_HEIGHT_PX := 27.0
 const VEHICLE_SPECS := {
-	"fiat126p":         {"sub": "cars",       "file": "fiat126p",       "speed": 62.0, "frames": 1, "weight": 40, "role": "car",      "sound": &"veh_maluch",    "anchor_y": 33.0},
-	"fiat125p":         {"sub": "cars",       "file": "fiat125p",       "speed": 68.0, "frames": 1, "weight": 28, "role": "car",      "sound": &"veh_fiat125p",  "anchor_y": 38.0},
-	"polonez":          {"sub": "cars",       "file": "polonez",        "speed": 70.0, "frames": 1, "weight": 15, "role": "car",      "sound": &"veh_polonez",   "anchor_y": 38.0},
-	"syrena":           {"sub": "cars",       "file": "syrena105",      "speed": 54.0, "frames": 1, "weight": 6,  "role": "car",      "sound": &"veh_syrena",    "anchor_y": 38.0},
-	"zuk":              {"sub": "vans",       "file": "zuk_a07",        "speed": 52.0, "frames": 1, "weight": 6,  "role": "van",      "sound": &"veh_zuk",       "anchor_y": 44.0},
-	"nysa":             {"sub": "vans",       "file": "nysa_522",       "speed": 54.0, "frames": 1, "weight": 5,  "role": "van",      "sound": &"veh_nysa",      "anchor_y": 44.0},
-	"star200":          {"sub": "vans",       "file": "star_200",       "speed": 44.0, "frames": 1, "weight": 0,  "role": "delivery", "sound": &"veh_star",      "anchor_y": 50.0},
-	"jelcz_pr110":      {"sub": "buses",      "file": "jelcz_pr110",    "speed": 42.0, "frames": 1, "weight": 0,  "role": "bus",      "sound": &"veh_jelcz",     "anchor_y": 58.0},
-	"ikarus_280":       {"sub": "buses",      "file": "ikarus_280",     "speed": 38.0, "frames": 2, "weight": 0,  "role": "bus",      "sound": &"veh_ikarus",    "anchor_y": 60.0},
-	"jelcz_ogorek":     {"sub": "buses",      "file": "jelcz_ogorek",   "speed": 38.0, "frames": 1, "weight": 0,  "role": "bus",      "sound": &"veh_jelcz",     "anchor_y": 58.0},
-	"fiat125p_mo":      {"sub": "services",   "file": "fiat125p_mo",    "speed": 64.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_fiat125p",  "anchor_y": 38.0},
-	"nysa_mo":          {"sub": "services",   "file": "nysa_mo",        "speed": 58.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_nysa",      "anchor_y": 44.0},
-	"fiat125p_karetka": {"sub": "services",   "file": "nysa_karetka",   "speed": 64.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_nysa",      "anchor_y": 44.0},
-	"star_straz":       {"sub": "services",   "file": "star_straz",     "speed": 50.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_star",      "anchor_y": 50.0},
-	"smieciarka_mpo":   {"sub": "services",   "file": "smieciarka_mpo", "speed": 38.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_star",      "anchor_y": 50.0},
-	"zuk_techniczny":   {"sub": "services",   "file": "zuk_techniczny", "speed": 50.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_zuk",       "anchor_y": 44.0},
-	"horse_cart":       {"sub": "horse_cart", "file": "horse_cart",     "speed": 22.0, "frames": 4, "weight": 0,  "role": "cart",     "sound": &"veh_horse_cart","anchor_y": 36.0},
+	"fiat126p":         {"sub": "cars",       "file": "fiat126p",       "speed": 62.0, "frames": 1, "weight": 40, "role": "car",      "sound": &"veh_maluch",    "anchor_y": 33.0, "real_m": 3.05,  "target_len_px": 42.0},
+	"syrena":           {"sub": "cars",       "file": "syrena105",      "speed": 54.0, "frames": 1, "weight": 6,  "role": "car",      "sound": &"veh_syrena",    "anchor_y": 38.0, "real_m": 4.04,  "target_len_px": 56.0},
+	"fiat125p":         {"sub": "cars",       "file": "fiat125p",       "speed": 68.0, "frames": 1, "weight": 28, "role": "car",      "sound": &"veh_fiat125p",  "anchor_y": 38.0, "real_m": 4.23,  "target_len_px": 58.0},
+	"polonez":          {"sub": "cars",       "file": "polonez",        "speed": 70.0, "frames": 1, "weight": 15, "role": "car",      "sound": &"veh_polonez",   "anchor_y": 38.0, "real_m": 4.27,  "target_len_px": 59.0},
+	"zuk":              {"sub": "vans",       "file": "zuk_a07",        "speed": 52.0, "frames": 1, "weight": 6,  "role": "van",      "sound": &"veh_zuk",       "anchor_y": 44.0, "real_m": 4.31,  "target_len_px": 64.0},
+	"nysa":             {"sub": "vans",       "file": "nysa_522",       "speed": 54.0, "frames": 1, "weight": 5,  "role": "van",      "sound": &"veh_nysa",      "anchor_y": 44.0, "real_m": 4.50,  "target_len_px": 68.0},
+	"star200":          {"sub": "vans",       "file": "star_200",       "speed": 44.0, "frames": 1, "weight": 0,  "role": "delivery", "sound": &"veh_star",      "anchor_y": 50.0, "real_m": 6.65,  "target_len_px": 92.0},
+	"jelcz_ogorek":     {"sub": "buses",      "file": "jelcz_ogorek",   "speed": 38.0, "frames": 1, "weight": 0,  "role": "bus",      "sound": &"veh_jelcz",     "anchor_y": 58.0, "real_m": 10.87, "target_len_px": 126.0},
+	"jelcz_pr110":      {"sub": "buses",      "file": "jelcz_pr110",    "speed": 42.0, "frames": 1, "weight": 0,  "role": "bus",      "sound": &"veh_jelcz",     "anchor_y": 58.0, "real_m": 12.00, "target_len_px": 136.0},
+	"ikarus_280":       {"sub": "buses",      "file": "ikarus_280",     "speed": 38.0, "frames": 1, "weight": 0,  "role": "bus",      "sound": &"veh_ikarus",    "anchor_y": 64.0, "real_m": 16.50, "target_len_px": 168.0},
+	"fiat125p_mo":      {"sub": "services",   "file": "fiat125p_mo",    "speed": 64.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_fiat125p",  "anchor_y": 38.0, "real_m": 4.23,  "target_len_px": 58.0},
+	"nysa_mo":          {"sub": "services",   "file": "nysa_mo",        "speed": 58.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_nysa",      "anchor_y": 44.0, "real_m": 4.50,  "target_len_px": 68.0},
+	"fiat125p_karetka": {"sub": "services",   "file": "nysa_karetka",   "speed": 64.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_nysa",      "anchor_y": 44.0, "real_m": 4.50,  "target_len_px": 68.0},
+	"star_straz":       {"sub": "services",   "file": "star_straz",     "speed": 50.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_star",      "anchor_y": 50.0, "real_m": 6.80,  "target_len_px": 94.0},
+	"smieciarka_mpo":   {"sub": "services",   "file": "smieciarka_mpo", "speed": 38.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_star",      "anchor_y": 50.0, "real_m": 6.70,  "target_len_px": 92.0},
+	"zuk_techniczny":   {"sub": "services",   "file": "zuk_techniczny", "speed": 50.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_zuk",       "anchor_y": 44.0, "real_m": 4.31,  "target_len_px": 64.0},
+	"horse_cart":       {"sub": "horse_cart", "file": "horse_cart",     "speed": 22.0, "frames": 4, "weight": 0,  "role": "cart",     "sound": &"veh_horse_cart","anchor_y": 36.0, "real_m": 4.80,  "target_len_px": 72.0},
 }
+
+
+static func compute_sprite_scale(kind: String, tex: Texture2D, frames: int) -> float:
+	if tex == null:
+		return 1.0
+	var spec: Dictionary = VEHICLE_SPECS.get(kind, VEHICLE_SPECS["fiat126p"])
+	var target_len := float(spec.get("target_len_px", 58.0))
+	var frame_w := maxf(1.0, float(tex.get_width()) / float(maxi(1, frames)))
+	return target_len / frame_w
+
+
+static func verify_scale_hierarchy() -> Dictionary:
+	var order := ["fiat126p", "syrena", "fiat125p", "polonez", "zuk", "nysa", "star200", "jelcz_ogorek", "jelcz_pr110", "ikarus_280"]
+	var lengths: Dictionary = {}
+	var prev := 0.0
+	var ok := true
+	for k in order:
+		var l := float(VEHICLE_SPECS[k]["target_len_px"])
+		lengths[k] = l
+		if l <= prev:
+			ok = false
+		prev = l
+	var bus_ratio := float(lengths["jelcz_pr110"]) / maxf(1.0, float(lengths["fiat126p"]))
+	var ikarus_ratio := float(lengths["ikarus_280"]) / maxf(1.0, float(lengths["fiat126p"]))
+	if bus_ratio < 2.8 or ikarus_ratio < 3.6:
+		ok = false
+	return {
+		"ok": ok,
+		"bus_vs_maluch": bus_ratio,
+		"ikarus_vs_maluch": ikarus_ratio,
+		"lengths": lengths,
+	}
 
 var _paths: Dictionary = {}
 var _textures: Dictionary = {}
@@ -420,6 +454,8 @@ func _spawn_on_path(kind: String, path_id: StringName, opts: Dictionary = {}) ->
 		spr.hframes = frames
 		spr.frame = 0
 		spr.texture = tex
+		var s := compute_sprite_scale(kind, tex, frames)
+		spr.scale = Vector2(s, s)
 		var anchor_y := float(spec.get("anchor_y", tex.get_height() * 0.78))
 		spr.offset = Vector2(0.0, tex.get_height() * 0.5 - anchor_y)
 	holder.add_child(spr)

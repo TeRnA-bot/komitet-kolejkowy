@@ -98,6 +98,11 @@ func change_patience(amount: float) -> void:
 		resigned.emit(self)
 
 
+func heal_patience(amount: float) -> void:
+	if amount > 0.0:
+		change_patience(amount)
+
+
 func flash(color: Color) -> void:
 	flash_color = color
 	flash_time = 0.35

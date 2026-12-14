@@ -81,3 +81,13 @@ static func draw_text_centered(ci: CanvasItem, center_x: float, baseline_y: floa
 	if shadow.a > 0.0:
 		ci.draw_string(font, pos + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, shadow)
 	ci.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
+## Tekst wyrównany do lewej z jednopikselowym cieniem.
+static func draw_text(ci: CanvasItem, x: float, baseline_y: float, text: String,
+		font_size: int, color: Color, shadow: Color = Color(0, 0, 0, 0.8)) -> void:
+	var font := ThemeDB.fallback_font
+	var pos := Vector2(roundf(x), baseline_y)
+	if shadow.a > 0.0:
+		ci.draw_string(font, pos + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, shadow)
+	ci.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)

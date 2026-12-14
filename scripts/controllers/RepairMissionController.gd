@@ -317,13 +317,28 @@ func _finish_mission(victory: bool) -> void:
 	finished = true
 	var summary := ""
 	var details := {"specialist": specialist_id}
+	var is_partial := (not victory and current_step >= 2)
 	if victory:
-		summary = "Naprawa zakończona sukcesem (%s spisał się na medal)!" % _specialist_name()
+		var is_perfect := attempts_left == max_attempts
+		details["outcome_tier"] = 0 if is_perfect else 1
+		details["building_delta"] = 12 if is_perfect else 8
+		details["set_flag"] = &"elevator_fixed"
+		summary = ("Naprawa PERFEKCYJNA (%s bez ani jednego błędu)! Winda chodzi jak szwajcarski zegarek." if is_perfect else "Naprawa zakończona sukcesem (%s spisał się na medal)!") % _specialist_name()
 		details["trust_delta"] = 16
 		details["rival_delta"] = -5
 		GameState.relationships.change_member_trust(specialist_id, 8)
+	elif is_partial:
+		victory = true
+		details["outcome_tier"] = 2
+		details["building_delta"] = 3
+		details["trust_delta"] = 4
+		details["set_flag"] = &"elevator_limited"
+		summary = "SUKCES CZĘŚCIOWY: Winda ruszyła, ale z ograniczeniem udźwigu! Wujek: „Technicznie rzecz biorąc, winda działa — przynajmniej do drugiego piętra!”"
 	else:
-		summary = "Zwarcie w maszynowni! Korki na klatce wyskoczyły i trzeba wezwać administrację."
+		details["outcome_tier"] = 3
+		details["building_delta"] = -6
+		details["set_flag"] = &"elevator_failed"
+		summary = "Awaria mechanizmu! Babcia: „To czemu od trzech dni stoi?” Wujek: „Bo działa na poziomie parteru.”"
 		details["trust_delta"] = -10
 		details["rival_delta"] = 6
 		details["suspicion_delta"] = 8.0
