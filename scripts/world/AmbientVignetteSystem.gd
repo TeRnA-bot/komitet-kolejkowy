@@ -1,7 +1,8 @@
 class_name AmbientVignetteSystem
 extends Node2D
-## System 22 rzadkich, humorystycznych scenek środowiskowych z osiedla roku 1984 (v0.4 – 1280 x 720).
-## Czysto atmosferyczne: bez sztucznych przycisków nagród, bez blokowania dnia i bez powtarzalnej pętli.
+## System 23 rzadkich, humorystycznych scenek środowiskowych z osiedla roku 1984 (v0.6 – mapa 2048 × 1138).
+## Wszystkie pozycje skalibrowane dokładnie do nowej mapy A+C (Centralne Podwórko, Pewex, PSS Społem,
+## Kiosk Ruchu, Targowisko, Szkoła, Garaże, Kotłownia).
 
 signal vignette_started(vignette_id: StringName)
 signal vignette_finished(vignette_id: StringName)
@@ -29,12 +30,13 @@ const VIGNETTE_IDS: Array[StringName] = [
 	&"neighbor_calls_janitor",
 	&"kiosk_morning_line",
 	&"pram_stroll",
+	&"cinkciarz_pewex",
 ]
 
 const GOSSIP_LINES := [
 	"Słyszała pani?",
 	"Zima idzie, a w pionie chłodno!",
-	"A podobno rzucili...",
+	"W Pewexie rzucili kawę!",
 	"Ja tam swoje wiem!",
 ]
 
@@ -71,7 +73,8 @@ func _load_textures() -> void:
 	for n in [
 		"npc_milicjant", "npc_pickpocket", "npc_babcia_kiosk", "npc_retiree",
 		"npc_woman_bag", "npc_janitor", "npc_worker", "npc_kid_a", "npc_kid_b",
-		"npc_postman", "npc_mechanic", "npc_halinka", "npc_zdzislaw", "npc_kazimierz", "npc_stefan",
+		"npc_postman", "npc_mechanic", "npc_halinka", "npc_zdzislaw", "npc_kazimierz",
+		"npc_stefan", "npc_cinkciarz",
 	]:
 		var p := "res://assets/sprites/characters/%s.png" % n
 		if ResourceLoader.exists(p):
@@ -86,7 +89,7 @@ func _load_textures() -> void:
 		if ResourceLoader.exists(p):
 			_textures[n] = load(p) as Texture2D
 
-	var mal_p := "res://assets/sprites/vehicles/fiat126p_nw.png"
+	var mal_p := "res://assets/vehicles/cars/fiat126p_se.png"
 	if ResourceLoader.exists(mal_p):
 		_textures["parked_maluch"] = load(mal_p) as Texture2D
 
@@ -97,23 +100,20 @@ func _setup_static_1984_props() -> void:
 	_ambient_props_node.y_sort_enabled = true
 	add_child(_ambient_props_node)
 
-	# Stary rower przy zejściu do piwnicy Bloku 14
-	_make_prop(_ambient_props_node, "prop_wigry", Vector2(522, 268), 1, 0.85)
-	# Zaparkowany Maluch przed otwartym boksem garażowym + śpiący kot na masce!
-	_make_prop(_ambient_props_node, "parked_maluch", Vector2(465, 486), 1, 0.92)
-	# Suszące się pranie przy Suszarni osiedlowej
-	_make_prop(_ambient_props_node, "prop_laundry", Vector2(640, 214), 2, 0.85)
-	# Kontener na śmieci przy Bloku 14 i Bloku 16
-	_make_prop(_ambient_props_node, "prop_dumpster", Vector2(506, 282), 2, 0.85)
-	_make_prop(_ambient_props_node, "prop_dumpster", Vector2(736, 616), 2, 0.85)
+	# Składak Wigry 3 na Centralnym Podwórku przy wejściu do piwnicy Bloku nr 14
+	_make_prop(_ambient_props_node, "prop_wigry", Vector2(920, 650), 1, 1.0)
+	# Zaparkowany Fiat 126p na placyku przed Garażami osiedlowymi (nie na asfalcie ulicy!)
+	_make_prop(_ambient_props_node, "parked_maluch", Vector2(1248, 922), 1, 0.86)
+	# Suszące się pranie na Centralnym Podwórku
+	_make_prop(_ambient_props_node, "prop_laundry", Vector2(1078, 535), 2, 1.05)
 
 	# Poranne skrzynki z mlekiem pod klatkami (widoczne tylko rano!)
 	_morning_milk_node = Node2D.new()
 	_morning_milk_node.name = "MorningMilkCrates"
 	_morning_milk_node.y_sort_enabled = true
 	_morning_milk_node.visible = false
-	for pos in [Vector2(572, 246), Vector2(238, 272), Vector2(798, 602)]:
-		_make_prop(_morning_milk_node, "prop_milk_crates", pos, 1, 0.78)
+	for pos in [Vector2(898, 676), Vector2(1465, 956), Vector2(405, 290)]:
+		_make_prop(_morning_milk_node, "prop_milk_crates", pos, 1, 0.92)
 	add_child(_morning_milk_node)
 
 
@@ -127,29 +127,27 @@ func set_environment_state(period: int, weather: int, day_num: int, suspicion: f
 	current_day = day_num
 	current_suspicion = suspicion
 	if _morning_milk_node != null:
-		_morning_milk_node.visible = (current_period == TimeOfDaySystem.Period.MORNING)
-
-
-func get_active_vignette_id() -> StringName:
-	return _active.get("id", &"")
+		_morning_milk_node.visible = (period == TimeOfDaySystem.Period.MORNING)
 
 
 func get_registered_vignette_count() -> int:
 	return VIGNETTE_IDS.size()
 
 
+func get_active_vignette_id() -> StringName:
+	return _active.get("id", &"")
+
+
 func _process(delta: float) -> void:
 	for k in _cooldowns.keys():
 		_cooldowns[k] = maxf(0.0, float(_cooldowns[k]) - delta)
-
 	if not _active.is_empty():
 		_update_active(delta)
-		return
-
-	_next_roll_timer -= delta
-	if _next_roll_timer <= 0.0:
-		_roll_random_vignette()
-		_next_roll_timer = _rng.randf_range(16.0, 30.0)
+	else:
+		_next_roll_timer -= delta
+		if _next_roll_timer <= 0.0:
+			_roll_random_vignette()
+			_next_roll_timer = _rng.randf_range(16.0, 28.0)
 
 
 func _is_eligible(vid: StringName) -> bool:
@@ -159,24 +157,21 @@ func _is_eligible(vid: StringName) -> bool:
 	var heavy := current_weather == WeatherSystem.Weather.HEAVY_RAIN
 	var evening := current_period == TimeOfDaySystem.Period.EVENING
 	var morning := current_period == TimeOfDaySystem.Period.MORNING
-
 	match vid:
-		&"kids_football", &"pram_stroll":
+		&"kids_football":
 			return not rainy and not evening and current_period in [TimeOfDaySystem.Period.DAY, TimeOfDaySystem.Period.AFTERNOON]
 		&"kids_shelter_rain":
 			return rainy and not evening
-		&"carpet_beating", &"laundry_yard", &"roadwork_crew":
+		&"carpet_beating", &"laundry_yard", &"pram_stroll":
 			return not rainy and not evening
-		&"bench_gossip", &"babcia_kiosk", &"cat_on_maluch":
-			return not heavy and not evening
 		&"milk_delivery", &"kiosk_morning_line":
 			return morning
-		&"janitor_sweeping", &"postman_rounds":
-			return current_period in [TimeOfDaySystem.Period.MORNING, TimeOfDaySystem.Period.DAY]
+		&"janitor_sweeping", &"neighbor_calls_janitor":
+			return not evening
 		&"horse_cart_edge":
-			return not heavy and not evening and traffic_ref != null
+			return not heavy and not evening
 		&"service_visit":
-			return traffic_ref != null and (current_suspicion >= 45.0 or current_day in [2, 5, 6])
+			return current_suspicion >= 45.0 or current_day in [2, 5, 6]
 		&"milicjant_chase":
 			return not heavy
 	return true
@@ -211,48 +206,48 @@ func trigger_vignette(vid: StringName) -> bool:
 	match vid:
 		&"milicjant_chase":
 			_active["duration"] = 11.0
-			var thief := _make_actor(root, "npc_pickpocket", Vector2(538, 272))
-			var cop := _make_actor(root, "npc_milicjant", Vector2(506, 286))
+			var thief := _make_actor(root, "npc_pickpocket", Vector2(210, 595))
+			var cop := _make_actor(root, "npc_milicjant", Vector2(165, 580))
 			var b1 := _make_bubble(thief, "W nogi!")
 			var b2 := _make_bubble(cop, "Stój, obywatelu!")
 			_active["actors"] = [thief, cop]
 			_active["bubbles"] = [b1, b2]
-			_active["extra"] = {"pts": [Vector2(538, 272), Vector2(615, 232), Vector2(675, 224), Vector2(785, 336), Vector2(930, 275)]}
-			_play_sfx(&"npc_whistle", Vector2(620, 260))
+			_active["extra"] = {"pts": [Vector2(210, 595), Vector2(495, 700), Vector2(650, 754), Vector2(885, 685)]}
+			_play_sfx(&"npc_whistle", Vector2(450, 680))
 
 		&"babcia_kiosk":
 			_active["duration"] = 12.0
-			var babcia := _make_actor(root, "npc_babcia_kiosk", Vector2(604, 412))
+			var babcia := _make_actor(root, "npc_babcia_kiosk", Vector2(648, 754))
 			_active["actors"] = [babcia]
 			_active["bubbles"] = [_make_bubble(babcia, "Co dziś w Expressie?")]
-			_play_sfx(&"npc_newspaper", Vector2(604, 412))
+			_play_sfx(&"npc_newspaper", Vector2(648, 754))
 
 		&"bench_gossip":
 			_active["duration"] = 12.0
-			var p1 := _make_actor(root, "npc_halinka", Vector2(612, 410))
-			var p2 := _make_actor(root, "npc_stefan", Vector2(628, 414))
+			var p1 := _make_actor(root, "npc_halinka", Vector2(972, 560))
+			var p2 := _make_actor(root, "npc_stefan", Vector2(996, 566))
 			(p2.get_node("Sprite") as Sprite2D).flip_h = true
 			var b1 := _make_bubble(p1, GOSSIP_LINES[0])
 			var b2 := _make_bubble(p2, "")
 			b2.visible = false
 			_active["actors"] = [p1, p2]
 			_active["bubbles"] = [b1, b2]
-			_play_sfx(&"npc_chatter", Vector2(620, 412))
+			_play_sfx(&"npc_chatter", Vector2(984, 563))
 
 		&"carpet_beating":
 			_active["duration"] = 11.0
-			var rug := _make_prop(root, "prop_carpet", Vector2(674, 212), 2, 0.86)
-			var person := _make_actor(root, "npc_halinka", Vector2(684, 226))
+			var rug := _make_prop(root, "prop_carpet", Vector2(1042, 514), 2, 1.08)
+			var person := _make_actor(root, "npc_halinka", Vector2(1060, 526))
 			_active["actors"] = [person, rug]
 			_active["bubbles"] = [_make_bubble(person, "Trzepu, trzepu!")]
 			_active["extra"] = {"beat_t": 0.4}
 
 		&"kids_football":
 			_active["duration"] = 12.0
-			var k1 := _make_actor(root, "npc_kid_a", Vector2(936, 146))
-			var k2 := _make_actor(root, "npc_kid_b", Vector2(986, 128))
+			var k1 := _make_actor(root, "npc_kid_a", Vector2(548, 305))
+			var k2 := _make_actor(root, "npc_kid_b", Vector2(616, 280))
 			(k2.get_node("Sprite") as Sprite2D).flip_h = true
-			var ball := _make_prop(root, "prop_ball", Vector2(955, 138), 1, 0.82)
+			var ball := _make_prop(root, "prop_ball", Vector2(582, 292), 1, 1.0)
 			_active["actors"] = [k1, k2, ball]
 			_active["bubbles"] = [_make_bubble(k1, "Podaj, Boniek!")]
 			_active["extra"] = {"kick_t": 0.5}
@@ -260,143 +255,152 @@ func trigger_vignette(vid: StringName) -> bool:
 		&"pigeons_flock":
 			_active["duration"] = 9.5
 			var flock: Array[Node2D] = []
-			for pt in [Vector2(668, 232), Vector2(682, 238), Vector2(674, 244), Vector2(690, 234)]:
-				flock.append(_make_prop(root, "prop_pigeon", pt, 4, 0.92))
+			for pt in [Vector2(1010, 558), Vector2(1028, 564), Vector2(1018, 574), Vector2(1040, 555)]:
+				flock.append(_make_prop(root, "prop_pigeon", pt, 4, 1.05))
 			_active["actors"] = flock
 			_active["extra"] = {"flew": false}
 
 		&"janitor_sweeping":
 			_active["duration"] = 11.0
-			var jan := _make_actor(root, "npc_kazimierz", Vector2(560, 266))
+			var jan := _make_actor(root, "npc_kazimierz", Vector2(905, 682))
 			_active["actors"] = [jan]
 			_active["bubbles"] = [_make_bubble(jan, "Liści nasypało...")]
 
 		&"neighbor_maluch":
 			_active["duration"] = 12.0
-			var mech := _make_actor(root, "npc_mechanic", Vector2(452, 488))
+			var mech := _make_actor(root, "npc_mechanic", Vector2(1224, 924))
 			_active["actors"] = [mech]
 			_active["bubbles"] = [_make_bubble(mech, "Gaźnik wyregulowany!")]
-			_play_sfx(&"env_tools", Vector2(452, 488))
+			_play_sfx(&"env_tools", Vector2(1224, 924))
 
 		&"horse_cart_edge":
 			_active["duration"] = 16.0
 			if traffic_ref != null:
 				traffic_ref.spawn_horse_cart()
-			_play_sfx(&"veh_horse_cart", Vector2(1156, 612))
+			_play_sfx(&"veh_horse_cart", Vector2(1862, 1015))
 
 		&"overflowing_dumpster":
 			_active["duration"] = 11.5
-			var bin := _make_prop(root, "prop_dumpster", Vector2(506, 282), 2, 0.90)
+			var bin := _make_prop(root, "prop_dumpster", Vector2(1152, 704), 2, 1.05)
 			(bin.get_node("Sprite") as Sprite2D).frame = 1
-			var jan := _make_actor(root, "npc_kazimierz", Vector2(520, 288))
+			var jan := _make_actor(root, "npc_kazimierz", Vector2(1174, 712))
 			(jan.get_node("Sprite") as Sprite2D).flip_h = true
 			_active["actors"] = [jan, bin]
 			_active["bubbles"] = [_make_bubble(jan, "Kto tu wrzucił tapczan?!")]
 
 		&"milk_delivery":
 			_active["duration"] = 10.0
-			var crate := _make_prop(root, "prop_milk_crates", Vector2(560, 256), 1, 0.82)
-			var w := _make_actor(root, "npc_worker", Vector2(574, 254))
+			var crate := _make_prop(root, "prop_milk_crates", Vector2(886, 682), 1, 0.96)
+			var w := _make_actor(root, "npc_worker", Vector2(904, 680))
 			_active["actors"] = [w, crate]
 			_active["bubbles"] = [_make_bubble(w, "Świeże mleko pod klatką!")]
 
 		&"laundry_yard":
 			_active["duration"] = 12.5
-			var line := _make_prop(root, "prop_laundry", Vector2(640, 214), 2, 0.88)
-			var lady := _make_actor(root, "npc_halinka", Vector2(628, 226))
+			var line := _make_prop(root, "prop_laundry", Vector2(1078, 535), 2, 1.05)
+			var lady := _make_actor(root, "npc_halinka", Vector2(1064, 550))
 			_active["actors"] = [lady, line]
 			_active["bubbles"] = [_make_bubble(lady, "Byle nie padało...")]
 
 		&"stray_dog":
 			_active["duration"] = 11.0
-			var dog := _make_prop(root, "prop_dog", Vector2(506, 282), 3, 0.82)
+			var dog := _make_prop(root, "prop_dog", Vector2(885, 685), 3, 1.0)
 			_active["actors"] = [dog]
-			_active["extra"] = {"pts": [Vector2(506, 282), Vector2(565, 315), Vector2(655, 345), Vector2(614, 412)], "barked": false}
+			_active["extra"] = {"pts": [Vector2(885, 685), Vector2(975, 560), Vector2(1055, 515), Vector2(1130, 565)], "barked": false}
 
 		&"parking_argument":
 			_active["duration"] = 11.0
-			var a1 := _make_actor(root, "npc_zdzislaw", Vector2(436, 488))
-			var a2 := _make_actor(root, "npc_worker", Vector2(454, 492))
+			var a1 := _make_actor(root, "npc_zdzislaw", Vector2(1165, 922))
+			var a2 := _make_actor(root, "npc_worker", Vector2(1192, 928))
 			(a2.get_node("Sprite") as Sprite2D).flip_h = true
 			var b1 := _make_bubble(a1, PARKING_LINES[0])
 			var b2 := _make_bubble(a2, "")
 			b2.visible = false
 			_active["actors"] = [a1, a2]
 			_active["bubbles"] = [b1, b2]
-			_play_sfx(&"npc_chatter", Vector2(445, 490))
+			_play_sfx(&"npc_chatter", Vector2(1180, 925))
 
 		&"service_visit":
 			_active["duration"] = 18.0
 			if traffic_ref != null:
-				var kind := "smieciarka_mpo"
+				var kind := "zuk_techniczny"
 				var to_garage := true
 				if current_suspicion >= 55.0 or current_day == 6:
-					kind = "nysa_mo"
+					kind = "fiat125p_mo" if _rng.randf() < 0.5 else "nysa_mo"
 					to_garage = false
 				elif current_day == 5:
 					kind = "star_straz"
 					to_garage = false
-				elif _rng.randf() < 0.25:
+				elif _rng.randf() < 0.35:
 					kind = "fiat125p_karetka"
 					to_garage = false
 				traffic_ref.spawn_service_vehicle(kind, to_garage, 10.0)
 
 		&"cat_on_maluch":
 			_active["duration"] = 12.0
-			var cat := _make_prop(root, "prop_cat", Vector2(465, 474), 2, 0.85)
-			var mech := _make_actor(root, "npc_zdzislaw", Vector2(484, 488))
+			var cat := _make_prop(root, "prop_cat", Vector2(1248, 905), 2, 1.0)
+			var mech := _make_actor(root, "npc_zdzislaw", Vector2(1278, 924))
 			(mech.get_node("Sprite") as Sprite2D).flip_h = true
 			_active["actors"] = [cat, mech]
 			_active["bubbles"] = [_make_bubble(mech, "Kiciuś, złaź z maski!")]
 
 		&"postman_rounds":
 			_active["duration"] = 12.0
-			var post := _make_actor(root, "npc_postman", Vector2(145, 405))
+			var post := _make_actor(root, "npc_postman", Vector2(1570, 442))
 			_active["actors"] = [post]
 			_active["bubbles"] = [_make_bubble(post, "List polecony!")]
-			_active["extra"] = {"pts": [Vector2(145, 405), Vector2(315, 360), Vector2(420, 395), Vector2(538, 272)]}
+			_active["extra"] = {"pts": [Vector2(1570, 442), Vector2(1385, 462), Vector2(1225, 315), Vector2(1055, 515)]}
 
 		&"kids_shelter_rain":
 			_active["duration"] = 12.0
-			var k1 := _make_actor(root, "npc_kid_a", Vector2(574, 444))
-			var k2 := _make_actor(root, "npc_kid_b", Vector2(588, 446))
+			var k1 := _make_actor(root, "npc_kid_a", Vector2(786, 796))
+			var k2 := _make_actor(root, "npc_kid_b", Vector2(806, 800))
 			_active["actors"] = [k1, k2]
-			_active["bubbles"] = [_make_bubble(k1, "Przeczekamy ulewę!")]
+			_active["bubbles"] = [_make_bubble(k1, "Przeczekamy pod wiatą!")]
 
 		&"roadwork_crew":
 			_active["duration"] = 13.0
-			var bar := _make_prop(root, "prop_roadwork", Vector2(732, 342), 1, 0.88)
-			var w1 := _make_actor(root, "npc_worker", Vector2(718, 346))
-			var w2 := _make_actor(root, "npc_mechanic", Vector2(746, 348))
+			var bar := _make_prop(root, "prop_roadwork", Vector2(1545, 660), 1, 1.05)
+			var w1 := _make_actor(root, "npc_worker", Vector2(1522, 668))
+			var w2 := _make_actor(root, "npc_mechanic", Vector2(1568, 668))
 			(w2.get_node("Sprite") as Sprite2D).flip_h = true
 			_active["actors"] = [w1, w2, bar]
-			_active["bubbles"] = [_make_bubble(w1, "Łatamy płytę przed zimą!")]
-			_play_sfx(&"env_tools", Vector2(732, 344))
+			_active["bubbles"] = [_make_bubble(w1, "Łatamy chodnik przed zimą!")]
+			_play_sfx(&"env_tools", Vector2(1545, 664))
 
 		&"neighbor_calls_janitor":
 			_active["duration"] = 11.0
-			var n1 := _make_actor(root, "npc_halinka", Vector2(552, 274))
-			var jan := _make_actor(root, "npc_kazimierz", Vector2(572, 266))
+			var n1 := _make_actor(root, "npc_halinka", Vector2(960, 568))
+			var jan := _make_actor(root, "npc_kazimierz", Vector2(990, 562))
 			(jan.get_node("Sprite") as Sprite2D).flip_h = true
 			_active["actors"] = [n1, jan]
 			_active["bubbles"] = [_make_bubble(n1, "Panie Kazimierzu, żarówka!")]
 
 		&"kiosk_morning_line":
 			_active["duration"] = 12.0
-			var p1 := _make_actor(root, "npc_stefan", Vector2(604, 414))
-			var p2 := _make_actor(root, "npc_worker", Vector2(616, 418))
-			var p3 := _make_actor(root, "npc_babcia_kiosk", Vector2(628, 422))
+			var p1 := _make_actor(root, "npc_stefan", Vector2(640, 756))
+			var p2 := _make_actor(root, "npc_worker", Vector2(658, 762))
+			var p3 := _make_actor(root, "npc_babcia_kiosk", Vector2(676, 768))
 			_active["actors"] = [p1, p2, p3]
 			_active["bubbles"] = [_make_bubble(p1, "Został jeszcze Przegląd?")]
-			_play_sfx(&"npc_newspaper", Vector2(610, 416))
+			_play_sfx(&"npc_newspaper", Vector2(650, 760))
 
 		&"pram_stroll":
 			_active["duration"] = 12.0
-			var mom := _make_actor(root, "npc_woman_bag", Vector2(565, 315))
-			var pram := _make_prop(root, "prop_pram", Vector2(576, 319), 1, 0.82)
+			var mom := _make_actor(root, "npc_woman_bag", Vector2(975, 560))
+			var pram := _make_prop(root, "prop_pram", Vector2(990, 564), 1, 1.0)
 			_active["actors"] = [mom, pram]
-			_active["bubbles"] = [_make_bubble(mom, "Spokojny spacer...")]
-			_active["extra"] = {"pts": [Vector2(565, 315), Vector2(655, 345), Vector2(755, 326), Vector2(675, 224)]}
+			_active["bubbles"] = [_make_bubble(mom, "Spokojny spacer po podwórku...")]
+			_active["extra"] = {"pts": [Vector2(975, 560), Vector2(1055, 515), Vector2(1130, 565), Vector2(975, 560)]}
+
+		&"cinkciarz_pewex":
+			_active["duration"] = 12.5
+			var cink := _make_actor(root, "npc_cinkciarz", Vector2(215, 602))
+			var client := _make_actor(root, "npc_worker", Vector2(244, 610))
+			(client.get_node("Sprite") as Sprite2D).flip_h = true
+			_active["actors"] = [cink, client]
+			_active["bubbles"] = [_make_bubble(cink, "Bony Pekao, dolary? Mam kurs...")]
+			_play_sfx(&"npc_chatter", Vector2(230, 606))
 
 	vignette_started.emit(vid)
 	return true
@@ -420,104 +424,108 @@ func _update_active(delta: float) -> void:
 	match vid:
 		&"milicjant_chase":
 			var pts: Array = extra["pts"]
-			_move_actor_sprite(actors[0], _sample_polyline(pts, clampf(t / (dur * 0.85), 0.0, 1.0)), t, 12.0)
-			_move_actor_sprite(actors[1], _sample_polyline(pts, clampf((t - 0.85) / (dur * 0.85), 0.0, 1.0)), t + 0.5, 12.0)
-			if bubbles.size() >= 2:
-				(bubbles[0] as Label).visible = t < 3.5
-				(bubbles[1] as Label).visible = t > 1.8 and t < 6.0
-		&"postman_rounds":
-			var pts: Array = extra["pts"]
-			_move_actor_sprite(actors[0], _sample_polyline(pts, clampf(t / dur, 0.0, 1.0)), t, 8.0)
-		&"pram_stroll":
-			var pts: Array = extra["pts"]
-			var p := _sample_polyline(pts, clampf(t / dur, 0.0, 1.0))
-			_move_actor_sprite(actors[0], p, t, 6.0)
-			(actors[1] as Node2D).position = p + Vector2(10, 3)
-		&"bench_gossip":
-			var step := int(t / 2.8) % GOSSIP_LINES.size()
-			(bubbles[0] as Label).visible = (step % 2 == 0)
-			(bubbles[1] as Label).visible = (step % 2 == 1)
-			(bubbles[0] as Label).text = GOSSIP_LINES[step]
-			(bubbles[1] as Label).text = GOSSIP_LINES[step]
+			var p_thief := _sample_polyline(pts, clampf(t / (dur * 0.85), 0.0, 1.0))
+			var p_cop := _sample_polyline(pts, clampf((t - 0.85) / (dur * 0.85), 0.0, 1.0))
+			_move_actor(actors[0], p_thief, t * 14.0)
+			_move_actor(actors[1], p_cop, t * 13.0)
+		&"bench_gossip", &"parking_argument":
+			var lines := GOSSIP_LINES if vid == &"bench_gossip" else PARKING_LINES
+			var turn := int(t / 2.6)
+			var b1: Label = bubbles[0]
+			var b2: Label = bubbles[1]
+			b1.visible = (turn % 2 == 0)
+			b2.visible = (turn % 2 == 1)
+			if b1.visible:
+				b1.text = lines[(turn / 2) % lines.size()]
+			else:
+				b2.text = lines[(turn / 2 + 1) % lines.size()]
 		&"carpet_beating":
-			var beat := int(t * 3.2) % 2
-			((actors[1] as Node2D).get_node("Sprite") as Sprite2D).frame = beat
-			((actors[0] as Node2D).get_node("Sprite") as Sprite2D).frame = 3 + beat
+			var rug_spr: Sprite2D = (actors[1] as Node2D).get_node("Sprite")
+			rug_spr.frame = int(t * 5.0) % 2
 			extra["beat_t"] = float(extra["beat_t"]) - delta
 			if float(extra["beat_t"]) <= 0.0:
-				extra["beat_t"] = 1.6
-				_play_sfx(&"env_carpet", Vector2(674, 212))
+				extra["beat_t"] = 0.85
+				_play_sfx(&"env_carpet", (actors[1] as Node2D).position)
 		&"kids_football":
+			var ball: Node2D = actors[2]
+			var k1: Node2D = actors[0]
+			var k2: Node2D = actors[1]
 			var phase := fmod(t * 0.9, 2.0)
 			var u := phase if phase <= 1.0 else (2.0 - phase)
-			var base_p := Vector2(944, 146).lerp(Vector2(980, 130), u)
-			(actors[2] as Node2D).position = Vector2(base_p.x, base_p.y - sin(u * PI) * 10.0)
-			((actors[0] as Node2D).get_node("Sprite") as Sprite2D).frame = 1 if int(t * 5.0) % 2 == 0 else 2
-			((actors[1] as Node2D).get_node("Sprite") as Sprite2D).frame = 2 if int(t * 5.0) % 2 == 0 else 1
+			var arc := sin(u * PI) * 14.0
+			ball.position = k1.position.lerp(k2.position, u) + Vector2(0, -arc)
 			extra["kick_t"] = float(extra["kick_t"]) - delta
 			if float(extra["kick_t"]) <= 0.0:
-				extra["kick_t"] = 1.8
-				_play_sfx(&"env_ball", base_p)
+				extra["kick_t"] = 1.15
+				_play_sfx(&"env_ball", ball.position)
 		&"pigeons_flock":
-			var fly_phase := t > 5.0
-			if fly_phase and not bool(extra["flew"]):
+			var flew := bool(extra["flew"])
+			if not flew and t > 5.0:
 				extra["flew"] = true
-				_play_sfx(&"env_pigeons", Vector2(676, 238))
-			for i in range(actors.size()):
-				var p_nd: Node2D = actors[i]
-				var sp: Sprite2D = p_nd.get_node("Sprite")
-				if fly_phase:
-					sp.frame = 2 + (int(t * 11.0 + i) % 2)
-					p_nd.position += Vector2(20.0 + i * 3.0, -26.0 - i * 2.0) * delta
+				_play_sfx(&"env_pigeons", Vector2(1020, 560))
+			for idx in range(actors.size()):
+				var p: Node2D = actors[idx]
+				var sp: Sprite2D = p.get_node("Sprite")
+				if t <= 5.0:
+					sp.frame = int(t * 3.0 + idx) % 2
 				else:
-					sp.frame = int(t * 2.4 + i * 0.7) % 2
-		&"cat_on_maluch":
-			((actors[0] as Node2D).get_node("Sprite") as Sprite2D).frame = int(t * 2.0) % 2
-		&"janitor_sweeping":
-			var jan: Node2D = actors[0]
-			(jan.get_node("Sprite") as Sprite2D).frame = 1 if int(t * 3.5) % 2 == 0 else 0
-			jan.position = Vector2(560.0 + sin(t * 0.7) * 16.0, 266.0 - sin(t * 0.7) * 8.0)
-		&"laundry_yard":
-			((actors[1] as Node2D).get_node("Sprite") as Sprite2D).frame = int(t * 2.2) % 2
+					sp.frame = 2 + (int(t * 10.0 + idx) % 2)
+					p.position += Vector2(28.0 + idx * 5.0, -34.0 - idx * 4.0) * delta
 		&"stray_dog":
 			var dog: Node2D = actors[0]
+			var pts: Array = extra["pts"]
+			var pos := _sample_polyline(pts, clampf(t / dur, 0.0, 1.0))
+			dog.position = pos.round()
 			var sp: Sprite2D = dog.get_node("Sprite")
+			sp.frame = 1 + (int(t * 7.0) % 2)
+			if not bool(extra["barked"]) and t > 3.5:
+				extra["barked"] = true
+				_play_sfx(&"env_dog_bark", pos)
+		&"postman_rounds":
+			var pts: Array = extra["pts"]
+			_move_actor(actors[0], _sample_polyline(pts, clampf(t / dur, 0.0, 1.0)), t * 9.0)
+		&"pram_stroll":
 			var pts: Array = extra["pts"]
 			var u := clampf(t / dur, 0.0, 1.0)
-			if u > 0.45 and u < 0.65:
-				sp.frame = 0
-				if not bool(extra["barked"]):
-					extra["barked"] = true
-					_play_sfx(&"env_dog_bark", dog.position)
-			else:
-				var walk_u := u if u <= 0.45 else (0.45 + (u - 0.65) * (0.55 / 0.35))
-				var new_p := _sample_polyline(pts, clampf(walk_u, 0.0, 1.0))
-				sp.flip_h = (new_p.x < dog.position.x)
-				dog.position = new_p
-				sp.frame = 1 + (int(t * 8.0) % 2)
-		&"parking_argument":
-			var step := int(t / 2.5) % PARKING_LINES.size()
-			(bubbles[0] as Label).visible = (step % 2 == 0)
-			(bubbles[1] as Label).visible = (step % 2 == 1)
-			(bubbles[0] as Label).text = PARKING_LINES[step]
-			(bubbles[1] as Label).text = PARKING_LINES[step]
+			var pos := _sample_polyline(pts, u)
+			_move_actor(actors[0], pos, t * 7.0)
+			(actors[1] as Node2D).position = (pos + Vector2(15, 4)).round()
+		&"cat_on_maluch":
+			var cat_spr: Sprite2D = (actors[0] as Node2D).get_node("Sprite")
+			cat_spr.frame = int(t * 2.5) % 2
+		&"laundry_yard":
+			var l_spr: Sprite2D = (actors[1] as Node2D).get_node("Sprite")
+			l_spr.frame = int(t * 2.2) % 2
+
+
+func _move_actor(actor: Node2D, target: Vector2, anim_phase: float) -> void:
+	var prev := actor.position
+	actor.position = target.round()
+	var sp: Sprite2D = actor.get_node("Sprite")
+	var dx := target.x - prev.x
+	if absf(dx) > 0.1:
+		sp.flip_h = dx < 0.0
+	var base := 3 if (target.y - prev.y) < -0.2 else 0
+	sp.frame = base + 1 + (int(anim_phase) % 2)
 
 
 func _sample_polyline(pts: Array, u: float) -> Vector2:
-	if pts.size() <= 1:
-		return pts[0] if not pts.is_empty() else Vector2.ZERO
-	var scaled := clampf(u, 0.0, 1.0) * float(pts.size() - 1)
-	var idx := clampi(int(floor(scaled)), 0, pts.size() - 2)
-	return (pts[idx] as Vector2).lerp(pts[idx + 1] as Vector2, scaled - float(idx))
+	if pts.is_empty():
+		return Vector2.ZERO
+	if pts.size() == 1:
+		return pts[0]
+	var scaled := u * float(pts.size() - 1)
+	var i := clampi(int(floor(scaled)), 0, pts.size() - 2)
+	var frac := scaled - float(i)
+	return (pts[i] as Vector2).lerp(pts[i + 1] as Vector2, frac)
 
 
-func _move_actor_sprite(nd: Node2D, target: Vector2, t: float, fps: float) -> void:
-	var diff := target - nd.position
-	nd.position = target
-	var sp: Sprite2D = nd.get_node("Sprite")
-	var back := diff.y < -0.15
-	sp.flip_h = diff.x < -0.05
-	sp.frame = (3 if back else 0) + 1 + (int(t * fps) % 2)
+func _clear_active() -> void:
+	if not _active.is_empty():
+		var r: Node = _active.get("root")
+		if is_instance_valid(r):
+			r.queue_free()
+	_active = {}
 
 
 func _make_actor(parent: Node2D, tex_key: String, pos: Vector2) -> Node2D:
@@ -525,11 +533,11 @@ func _make_actor(parent: Node2D, tex_key: String, pos: Vector2) -> Node2D:
 	h.position = pos
 	var sp := Sprite2D.new()
 	sp.name = "Sprite"
-	sp.texture = _textures.get(tex_key, _textures.get("npc_worker"))
 	sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sp.texture = _textures.get(tex_key)
 	sp.hframes = 6
 	sp.frame = 0
-	sp.scale = Vector2(0.68, 0.68)
+	sp.scale = Vector2(0.95, 0.95)
 	sp.offset = Vector2(0, -14)
 	h.add_child(sp)
 	parent.add_child(h)
@@ -541,8 +549,8 @@ func _make_prop(parent: Node2D, tex_key: String, pos: Vector2, hframes: int, sc:
 	h.position = pos
 	var sp := Sprite2D.new()
 	sp.name = "Sprite"
-	sp.texture = _textures.get(tex_key)
 	sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sp.texture = _textures.get(tex_key)
 	sp.hframes = hframes
 	sp.frame = 0
 	sp.scale = Vector2(sc, sc)
@@ -551,11 +559,10 @@ func _make_prop(parent: Node2D, tex_key: String, pos: Vector2, hframes: int, sc:
 	return h
 
 
-func _make_bubble(parent: Node2D, text: String) -> Label:
+func _make_bubble(parent: Node2D, txt: String) -> Label:
 	var lbl := Label.new()
-	lbl.text = text
-	lbl.position = Vector2(-38, -32)
-	lbl.custom_minimum_size = Vector2(76, 11)
+	lbl.position = Vector2(-50, -44)
+	lbl.custom_minimum_size = Vector2(100, 12)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.add_theme_font_size_override("font_size", 6)
 	lbl.add_theme_color_override("font_color", Palette.INK_TEXT)
@@ -565,16 +572,11 @@ func _make_bubble(parent: Node2D, text: String) -> Label:
 	sb.set_border_width_all(1)
 	sb.set_content_margin_all(1)
 	lbl.add_theme_stylebox_override("normal", sb)
+	lbl.text = txt
 	parent.add_child(lbl)
 	return lbl
 
 
-func _play_sfx(sfx_id: StringName, world_pos: Vector2) -> void:
+func _play_sfx(id: StringName, pos: Vector2) -> void:
 	if AudioManager != null and AudioManager.has_method("play_world_sfx"):
-		AudioManager.play_world_sfx(sfx_id, world_pos, &"NPC")
-
-
-func _clear_active() -> void:
-	if _active.has("root") and is_instance_valid(_active["root"]):
-		(_active["root"] as Node).queue_free()
-	_active.clear()
+		AudioManager.play_world_sfx(id, pos, &"NPC", -6.0)

@@ -1,52 +1,52 @@
-# Komitet Kolejkowy — v0.4 „Prawdziwe Życie Osiedla” (Kampania „Zima idzie”, Jesień 1984)
+# Komitet Kolejkowy — v0.6 „Nasze Osiedle 1984”
 
-Humorystyczna, nostalgiczna strategia osiedlowa 2D pixel-art w **Godot Engine 4.8** (GDScript, rozdzielczość bazowa `640 × 360` ze skalowaniem `nearest` bez rozmywania pikseli), osadzona na polskim osiedlu z wielkiej płyty **jesienią 1984 roku**.
+Humorystyczna, nostalgiczna strategia osiedlowa 2D pixel-art w **Godot Engine 4.8** (GDScript, rozdzielczość bazowa `640 × 360` ze skalowaniem `nearest` bez rozmywania pikseli), osadzona na polskim osiedlu z wielkiej płyty w **1984 roku**.
 
-## Co nowego w wersji v0.4 – Prawdziwe Życie Osiedla
+## Co nowego w wersji v0.6 – Nasze Osiedle 1984
 
-1. **Kampania fabularna „Zima idzie” (7 dni) + Stan Techniczny Budynku (`0–100`):**
-   - Wyraźny cel nadrzędny: doprowadzić Blok mieszkalny nr 14 do gotowości przed zimą, zdać Kontrolę Administracji i obronić pozycję przed konkurencyjnym Komitetem z Bloku nr 16.
-   - Pamięć konsekwencji między dniami (`story_flags`): zignorowane usterki (np. winda, wyciek, ogrzewanie) pogarszają Stan Techniczny w kolejnych dniach i wracają podczas Kontroli Administracji!
-   - Wskaźnik **Stanu Technicznego Budynku** widoczny na górnym pasku (`TopStatusBar`), w raportach wieczornych i w Protokole Końcowym.
+1. **Nowa warstwowa mapa osiedla `2048 × 1138` (układ urbanistyczny A+C):**
+   - Pełna integracja zatwierdzonego układu przestrzennego: **Centralne Podwórko** (czworobok bloków z wielkiej płyty, trzepak, piaskownica, ławki), **Centrum Handlowe** (**PEWEX**, **PSS Społem**, **Kiosk Ruchu**, Piekarnia, Sklep mięsny, Bar mleczny), **Zaplecze Techniczne** (kotłownia z kominem, garaże, warsztat), **Centrum Społeczne** (przychodnia, szkoła, boiska, administracja) oraz **Targowisko osiedlowe**.
+   - **Zero zdublowanych pojazdów:** oczyszczono nawierzchnię asfaltu (`assets/backgrounds/ground/estate_clean_base.png`) z 9 statycznych pojazdów tła, oddzielając warstwę jezdną od dynamicznych pojazdów i pieszych.
+   - **3-poziomowa kamera `Camera2D`:** `0.3125×` (*Całe osiedle*) ↔ `0.62×` (*Osiedle*) ↔ `1.0×` (*Bliskie zbliżenie 1:1*) obsługiwana kółkiem myszy, klawiszem `[M]` lub przyciskiem na dolnym pasku, z przesuwaniem `WASD` / strzałkami / PPM.
 
-2. **PEŁNE NAZWY wszystkich 24 lokacji — ZERO skrótów w UI:**
-   - Usunięto wszystkie skróty literowe (`KR`, `HQ`, `TRZ`, `GAR`, `BUS`, `B14`, `B16`, `SP`, `WAR`, `PL`, `M`) z mapy i całego interfejsu.
-   - Rozbudowane osiedle **`1280 × 720`** (24 lokacje w 5 strefach: mieszkalnej, handlowej, usługowej, rekreacyjnej i transportowej) z kamerą `Camera2D` (WASD / strzałki / przeciąganie PPM + przycisk `[M] Całe osiedle ↔ Zbliżenie 1:1`).
-   - Dyskretne ikonowe piny bez skrótów + pełna nazwa, strefa, mieszkańcy i aktywne sprawy na dymku hover oraz w oknie lokacji.
+2. **9 osobnych scen budynków/sklepów i 25 pełnych lokacji (ZERO skrótów w UI):**
+   - Wydzielone interaktywne sceny w `scenes/buildings/`: `PewexBuilding.tscn`, `PssSpolemBuilding.tscn`, `KioskRuchuBuilding.tscn`, `CentralCourtyardBuilding.tscn`, `BoilerHouseBuilding.tscn`, `ClinicBuilding.tscn`, `SchoolBuilding.tscn`, `GaragesBuilding.tscn` oraz `MarketStallsBuilding.tscn`.
+   - Pełne polskie nazwy na mapie i w całym UI — wyeliminowano wszystkie skróty (`KR`, `PSS`, `PWX`, `HQ`, `TRZ`, `GAR`, `BUS`, `B14`, `B16`, `SP`, `WAR`, `PL`, `M`).
 
-3. **Koniec pustych klik-zadań — 5 prawdziwych silników misji + 3-wyborowe decyzje fabularne:**
-   - **NOWA MINIGRA: „Woda w piwnicy” (`WaterLeakMission.tscn`)** — animowana piwnica z pękniętą rurą, rosnącą kałużą, moknącymi kartonami i sąsiadami przenoszącymi zapasy (ratowanie kartonów, podstawianie wiadra, odnajdywanie właściwego zaworu i zakładanie opaski uszczelniającej).
-   - **NOWA MINIGRA: „Zaginiony rower Wigry 3” & „Kontrola administracji spółdzielni” (`InvestigationMission.tscn`)** — eksploracja lokacji przez Dzieciaka, zbieranie tropów i dedukcja kryjówki roweru oraz 4-punktowy audyt Inspektora Krawczyka oparty na rzeczywistym Stanie Technicznym, flagach kampanii i przydziale członków Komitetu.
-   - Zachowane i rozszerzone o wpływ relacji: **Kolejka (`DayPhase.tscn`)**, **Naprawa techniczna (`RepairMission.tscn`)** i **Konflikt sąsiedzki (`ResidentConflict.tscn`)**.
-   - 7 wydarzeń fabularnych (w tym *„Uszkodzone drzwi do piwnicy”*) ma po **3 realne wybory** z konsekwencjami, a decyzje lokacyjne wymagają wymiany zasobów, pracy lub budowania relacji.
+3. **Gospodarka dewizowa Pewexu i Cinkciarz Waldek:**
+   - Nowe zasoby z epoki w `ResourceSystem.gd` i na `TopStatusBar`: **Dolary (`$`)**, **Bony towarowe Pekao** oraz **Towary z Pewexu** (kawa ziarnista i czekolada, kasety i kosmetyki, dżinsy i podzespoły RTV).
+   - **9. indywidualny mieszkaniec osiedla: Waldek spod Pewexu (Cinkciarz)** — widoczny na chodnikach przed Pewexem i na Targowisku, z dedykowanym sprite'em 6-klatkowym (`npc_cinkciarz.png`), portretem, scenką środowiskową oraz humorystyczną, umowną wymianą barterowo-dewizową wpływającą na Podejrzenia i Zaufanie.
 
-4. **Historyczne modele postaci 1984 (zero neonów lat 90.) + Kartoteka 8 Mieszkańców:**
-   - Odświeżone stroje 1984 wszystkich 5 bohaterów Komitetu (wełniany płaszcz i chusta Babci, brązowa kurtka i wąs Kuzyna, anorak/pikowana kurtka Dzieciaka bez neonowego dresu, sztruksowa kurtka i kaszkiet Wujka, oliwkowy płaszcz Sąsiada).
-   - 8 unikalnych, zindywidualizowanych mieszkańców osiedla (`RelationshipSystem.RESIDENTS_CATALOG`) z własnymi portretami, sprite'ami `144×32`, harmonogramami, powiązaniami i wpływem na zniżki, śledztwa oraz kontrolę: **Pani Halinka, Pan Mietek, Pan Zdzisław, Kierowniczka Pani Jadwiga, Dozorca Pan Kazimierz, Pan Stefan, Listonosz Marek i Inspektor Krawczyk**.
+4. **16 modeli pojazdów 1984 w pełnej perspektywie izometrycznej 3/4 + furmanka konna:**
+   - Wyodrębnione z planszy referencyjnej (czyste PNG z alfą, bez artefaktów) oraz spójne warianty służb 1984 w 4 kierunkach osi dróg (`SE`/`SW`/`NW`/`NE`, `rotation == 0.0`):
+     - **Osobowe:** Fiat 126p, Fiat 125p, FSO Polonez, rzadka Syrena 105.
+     - **Dostawcze:** Żuk A07, Nysa 522, Star 200.
+     - **Autobusy:** Jelcz PR110, Ikarus 280, rzadki regionalny **Jelcz 043 „Ogórek”**.
+     - **Służby:** Fiat 125p MO, Nysa MO, Karetka Nysa, Straż Pożarna Star 200, Śmieciarka MPO, Żuk techniczny + rzadka **furmanka konna** na obrzeżu osiedla.
+   - 10 skalibrowanych tras `Path2D`/`Curve2D` z twardym audytem na masce asfaltu `data/road_mask_2048x1138.png`: **`3648 / 3648` próbek (100,0%, `off = 0`) na asfalcie**.
 
-5. **100% skalibrowany ruch pojazdów i autobusów na asfalcie + 22 scenki środowiskowe:**
-   - Ponowna kalibracja wszystkich 8 ścieżek `Path2D`/`Curve2D` (w tym dedykowanej zatoki autobusowej dla **Jelcza PR110** i **Ikarusa 280**).
-   - Twardy test automatyczny na masce asfaltu `data/road_mask_1280x720.png`: **3006 / 3006 próbek (w tym szerokość kół autobusu) w 100% na asfalcie (`off = 0`)**, potwierdzony wizualnie na zrzucie ekranu `docs/screenshots/v04_02_bus_asphalt_debug.png`!
-   - 22 rzadkie scenki środowiskowe (m.in. kot siedzący na masce Malucha, listonosz, dzieci chroniące się przed deszczem pod wiatą, robotnicy naprawiający chodnik, kolejka przy kiosku, wózek dziecięcy, trzepanie dywanów, furmanka konna na obrzeżach).
+5. **Nowe historyczne sylwetki i portrety 5 głównych bohaterów 1984 + 15 pieszych AStar2D + 23 scenki:**
+   - Wyodrębnione z planszy koncepcyjnej 1984 sylwetki i portrety `48×48` dla **Babci z siatką, Kuzyna-kombinatora, Dzieciaka z trzepaka, Wujka z wąsem i Sąsiada ze stołkiem** (zintegrowane w Kartotece, na mapie, w planowaniu i w minigrze kolejki `DayPhase`).
+   - 36-węzłowy graf chodników `AStar2D` z 3 przejściami zebra, wejściem na Centralne Podwórko przez otwartą wschodnią bramę (zero wchodzenia na ściany budynków!) i 15 mieszkańcami.
+   - 23 rzadkie scenki środowiskowe (w tym nowa scenka *Cinkciarz pod Pewexem*).
 
-6. **Melancholijna muzyka PRL 1984 + przestrzenny system Radia Unitra:**
-   - Dwie nowe, oryginalne kompozycje fortepianowo-smyczkowe (63,5 s i 66,0 s, CC0): *„Melancholia Jesieni”* i *„Szare Bloki 1984”*.
-   - **Radio Unitra (`RadioUnitraSystem.gd`)** grające przestrzennie przy 5 lokacjach (m.in. w mieszkaniu Babci w Bloku nr 14, Piwnicy, Warsztacie, Barze mlecznym i Sklepie) + widżet w HUD + **wsparcie dla legalnie dodanej przez gracza własnej playlisty** w `user://radio_playlist/playlist.json` (szczegóły w [docs/RADIO_PLAYLISTA.md](docs/RADIO_PLAYLISTA.md)).
+6. **Zachowane w 100% mechaniki kampanii „Zima idzie” (7 dni):**
+   - 5 silników misji (`DayPhase`, `RepairMission`, `WaterLeakMission`, `InvestigationMission`, `ResidentConflict`), Stan Techniczny Budynku, `SaveSystem` v4 (zapisujący również dolary, bony Pekao, towary Pewexu i 9 relacji), 6 wariantów pogody, 4 pory dnia, melancholijna muzyka PRL i przestrzenne **Radio Unitra** w 5 punktach nowej mapy.
 
 ## Uruchamianie i testy (Godot 4.8)
 
 - Otwórz `project.godot` w **Godot Engine 4.8** i naciśnij **F5** (scena startowa `res://scenes/MainMenu.tscn`).
-- Sterowanie na mapie osiedla: `WASD` / strzałki / przeciąganie PPM lub ŚPM przesuwa kamerę, `[M]` lub przycisk `Całe osiedle` przełącza widok całej mapy `1280 × 720`, `[F3]` włącza nakładkę debugowania tras `Path2D` i grafu `AStar2D`.
+- Sterowanie na mapie osiedla: `WASD` / strzałki / przeciąganie PPM lub ŚPM przesuwa kamerę, kółko myszy lub `[M]` przełącza 3 poziomy przybliżenia (`0.3125×` ↔ `0.62×` ↔ `1.0×`), `[F3]` włącza nakładkę debugowania tras `Path2D` i grafu `AStar2D`.
 - Testy automatyczne headless:
   ```powershell
   Godot_v4.8-stable_win64.exe --headless --path . --fixed-fps 60 res://tests/SmokeTest.tscn
   ```
-  Wynik: **74 PASS, 0 FAIL**, czysty `stderr`.
+  Wynik: **85 PASS, 0 FAIL**, `EXIT=0`, czysty `stderr`.
 
 ## Dokumentacja
 
-- [CHANGELOG.md](CHANGELOG.md) — pełna historia zmian v0.1 → v0.4
-- [docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md) — opis scen, systemów i mapy `1280 × 720`
-- [docs/RAPORT_TESTOW.md](docs/RAPORT_TESTOW.md) — raport 74 testów i inspekcji 7 zrzutów ekranu
+- [CHANGELOG.md](CHANGELOG.md) — pełna historia zmian v0.1 → v0.6
+- [docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md) — opis scen, warstwowej mapy `2048 × 1138`, katalogu assetów i systemów
+- [docs/RAPORT_TESTOW.md](docs/RAPORT_TESTOW.md) — raport 85 testów i ręcznej weryfikacji 8 zrzutów ekranu v0.6
 - [docs/AUDIO_LICENCJE.md](docs/AUDIO_LICENCJE.md) — katalog dźwięków, licencje CC0 i polityka praw autorskich
 - [docs/RADIO_PLAYLISTA.md](docs/RADIO_PLAYLISTA.md) — jak dodać własną legalną playlistę do Radia Unitra

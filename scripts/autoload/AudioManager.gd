@@ -17,7 +17,7 @@ const BUS_NAMES := {
 const SFX_POOL_SIZE := 10
 const MIN_REPEAT_MS := 140
 
-var listener_position := Vector2(615.0, 320.0)
+var listener_position := Vector2(680.0, 620.0)
 var music_volume: float = 0.65
 var sfx_volume: float = 0.80
 var radio_unitra: RadioUnitraSystem
@@ -354,7 +354,7 @@ func play_stamp() -> void:
 
 
 func play_bus_stop() -> void:
-	play_world_sfx(&"veh_bus_stop", Vector2(585, 474), &"Vehicles", -4.0)
+	play_world_sfx(&"veh_bus_stop", Vector2(812, 868), &"Vehicles", -4.0)
 
 
 func play_door_creak() -> void:

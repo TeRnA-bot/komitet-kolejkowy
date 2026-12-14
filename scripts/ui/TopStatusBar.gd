@@ -14,6 +14,8 @@ extends PanelContainer
 @onready var flour_lbl: Label = $HBox/ResBox/FlourLbl
 @onready var parts_lbl: Label = $HBox/ResBox/PartsLbl
 @onready var mat_lbl: Label = $HBox/ResBox/MatLbl
+@onready var usd_lbl: Label = $HBox/ResBox/UsdLbl
+@onready var usd_icon: TextureRect = $HBox/ResBox/UsdIcon
 @onready var weather_icon: TextureRect = $HBox/WeatherBox/WeatherIcon
 @onready var weather_lbl: Label = $HBox/WeatherBox/WeatherLbl
 @onready var weather_box: HBoxContainer = $HBox/WeatherBox
@@ -107,6 +109,14 @@ func refresh() -> void:
 	flour_lbl.text = "%d" % GameState.resources.goods_flour
 	parts_lbl.text = "%d" % GameState.resources.parts
 	mat_lbl.text = "%d" % GameState.resources.materials
+	if usd_lbl != null:
+		usd_lbl.text = "%d$" % GameState.resources.dollars
+		var fx_tip := "Dewizy i Pewex:\n• Dolary: %d$\n• Bony Pekao: %d\n• Towary z Pewexu: %d" % [
+			GameState.resources.dollars, GameState.resources.pekao_bons, GameState.resources.pewex_goods
+		]
+		usd_lbl.tooltip_text = fx_tip
+		if usd_icon != null:
+			usd_icon.tooltip_text = fx_tip
 	_pulse_if_changed("meat", GameState.resources.goods_meat, meat_lbl)
 	_pulse_if_changed("flour", GameState.resources.goods_flour, flour_lbl)
 	_pulse_if_changed("parts", GameState.resources.parts, parts_lbl)

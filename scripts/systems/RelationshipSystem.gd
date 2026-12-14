@@ -120,6 +120,20 @@ const RESIDENTS_CATALOG := {
 		"effect_hint": "Wysoki Stan Techniczny Budynku i relacja ≥ 55 gwarantują wzorowy protokół kontroli!",
 		"base_affinity": 40,
 	},
+	&"waldek_cinkciarz": {
+		"id": &"waldek_cinkciarz",
+		"name": "Waldek spod Pewexu (Cinkciarz)",
+		"age": "39 lat",
+		"location_id": &"pewex",
+		"home_label": "Sklep Pewex / Targowisko osiedlowe",
+		"portrait": "res://assets/portraits/resident_cinkciarz.png",
+		"character": "Dyskretny elegant w ciemnym płaszczu ze skórzaną teczką. Zna kurs każdego bonu Pekao.",
+		"schedule": "Rano i w dzień przed Pewexem, po południu przy stoiskach Targowiska osiedlowego.",
+		"problem": "Unika patroli i szuka solidnych kontrahentów na barter przed zimą.",
+		"ties": "Dobre układy z Kuzynem-kombinatorem; ostrożny wobec Inspektora i Dozorcy.",
+		"effect_hint": "Relacja ≥ 60: korzystniejsza wymiana dolarów i bonów Pekao przy mniejszym wzroście Podejrzeń!",
+		"base_affinity": 48,
+	},
 }
 
 var resident_trust: int = 50

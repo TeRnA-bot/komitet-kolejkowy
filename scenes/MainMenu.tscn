@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/MainMenu.gd" id="1_menu"]
-[ext_resource type="Texture2D" path="res://assets/backgrounds/bg_queue_street.png" id="2_bg"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/ground/estate_clean_base.png" id="2_bg"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -65,7 +65,7 @@ layout_mode = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.858824, 0.301961, 0.258824, 1)
 theme_override_font_sizes/font_size = 7
-text = "WERSJA 0.4"
+text = "WERSJA 0.6"
 
 [node name="Banner" type="ColorRect" parent="Center/Panel/VBox"]
 custom_minimum_size = Vector2(0, 34)
@@ -92,7 +92,7 @@ vertical_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
 theme_override_font_sizes/font_size = 8
-text = "KAMPANIA „ZIMA IDZIE” · PRAWDZIWE ŻYCIE OSIEDLA · JESIEŃ 1984"
+text = "NASZE OSIEDLE 1984 · KAMPANIA „ZIMA IDZIE” · PEWEX I PSS SPOŁEM"
 horizontal_alignment = 1
 
 [node name="NewGameBtn" type="Button" parent="Center/Panel/VBox"]

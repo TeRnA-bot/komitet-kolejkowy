@@ -1,7 +1,7 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://scripts/controllers/NeighborhoodController.gd" id="1_ctrl"]
-[ext_resource type="Texture2D" path="res://assets/backgrounds/bg_estate_1280x720.png" id="2_map"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/ground/estate_clean_base.png" id="2_map"]
 [ext_resource type="Script" path="res://scripts/world/AmbientNPCSystem.gd" id="3_npc"]
 [ext_resource type="Script" path="res://scripts/world/TrafficSystem.gd" id="4_traffic"]
 [ext_resource type="Script" path="res://scripts/world/AmbientVignetteSystem.gd" id="11_vignettes"]
@@ -12,6 +12,15 @@
 [ext_resource type="Texture2D" path="res://assets/icons/star.png" id="8_star"]
 [ext_resource type="Texture2D" path="res://assets/icons/parts.png" id="9_parts"]
 [ext_resource type="Texture2D" path="res://assets/icons/save.png" id="10_save"]
+[ext_resource type="PackedScene" path="res://scenes/buildings/PewexBuilding.tscn" id="13_pewex"]
+[ext_resource type="PackedScene" path="res://scenes/buildings/PssSpolemBuilding.tscn" id="14_spolem"]
+[ext_resource type="PackedScene" path="res://scenes/buildings/KioskRuchuBuilding.tscn" id="15_kiosk"]
+[ext_resource type="PackedScene" path="res://scenes/buildings/CentralCourtyardBuilding.tscn" id="16_court"]
+[ext_resource type="PackedScene" path="res://scenes/buildings/BoilerHouseBuilding.tscn" id="17_boiler"]
+[ext_resource type="PackedScene" path="res://scenes/buildings/ClinicBuilding.tscn" id="18_clinic"]
+[ext_resource type="PackedScene" path="res://scenes/buildings/SchoolBuilding.tscn" id="19_school"]
+[ext_resource type="PackedScene" path="res://scenes/buildings/GaragesBuilding.tscn" id="20_garages"]
+[ext_resource type="PackedScene" path="res://scenes/buildings/MarketStallsBuilding.tscn" id="21_market"]
 
 [sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_unshaded"]
 light_mode = 1
@@ -25,23 +34,55 @@ color = Color(1, 1, 1, 1)
 [node name="MapWorld" type="Node2D" parent="."]
 
 [node name="MapCamera" type="Camera2D" parent="MapWorld"]
-position = Vector2(640, 320)
-limit_left = 0
-limit_top = -54
-limit_right = 1280
-limit_bottom = 810
+position = Vector2(720, 620)
+zoom = Vector2(0.62, 0.62)
+limit_left = -40
+limit_top = -140
+limit_right = 2088
+limit_bottom = 1280
 position_smoothing_enabled = true
 position_smoothing_speed = 9.0
 
-[node name="MapTexture" type="TextureRect" parent="MapWorld"]
-offset_right = 1280.0
-offset_bottom = 720.0
+[node name="GroundLayer" type="TextureRect" parent="MapWorld"]
+offset_right = 2048.0
+offset_bottom = 1138.0
 mouse_filter = 2
 texture = ExtResource("2_map")
 expand_mode = 1
 stretch_mode = 0
 
+[node name="BuildingsLayer" type="Node2D" parent="MapWorld"]
+z_index = 4
+
+[node name="PewexBuilding" parent="MapWorld/BuildingsLayer" instance=ExtResource("13_pewex")]
+position = Vector2(252, 526)
+
+[node name="PssSpolemBuilding" parent="MapWorld/BuildingsLayer" instance=ExtResource("14_spolem")]
+position = Vector2(474, 594)
+
+[node name="KioskRuchuBuilding" parent="MapWorld/BuildingsLayer" instance=ExtResource("15_kiosk")]
+position = Vector2(636, 706)
+
+[node name="CentralCourtyardBuilding" parent="MapWorld/BuildingsLayer" instance=ExtResource("16_court")]
+position = Vector2(1055, 535)
+
+[node name="BoilerHouseBuilding" parent="MapWorld/BuildingsLayer" instance=ExtResource("17_boiler")]
+position = Vector2(1775, 224)
+
+[node name="ClinicBuilding" parent="MapWorld/BuildingsLayer" instance=ExtResource("18_clinic")]
+position = Vector2(1432, 322)
+
+[node name="SchoolBuilding" parent="MapWorld/BuildingsLayer" instance=ExtResource("19_school")]
+position = Vector2(465, 175)
+
+[node name="GaragesBuilding" parent="MapWorld/BuildingsLayer" instance=ExtResource("20_garages")]
+position = Vector2(1182, 868)
+
+[node name="MarketStallsBuilding" parent="MapWorld/BuildingsLayer" instance=ExtResource("21_market")]
+position = Vector2(276, 892)
+
 [node name="YSortWorld" type="Node2D" parent="MapWorld"]
+z_index = 8
 y_sort_enabled = true
 
 [node name="AmbientNPCs" type="Node2D" parent="MapWorld/YSortWorld"]
@@ -57,7 +98,7 @@ y_sort_enabled = true
 script = ExtResource("11_vignettes")
 
 [node name="LocationAnims" type="Node2D" parent="MapWorld"]
-z_index = 10
+z_index = 12
 material = SubResource("CanvasItemMaterial_unshaded")
 script = ExtResource("5_locanim")
 
@@ -66,8 +107,8 @@ z_index = 16
 material = SubResource("CanvasItemMaterial_unshaded")
 layout_mode = 3
 anchors_preset = 0
-offset_right = 1280.0
-offset_bottom = 720.0
+offset_right = 2048.0
+offset_bottom = 1138.0
 mouse_filter = 2
 
 [node name="DebugPathsOverlay" type="Node2D" parent="MapWorld"]
@@ -267,18 +308,18 @@ text_overrun_behavior = 3
 layout_mode = 2
 theme_override_colors/font_color = Color(0.811765, 0.776471, 0.678431, 1)
 theme_override_font_sizes/font_size = 6
-text = "Blok nr 16: 25% · WASD/PPM kamera · [M] Całe osiedle"
+text = "Blok nr 16: 25% · WASD/PPM kamera · Kółko/[M] Zoom"
 text_overrun_behavior = 3
 
 [node name="ZoomBtn" type="Button" parent="UILayer/UIRoot/BottomBar/HBox"]
 layout_mode = 2
-tooltip_text = "Przełącz widok całego osiedla 1280×720 / zbliżenie 1:1 [M]"
+tooltip_text = "Przełącz przybliżenie: Całe osiedle / Osiedle / Zbliżenie [M]"
 theme_override_font_sizes/font_size = 7
 text = "Całe osiedle"
 
 [node name="ResidentsBtn" type="Button" parent="UILayer/UIRoot/BottomBar/HBox"]
 layout_mode = 2
-tooltip_text = "Kartoteka 8 mieszkańców osiedla, ich historie i relacje"
+tooltip_text = "Kartoteka 9 mieszkańców osiedla (w tym Cinkciarz spod Pewexu)"
 theme_override_font_sizes/font_size = 7
 text = "Mieszkańcy"
 
@@ -326,7 +367,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="UILayer/UIRoot/LocationOverlay/Center"]
-custom_minimum_size = Vector2(510, 276)
+custom_minimum_size = Vector2(520, 282)
 layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="UILayer/UIRoot/LocationOverlay/Center/Panel"]
@@ -353,8 +394,9 @@ layout_mode = 2
 theme_override_constants/separation = 8
 
 [node name="Portrait" type="TextureRect" parent="UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/Body"]
-custom_minimum_size = Vector2(44, 44)
+custom_minimum_size = Vector2(68, 52)
 layout_mode = 2
+expand_mode = 1
 stretch_mode = 5
 
 [node name="InfoCol" type="VBoxContainer" parent="UILayer/UIRoot/LocationOverlay/Center/Panel/VBox/Body"]
@@ -410,7 +452,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="UILayer/UIRoot/ModalOverlay/Center"]
-custom_minimum_size = Vector2(556, 286)
+custom_minimum_size = Vector2(560, 286)
 layout_mode = 2
 
 [node name="VBox" type="VBoxContainer" parent="UILayer/UIRoot/ModalOverlay/Center/Panel"]

@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/TopStatusBar.gd" id="1_top"]
 [ext_resource type="Script" path="res://scripts/ui/SegmentedBar.gd" id="2_seg"]
@@ -10,6 +10,7 @@
 [ext_resource type="Texture2D" path="res://assets/icons/materials.png" id="8_mat"]
 [ext_resource type="Texture2D" path="res://assets/icons/weather_cloudy.png" id="9_w"]
 [ext_resource type="Texture2D" path="res://assets/icons/building.png" id="10_bld"]
+[ext_resource type="Texture2D" path="res://assets/icons/dollars.png" id="11_usd"]
 
 [node name="TopStatusBar" type="PanelContainer"]
 anchors_preset = 10
@@ -148,6 +149,19 @@ stretch_mode = 5
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
 text = "3"
+
+[node name="UsdIcon" type="TextureRect" parent="HBox/ResBox"]
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+tooltip_text = "Dewizy (Dolary $ / Bony Pekao / Towary Pewexu)"
+texture = ExtResource("11_usd")
+stretch_mode = 5
+
+[node name="UsdLbl" type="Label" parent="HBox/ResBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.58, 0.84, 0.56, 1)
+theme_override_font_sizes/font_size = 7
+text = "5$"
 
 [node name="WeatherBox" type="HBoxContainer" parent="HBox"]
 layout_mode = 2

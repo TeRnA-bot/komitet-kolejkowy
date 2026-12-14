@@ -1,0 +1,15 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/InteractiveBuilding.gd" id="1_ib"]
+
+[node name="PewexBuilding" type="Node2D"]
+script = ExtResource("1_ib")
+building_id = &"pewex"
+display_name = "Pewex – sklep dewizowy"
+zone_name = "Centrum handlowe"
+sign_text = "PEWEX"
+sign_bg_color = Color(0.08, 0.2, 0.44, 0.92)
+sign_text_color = Color(0.98, 0.82, 0.22, 1)
+card_texture_path = "res://assets/shops/pewex/pewex_card.png"
+hotspot_size = Vector2(150, 96)
+glow_color = Color(0.95, 0.82, 0.28, 1)

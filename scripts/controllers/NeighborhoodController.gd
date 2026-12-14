@@ -1,218 +1,243 @@
 class_name NeighborhoodController
 extends Node2D
-## Główna scena gry v0.4 – „Prawdziwe Życie Osiedla” (Kampania „Zima idzie”, jesień 1984).
-## • Rozbudowane osiedle 1280×720 z 24 lokacjami w 5 strefach i płynną kamerą Camera2D
-##   (WASD/strzałki/przeciąganie myszą + przełącznik [M] Całe osiedle ↔ Zbliżenie 1:1).
-## • PEŁNE NAZWY wszystkich 24 lokacji — ZERO skrótów literowych (KR/HQ/TRZ/GAR/BUS/B14/B16/SP/WAR).
-## • 3-wyborowe wydarzenia fabularne i realne decyzje lokacyjne (zero pustych klik-nagród).
-## • Kartoteka 8 mieszkańców z historiami i relacjami, widget Radia Unitra oraz debug ścieżek [F3].
+## Główna scena gry v0.6 – „Nasze Osiedle 1984” (układ urbanistyczny A+C, mapa 2048 × 1138).
+## • Warstwowy świat z 9 osobnymi scenami budynków/sklepów (Pewex, PSS Społem, Kiosk Ruchu,
+##   Centralne Podwórko, Kotłownia, Przychodnia, Szkoła, Garaże, Targowisko) + 25 pełnych lokacji.
+## • ZERO skrótów literowych w UI (KR, PSS, PWX, HQ, TRZ, GAR, BUS, B14, B16, SP, WAR).
+## • Kamera 2D z 3-poziomowym płynnym przybliżaniem (0.3125× Całe osiedle ↔ 0.62× ↔ 1.0×).
+## • Gospodarka dewizowa (Pewex + Cinkciarz Waldek), 9 mieszkańców, 16 pojazdów 1984 i Radio Unitra.
 
-const WORLD_SIZE := Vector2(1280.0, 720.0)
+const WORLD_SIZE := Vector2(2048.0, 1138.0)
+const ZOOM_OVERVIEW := 0.3125
+const ZOOM_MEDIUM := 0.62
+const ZOOM_CLOSE := 1.0
 
-## 24 lokacje w 5 strefach — WYŁĄCZNIE pełne polskie nazwy (bez żadnych skrótów w UI!).
+## 25 lokacji w 5 obszarach układu A+C — WYŁĄCZNIE pełne polskie nazwy (zero skrótów!).
 const LOCATIONS := [
-	# --- STREFА MIESZKALNA ---
+	# --- CENTRALNE PODWÓRKO I KOMPLEKS MIESZKALNY ---
 	{
 		"id": &"block_flats",
-		"zone": "Strefa mieszkalna",
+		"zone": "Centralne podwórko",
 		"name": "Blok mieszkalny nr 14",
-		"pos": Vector2(565, 220),
+		"pos": Vector2(885, 622),
 		"portrait": "res://assets/portraits/uncle.png",
-		"desc": "Nasz blok z wielkiej płyty. Klatki schodowe, maszynownia windy, mieszkanie Babci z radiem Unitra i sąsiedzi czekający na zimę.",
+		"card": "res://assets/buildings/residential/central_courtyard_block.png",
+		"desc": "Centralny czworobok z wielkiej płyty — nasz Blok mieszkalny nr 14. Klatki schodowe, maszynownia windy i mieszkanie Babci z radiem Unitra.",
 	},
 	{
 		"id": &"cellar_hq",
-		"zone": "Strefa mieszkalna",
+		"zone": "Centralne podwórko",
 		"name": "Siedziba Komitetu Osiedlowego – piwnica",
-		"pos": Vector2(555, 255),
+		"pos": Vector2(960, 682),
 		"portrait": "res://assets/portraits/neighbor.png",
+		"card": "res://assets/buildings/residential/central_courtyard_block.png",
 		"desc": "Podziemna baza naszego Komitetu w Bloku mieszkalnym nr 14. Powielacz, termosy, stołki, piony wodne, archiwum zapisów i plany rozwoju.",
 	},
 	{
+		"id": &"courtyard",
+		"zone": "Centralne podwórko",
+		"name": "Centralne podwórko i trzepak",
+		"pos": Vector2(1055, 540),
+		"portrait": "res://assets/portraits/grandma.png",
+		"card": "res://assets/buildings/residential/central_courtyard_block.png",
+		"desc": "Zamknięte podwórko w sercu kompleksu mieszkalnego: trzepak, piaskownica, huśtawki, ławki z plotkami i drzewa jesienne.",
+	},
+	{
 		"id": &"drying_room",
-		"zone": "Strefa mieszkalna",
+		"zone": "Centralne podwórko",
 		"name": "Suszarnia osiedlowa",
-		"pos": Vector2(640, 200),
+		"pos": Vector2(1245, 488),
 		"portrait": "res://assets/portraits/resident_halinka.png",
-		"desc": "Wspólna suszarnia przy klatce Bloku nr 14. Jesienią toczy się tu nieustanna walka o klucz i wolny sznur na pranie.",
+		"desc": "Wspólna suszarnia we wschodnim skrzydle czworoboku. Jesienią toczy się tu nieustanna walka o klucz i wolny sznur na pranie.",
 	},
 	{
 		"id": &"rival_block",
 		"zone": "Strefa mieszkalna",
 		"name": "Blok mieszkalny nr 16 – konkurencyjny Komitet",
-		"pos": Vector2(792, 572),
+		"pos": Vector2(1475, 845),
 		"portrait": "res://assets/portraits/rival.png",
-		"desc": "Siedziba ambitnego, konkurencyjnego Komitetu Osiedlowego po drugiej stronie alei. Rywalizują z nami o dostawy, fachowców i uznanie dzielnicy.",
+		"desc": "Wysoki blok za skrzyżowaniem — siedziba ambitnego, konkurencyjnego Komitetu Osiedlowego rywalizującego z nami o dostawy i wpływy.",
 	},
 	{
 		"id": &"block_18",
 		"zone": "Strefa mieszkalna",
 		"name": "Blok mieszkalny nr 18",
-		"pos": Vector2(232, 240),
+		"pos": Vector2(138, 165),
 		"portrait": "res://assets/portraits/resident_marek.png",
-		"desc": "Zachodni blok z wielkiej płyty. Jego lokatorzy bacznie przyglądają się, który Komitet lepiej poradzi sobie z zimą 1984.",
+		"desc": "Północno-zachodni blok z wielkiej płyty sąsiadujący ze szkołą podstawową.",
 	},
 	{
 		"id": &"block_20",
 		"zone": "Strefa mieszkalna",
 		"name": "Blok mieszkalny nr 20",
-		"pos": Vector2(1048, 460),
+		"pos": Vector2(1300, 118),
 		"portrait": "res://assets/portraits/manager.png",
-		"desc": "Wschodni blok osiedla przy drodze na targowisko. Mieszka tu m.in. Kierowniczka Pani Jadwiga.",
+		"desc": "Północny, długi blok z wielkiej płyty niedaleko Przychodni i Kotłowni.",
 	},
-	# --- STREFA REKREACYJNA ---
+	# --- CENTRUM HANDLOWE ---
 	{
-		"id": &"courtyard",
-		"zone": "Strefa rekreacyjna",
-		"name": "Podwórko i trzepak",
-		"pos": Vector2(675, 218),
-		"portrait": "res://assets/portraits/grandma.png",
-		"desc": "Serce życia osiedlowego między blokami: żelazny trzepak, ławki z plotkami, sznury z praniem i spotkania mieszkańców.",
+		"id": &"pewex",
+		"zone": "Centrum handlowe",
+		"name": "Pewex – sklep dewizowy",
+		"pos": Vector2(252, 540),
+		"portrait": "res://assets/portraits/resident_cinkciarz.png",
+		"card": "res://assets/shops/pewex/pewex_card.png",
+		"desc": "Charakterystyczny pawilon z niebieskim szyldem PEWEX. Towary importowane za dolary i bony Pekao: kawa, słodycze, kosmetyki, dżinsy, kasety i RTV.",
 	},
-	{
-		"id": &"playground",
-		"zone": "Strefa rekreacyjna",
-		"name": "Plac zabaw",
-		"pos": Vector2(762, 204),
-		"portrait": "res://assets/portraits/kid.png",
-		"desc": "Piaskownica, metalowe huśtawki i wkopane opony. Dzieci grają tu w kapsle, a Dzieciak z trzepaka zawsze słyszy najświeższe wieści.",
-	},
-	{
-		"id": &"sports_field",
-		"zone": "Strefa rekreacyjna",
-		"name": "Boisko osiedlowe",
-		"pos": Vector2(970, 134),
-		"portrait": "res://assets/portraits/kid.png",
-		"desc": "Klepisko z bramkami za pawilonem handlowym. Po południu chłopcy z okolicznych bloków rozgrywają tu mecze piłkarskie.",
-	},
-	# --- STREFA HANDLOWA ---
 	{
 		"id": &"grocery_shop",
-		"zone": "Strefa handlowa",
-		"name": "Sklep spożywczy",
-		"pos": Vector2(805, 304),
+		"zone": "Centrum handlowe",
+		"name": "PSS Społem – sklep spożywczy",
+		"pos": Vector2(442, 608),
 		"portrait": "res://assets/portraits/manager.png",
-		"desc": "Lewa część pawilonu handlowego „Społem”. Dostawy mąki, cukru, masła, kawy i papieru toaletowego.",
+		"card": "res://assets/shops/spolem/pss_spolem_card.png",
+		"desc": "Główny sklep osiedlowy PSS Społem przy szerokiej alei. Podstawowe artykuły spożywcze, nabiał, mąka, cukier i codzienny handel.",
 	},
 	{
 		"id": &"butcher_shop",
-		"zone": "Strefa handlowa",
+		"zone": "Centrum handlowe",
 		"name": "Sklep mięsny",
-		"pos": Vector2(866, 298),
+		"pos": Vector2(548, 636),
 		"portrait": "res://assets/portraits/manager.png",
-		"desc": "Prawa część pawilonu z zatoką dostawczą. Kiedy podjeżdża Żuk, Nysa 522 lub Star 200, natychmiast ustawia się tu kolejka.",
+		"card": "res://assets/shops/butcher/shopping_pavilion.png",
+		"desc": "Stoisko mięsne w prawym skrzydle pawilonu handlowego. Gdy podjeżdża Żuk, Nysa 522 lub Star 200, natychmiast ustawia się tu kolejka.",
 	},
 	{
 		"id": &"kiosk",
-		"zone": "Strefa handlowa",
+		"zone": "Centrum handlowe",
 		"name": "Kiosk Ruchu",
-		"pos": Vector2(592, 392),
+		"pos": Vector2(638, 706),
 		"portrait": "res://assets/portraits/resident_stefan.png",
-		"desc": "Prasa poranna, bilety komunikacji miejskiej i najpewniejsza giełda osiedlowych informacji u Pana Stefana.",
+		"card": "res://assets/shops/ruch/kiosk_ruchu_card.png",
+		"desc": "Rozpoznawalny niebieski kiosk przy przystanku: gazety, czasopisma, bilety autobusowe, zeszyty i najpewniejsza giełda osiedlowych plotek.",
 	},
 	{
 		"id": &"bakery",
-		"zone": "Strefa handlowa",
-		"name": "Piekarnia",
-		"pos": Vector2(1010, 232),
+		"zone": "Centrum handlowe",
+		"name": "Piekarnia osiedlowa",
+		"pos": Vector2(368, 378),
 		"portrait": "res://assets/portraits/grandma.png",
-		"desc": "Osiedlowa piekarnia z kominem pachnącym chlebem. Tu można zdobyć pieczywo lub pomóc starszym sąsiadom.",
+		"card": "res://assets/shops/bakery/bakery_building.png",
+		"desc": "Lokalna piekarnia na zapleczu centrum handlowego. Ciepły chleb przed pracą i wymiana zapasów.",
 	},
 	{
 		"id": &"milk_bar",
-		"zone": "Strefa handlowa",
+		"zone": "Centrum handlowe",
 		"name": "Bar mleczny „Społem”",
-		"pos": Vector2(1110, 194),
+		"pos": Vector2(822, 224),
 		"portrait": "res://assets/portraits/resident_stefan.png",
-		"desc": "Tanie obiady, zupa pomidorowa, gorąca herbata w termosie i cicho grające w rogu sali radio Unitra.",
+		"desc": "Tanie obiady, zupa pomidorowa i napełnianie termosów gorącą herbatą przed staniem w kolejce.",
 	},
 	{
 		"id": &"pharmacy",
-		"zone": "Strefa handlowa",
+		"zone": "Centrum handlowe",
 		"name": "Apteka osiedlowa",
-		"pos": Vector2(1180, 344),
+		"pos": Vector2(1665, 368),
 		"portrait": "res://assets/portraits/resident_halinka.png",
-		"desc": "Narożna apteka z niebieskim krzyżem. Jesienią lokatorzy polują tu na witaminy i krople przed nadchodzącymi mrozami.",
+		"desc": "Punkt apteczny obok Przychodni rejonowej — witaminy i leki dla starszych lokatorów przed zimą.",
 	},
 	{
 		"id": &"bottle_return",
-		"zone": "Strefa handlowa",
+		"zone": "Centrum handlowe",
 		"name": "Punkt skupu butelek",
-		"pos": Vector2(270, 558),
+		"pos": Vector2(582, 922),
 		"portrait": "res://assets/portraits/resident_zdzislaw.png",
-		"desc": "Stosy skrzynek po mleku i piwie. Oddając zebrane szkło, Komitet może zdobyć potrzebne materiały budowlane.",
+		"desc": "Niewielki budynek przy granicy Targowiska. Stosy skrzynek po mleku i piwie do wymiany na materiały budowlane.",
 	},
-	# --- STREFA USŁUGOWA ---
+	# --- ZAPLECZE TECHNICZNE ---
 	{
 		"id": &"garages",
-		"zone": "Strefa usługowa",
+		"zone": "Zaplecze techniczne",
 		"name": "Garaże osiedlowe",
-		"pos": Vector2(458, 456),
+		"pos": Vector2(1182, 868),
 		"portrait": "res://assets/portraits/resident_zdzislaw.png",
-		"desc": "Szereg murowanych boksów. Pan Zdzisław naprawia tu swojego Fiata 126p i trzyma zapas rzadkich części.",
+		"card": "res://assets/buildings/industrial/garages.png",
+		"desc": "Szereg murowanych boksów przy głównym skrzyżowaniu. Pan Zdzisław naprawia tu Fiata 126p i przechowuje rzadkie części.",
 	},
 	{
 		"id": &"repair_point",
-		"zone": "Strefa usługowa",
+		"zone": "Zaplecze techniczne",
 		"name": "Warsztat naprawczy",
-		"pos": Vector2(348, 482),
+		"pos": Vector2(1620, 956),
 		"portrait": "res://assets/portraits/resident_mietek.png",
-		"desc": "Warsztat Pana Mietka z kanałem, narzędziami i grającym radiem. Najlepsze źródło części zamiennych i wsparcia technicznego.",
+		"desc": "Warsztat Pana Mietka i zaplecze remontowe na południowym wschodzie osiedla. Najlepsze źródło części i pomocy przy awariach.",
 	},
 	{
 		"id": &"boiler_house",
-		"zone": "Strefa usługowa",
+		"zone": "Zaplecze techniczne",
 		"name": "Węzeł cieplny – kotłownia",
-		"pos": Vector2(438, 120),
+		"pos": Vector2(1775, 224),
 		"portrait": "res://assets/portraits/resident_kazimierz.png",
-		"desc": "Serce ogrzewania czterech bloków z wysokim ceglanym kominem. Sprawność kotłowni decyduje, czy Blok nr 14 przetrwa zimę!",
+		"card": "res://assets/buildings/industrial/boiler_house.png",
+		"desc": "Zaplecze przemysłowe z wysokim biało-czerwonym kominem, rurociągami i zbiornikami. Od jej sprawności zależy ciepło zimą!",
 	},
+	# --- CENTRUM SPOŁECZNE ---
 	{
-		"id": &"housing_admin",
-		"zone": "Strefa usługowa",
-		"name": "Administracja spółdzielni mieszkaniowej",
-		"pos": Vector2(334, 330),
-		"portrait": "res://assets/portraits/resident_krawczyk.png",
-		"desc": "Biuro spółdzielni i Inspektora Krawczyka. Tu trafiają raporty z napraw, skargi oraz protokół jesiennej kontroli.",
-	},
-	{
-		"id": &"post_office",
-		"zone": "Strefa usługowa",
-		"name": "Poczta osiedlowa",
-		"pos": Vector2(132, 372),
-		"portrait": "res://assets/portraits/resident_marek.png",
-		"desc": "Urząd pocztowy z czerwoną skrzynką i bazą Listonosza Marka. Pierwsze miejsce, gdzie docierają pisma ze spółdzielni.",
+		"id": &"school",
+		"zone": "Centrum społeczne",
+		"name": "Szkoła podstawowa i boisko",
+		"pos": Vector2(465, 175),
+		"portrait": "res://assets/portraits/kid.png",
+		"card": "res://assets/buildings/services/school.png",
+		"desc": "Duży budynek szkoły podstawowej z asfaltowym boiskiem piłkarskim. Po południu słychać tu gwar dzieci z całego osiedla.",
 	},
 	{
 		"id": &"clinic",
-		"zone": "Strefa usługowa",
+		"zone": "Centrum społeczne",
 		"name": "Przychodnia rejonowa",
-		"pos": Vector2(176, 614),
+		"pos": Vector2(1432, 322),
 		"portrait": "res://assets/portraits/resident_halinka.png",
-		"desc": "Przychodnia z podjazdem. Pomoc starszym lokatorom w dotarciu do lekarza buduje trwałe zaufanie na osiedlu.",
+		"card": "res://assets/buildings/services/clinic.png",
+		"desc": "Rozpoznawalny budynek z czerwonym krzyżem przy głównej alei dojazdowej. Podjeżdża tu karetka Nysa 522.",
 	},
-	# --- STREFA TRANSPORTOWA ---
+	{
+		"id": &"housing_admin",
+		"zone": "Centrum społeczne",
+		"name": "Administracja spółdzielni mieszkaniowej",
+		"pos": Vector2(1176, 185),
+		"portrait": "res://assets/portraits/resident_krawczyk.png",
+		"desc": "Biuro spółdzielni i Inspektora Krawczyka. Tu składamy protokoły napraw i bronimy Bloku nr 14 podczas kontroli.",
+	},
+	{
+		"id": &"post_office",
+		"zone": "Centrum społeczne",
+		"name": "Poczta osiedlowa",
+		"pos": Vector2(1826, 868),
+		"portrait": "res://assets/portraits/resident_marek.png",
+		"desc": "Punkt pocztowy i baza Listonosza Marka — pierwsze miejsce, gdzie trafiają pisma ze spółdzielni.",
+	},
+	{
+		"id": &"playground",
+		"zone": "Centrum społeczne",
+		"name": "Park i plac zabaw",
+		"pos": Vector2(1755, 725),
+		"portrait": "res://assets/portraits/kid.png",
+		"desc": "Zielony skwer po wschodniej stronie z huśtawkami, piaskownicą i drugim boiskiem rekreacyjnym.",
+	},
+	# --- TRANSPORT I TARGOWISKO ---
 	{
 		"id": &"bus_stop",
-		"zone": "Strefa transportowa",
+		"zone": "Transport i komunikacja",
 		"name": "Przystanek autobusowy",
-		"pos": Vector2(582, 434),
+		"pos": Vector2(810, 770),
 		"portrait": "res://assets/portraits/neighbor.png",
-		"desc": "Zatoka autobusowa z czerwoną tablicą i wiatą. Zatrzymują się tu Jelcz PR110 i przegubowy Ikarus 280.",
+		"desc": "Zadaszona wiata ze słupem ogłoszeniowym przy głównej alei. Zatrzymują się tu Jelcz PR110, Ikarus 280 i rzadki regionalny Jelcz 043 „Ogórek”.",
 	},
 	{
 		"id": &"market_edge",
-		"zone": "Strefa transportowa",
-		"name": "Targowisko na obrzeżach",
-		"pos": Vector2(1196, 588),
+		"zone": "Targowisko i obrzeża",
+		"name": "Targowisko osiedlowe",
+		"pos": Vector2(276, 892),
 		"portrait": "res://assets/portraits/cousin.png",
-		"desc": "Polna droga wylotowa i stoiska ze skrzynkami. Okazjonalnie zajeżdża tu chłopska furmanka konna z towarami ze wsi.",
+		"card": "res://assets/buildings/commercial/market_stalls.png",
+		"desc": "Tętniące życiem stoiska z niebieskimi i płóciennymi zadaszeniami na obrzeżu osiedla. Handel barterowy, furmanka ze wsi i dyskretna wymiana bonów Pekao.",
 	},
 ]
 
-# --- Warstwy żyjącego świata 1280×720 ---
+# --- Warstwy żyjącego świata 2048 × 1138 ---
 @onready var world_modulate: CanvasModulate = $WorldModulate
 @onready var map_camera: Camera2D = $MapWorld/MapCamera
+@onready var buildings_layer: Node2D = $MapWorld/BuildingsLayer
 @onready var ambient_npcs: AmbientNPCSystem = $MapWorld/YSortWorld/AmbientNPCs
 @onready var traffic: TrafficSystem = $MapWorld/YSortWorld/Traffic
 @onready var vignettes: AmbientVignetteSystem = $MapWorld/YSortWorld/AmbientVignettes
@@ -268,14 +293,16 @@ const LOCATIONS := [
 @onready var modal_close_btn: Button = $UILayer/UIRoot/ModalOverlay/Center/Panel/VBox/Header/CloseBtn
 
 var _pin_buttons: Dictionary = {}
+var _buildings: Array[InteractiveBuilding] = []
 var _selected_loc: Dictionary = {}
 var _toast_timer := 0.0
 var _pulse_time := 0.0
 var _service_spawned_for_day := -1
 
-# Kamera 1280×720
+# Kamera 2048×1138: 0=Całe osiedle (0.3125x), 1=Osiedle (0.62x), 2=Bliskie zbliżenie (1.0x)
 var overview_mode: bool = false
-var _cam_target := Vector2(615.0, 320.0)
+var zoom_tier: int = 1
+var _cam_target := Vector2(720.0, 620.0)
 var _dragging := false
 var _drag_start_mouse := Vector2.ZERO
 var _drag_start_cam := Vector2.ZERO
@@ -296,7 +323,7 @@ func _ready() -> void:
 	toast_panel.add_theme_stylebox_override("panel", ThemeBuilder.make_paper_form())
 	ThemeBuilder.style_alert_button(event_card_btn)
 
-	zoom_btn.pressed.connect(toggle_overview_zoom)
+	zoom_btn.pressed.connect(_cycle_zoom_tier)
 	residents_btn.pressed.connect(_open_residents_modal)
 	committee_btn.pressed.connect(_open_committee_modal)
 	upgrades_btn.pressed.connect(_open_upgrades_modal)
@@ -314,10 +341,43 @@ func _ready() -> void:
 	toast_panel.visible = false
 	hover_tooltip.visible = false
 
+	_bind_interactive_buildings()
 	map_camera.position = _cam_target
 	map_camera.make_current()
+	_apply_zoom_tier(1, false)
 	_create_map_pins()
 	_refresh()
+
+
+func _bind_interactive_buildings() -> void:
+	_buildings.clear()
+	for ch in buildings_layer.get_children():
+		if ch is InteractiveBuilding:
+			var ib := ch as InteractiveBuilding
+			_buildings.append(ib)
+			ib.building_clicked.connect(_on_building_clicked)
+			ib.building_hovered.connect(_on_building_hovered)
+			ib.building_unhovered.connect(func(_id: StringName) -> void: _on_pin_unhover())
+
+
+func _on_building_clicked(bid: StringName) -> void:
+	var loc := _find_location_by_id(bid)
+	if not loc.is_empty():
+		_open_location(loc)
+
+
+func _on_building_hovered(bid: StringName, _pos: Vector2) -> void:
+	var loc := _find_location_by_id(bid)
+	var btn: Button = _pin_buttons.get(bid)
+	if not loc.is_empty() and btn != null:
+		_on_pin_hover(loc, btn)
+
+
+func _find_location_by_id(lid: StringName) -> Dictionary:
+	for loc in LOCATIONS:
+		if loc["id"] == lid:
+			return loc
+	return {}
 
 
 func _process(delta: float) -> void:
@@ -327,7 +387,6 @@ func _process(delta: float) -> void:
 		if _toast_timer <= 0.0:
 			toast_panel.visible = false
 
-	# Płynne panoramowanie kamery klawiszami WASD / strzałkami
 	if not loc_overlay.visible and not modal_overlay.visible and not overview_mode:
 		var pan := Vector2.ZERO
 		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
@@ -339,17 +398,16 @@ func _process(delta: float) -> void:
 		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
 			pan.y += 1.0
 		if pan != Vector2.ZERO:
-			_set_camera_target(_cam_target + pan.normalized() * 320.0 * delta)
+			var spd := 480.0 / maxf(0.35, map_camera.zoom.x)
+			_set_camera_target(_cam_target + pan.normalized() * spd * delta)
 
 	map_camera.position = map_camera.position.lerp(_cam_target, minf(1.0, delta * 10.0))
 
-	# Przestrzenne Audio (pozycja słuchacza + Radio Unitra przy mieszkaniu Babci i lokacjach!)
 	if AudioManager != null:
 		if AudioManager.has_method("set_listener_position"):
 			AudioManager.set_listener_position(map_camera.position)
 		if AudioManager.has_method("get_radio_status"):
-			var rstat: Dictionary = AudioManager.get_radio_status()
-			_update_radio_widget(rstat)
+			_update_radio_widget(AudioManager.get_radio_status())
 
 	var pulse := 0.84 + 0.16 * sin(_pulse_time * 4.8)
 	for loc_id in _pin_buttons:
@@ -368,14 +426,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_drag_start_mouse = mb.position
 			_drag_start_cam = _cam_target
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and not loc_overlay.visible and not modal_overlay.visible:
-			if not overview_mode:
-				set_overview_mode(true)
+			_apply_zoom_tier(maxi(0, zoom_tier - 1), true)
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP and not loc_overlay.visible and not modal_overlay.visible:
-			if overview_mode:
-				set_overview_mode(false)
+			_apply_zoom_tier(mini(2, zoom_tier + 1), true)
 	elif event is InputEventMouseMotion and _dragging:
 		var mm := event as InputEventMouseMotion
-		var delta_m := _drag_start_mouse - mm.position
+		var delta_m := (_drag_start_mouse - mm.position) / maxf(0.35, map_camera.zoom.x)
 		_set_camera_target(_drag_start_cam + delta_m)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var kc := (event as InputEventKey).keycode
@@ -387,7 +443,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				modal_overlay.visible = false
 				get_viewport().set_input_as_handled()
 		elif kc == KEY_M and not loc_overlay.visible and not modal_overlay.visible:
-			toggle_overview_zoom()
+			_cycle_zoom_tier()
 			get_viewport().set_input_as_handled()
 		elif kc == KEY_F3:
 			var next_val := not debug_overlay.enabled
@@ -398,12 +454,18 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _set_camera_target(pos: Vector2) -> void:
-	_cam_target = Vector2(clampf(pos.x, 320.0, 960.0), clampf(pos.y, 146.0, 610.0))
+	var half_w := 320.0 / maxf(0.3125, map_camera.zoom.x)
+	var half_h := 180.0 / maxf(0.3125, map_camera.zoom.y)
+	var min_x := minf(WORLD_SIZE.x * 0.5, half_w)
+	var max_x := maxf(WORLD_SIZE.x * 0.5, WORLD_SIZE.x - half_w)
+	var min_y := minf(WORLD_SIZE.y * 0.5, half_h - 46.0)
+	var max_y := maxf(WORLD_SIZE.y * 0.5, WORLD_SIZE.y - half_h + 76.0)
+	_cam_target = Vector2(clampf(pos.x, min_x, max_x), clampf(pos.y, min_y, max_y))
 
 
 func focus_camera_on(world_pos: Vector2, force_zoom_in: bool = true) -> void:
-	if force_zoom_in and overview_mode:
-		set_overview_mode(false)
+	if force_zoom_in and zoom_tier == 0:
+		_apply_zoom_tier(1, false)
 	_set_camera_target(world_pos)
 	map_camera.position = _cam_target
 
@@ -412,22 +474,45 @@ func toggle_overview_zoom() -> void:
 	set_overview_mode(not overview_mode)
 
 
+func _cycle_zoom_tier() -> void:
+	_apply_zoom_tier((zoom_tier + 1) % 3, true)
+
+
 func set_overview_mode(enabled: bool) -> void:
-	overview_mode = enabled
-	if overview_mode:
-		map_camera.zoom = Vector2(0.5, 0.5)
-		map_camera.limit_top = -120
-		map_camera.limit_bottom = 840
-		_cam_target = Vector2(640.0, 360.0)
+	_apply_zoom_tier(0 if enabled else 2, false)
+
+
+func _apply_zoom_tier(tier: int, play_sfx: bool) -> void:
+	zoom_tier = clampi(tier, 0, 2)
+	overview_mode = (zoom_tier == 0)
+	var z := ZOOM_OVERVIEW if zoom_tier == 0 else (ZOOM_MEDIUM if zoom_tier == 1 else ZOOM_CLOSE)
+	map_camera.zoom = Vector2(z, z)
+	if zoom_tier == 0:
+		map_camera.limit_left = -80
+		map_camera.limit_right = 2128
+		map_camera.limit_top = -180
+		map_camera.limit_bottom = 1320
+		_cam_target = Vector2(1024.0, 569.0)
 		map_camera.position = _cam_target
-		zoom_btn.text = "Zbliżenie 1:1"
-	else:
-		map_camera.zoom = Vector2(1.0, 1.0)
-		map_camera.limit_top = -54
-		map_camera.limit_bottom = 810
+		if zoom_btn != null:
+			zoom_btn.text = "Zbliż osiedle"
+	elif zoom_tier == 1:
+		map_camera.limit_left = -20
+		map_camera.limit_right = 2068
+		map_camera.limit_top = -110
+		map_camera.limit_bottom = 1260
 		_set_camera_target(_cam_target)
-		zoom_btn.text = "Całe osiedle"
-	if AudioManager != null:
+		if zoom_btn != null:
+			zoom_btn.text = "Zbliżenie 1:1"
+	else:
+		map_camera.limit_left = 0
+		map_camera.limit_right = 2048
+		map_camera.limit_top = -60
+		map_camera.limit_bottom = 1210
+		_set_camera_target(_cam_target)
+		if zoom_btn != null:
+			zoom_btn.text = "Całe osiedle"
+	if play_sfx and AudioManager != null:
 		AudioManager.play_click()
 
 
@@ -447,7 +532,7 @@ func _update_radio_widget(rstat: Dictionary) -> void:
 		radio_widget.modulate = Color.WHITE
 	else:
 		radio_source_lbl.text = "RADIO UNITRA · DALEKO OD ODBIORNIKA"
-		radio_track_lbl.text = "Zbliż kamerę do Bloku nr 14 lub Warsztatu"
+		radio_track_lbl.text = "Zbliż kamerę do Bloku nr 14 lub Pewexu"
 		radio_widget.modulate = Color(0.84, 0.84, 0.84, 0.86)
 
 
@@ -470,16 +555,15 @@ func _create_map_pins() -> void:
 		ch.queue_free()
 	_pin_buttons.clear()
 
-	# 24 malutkie znaczniki ikonowe (18×14 px) — ZERO skrótów literowych!
-	# Pełna nazwa lokacji zawsze pojawia się na dymku hover i w oknie lokacji.
+	# 25 malutkich znaczników ikonowych (24×18 px w świecie 2048×1138) — ZERO skrótów literowych!
 	for loc in LOCATIONS:
 		var btn := Button.new()
-		btn.add_theme_font_size_override("font_size", 7)
+		btn.add_theme_font_size_override("font_size", 8)
 		btn.text = "▪"
 		var pos: Vector2 = loc["pos"]
-		btn.position = pos - Vector2(9, 7)
-		btn.custom_minimum_size = Vector2(18, 14)
-		btn.size = Vector2(18, 14)
+		btn.position = pos - Vector2(12, 9)
+		btn.custom_minimum_size = Vector2(24, 18)
+		btn.size = Vector2(24, 18)
 		btn.clip_text = true
 		btn.pressed.connect(_open_location.bind(loc))
 		btn.mouse_entered.connect(_on_pin_hover.bind(loc, btn))
@@ -497,7 +581,7 @@ func _apply_pin_style(btn: Button, bg: Color, border: Color, font_col: Color) ->
 	btn.add_theme_stylebox_override("pressed", p_sb)
 	btn.add_theme_stylebox_override("disabled", n_sb)
 	btn.add_theme_color_override("font_color", font_col)
-	btn.size = Vector2(18, 14)
+	btn.size = Vector2(24, 18)
 
 
 func _on_pin_hover(loc: Dictionary, btn: Button) -> void:
@@ -531,7 +615,7 @@ func _on_pin_hover(loc: Dictionary, btn: Button) -> void:
 	hover_info_lbl.text = "\n".join(details)
 	hover_tooltip.visible = true
 	hover_tooltip.size = hover_tooltip.get_combined_minimum_size()
-	var screen_pt := get_viewport().get_canvas_transform() * (btn.position + Vector2(9, 0))
+	var screen_pt := get_viewport().get_canvas_transform() * (btn.position + Vector2(12, 0))
 	var screen_pos := screen_pt + Vector2(-hover_tooltip.size.x * 0.5, -hover_tooltip.size.y - 10)
 	screen_pos.x = clampf(screen_pos.x, 4.0, 636.0 - hover_tooltip.size.x)
 	screen_pos.y = clampf(screen_pos.y, 28.0, 310.0 - hover_tooltip.size.y)
@@ -558,6 +642,9 @@ func _refresh() -> void:
 
 	var has_delivery := GameState.missions.has_active_delivery_at(&"butcher_shop") or GameState.missions.has_active_delivery_at(&"grocery_shop")
 	var lights_a := GameState.time_of_day.get_lights_alpha()
+	for ib in _buildings:
+		ib.set_evening_glow(lights_a)
+
 	var traffic_mult := 0.45 if period == TimeOfDaySystem.Period.EVENING else (1.15 if period == TimeOfDaySystem.Period.AFTERNOON else 0.9)
 	var w_speed := 0.72 if weather == WeatherSystem.Weather.SNOW else (0.80 if GameState.weather.is_rainy() else 1.0)
 	var truck_kind := "star200" if GameState.campaign.day_number == 5 else ("zuk" if GameState.campaign.day_number % 2 == 1 else "nysa")
@@ -572,9 +659,8 @@ func _refresh() -> void:
 		if GameState.campaign.day_number == 6 or GameState.suspicion >= 60.0:
 			traffic.spawn_service_vehicle("nysa_mo", false, 18.0)
 		elif GameState.campaign.day_number == 2:
-			traffic.spawn_service_vehicle("smieciarka_mpo", true, 14.0)
+			traffic.spawn_service_vehicle("zuk_techniczny", true, 15.0)
 
-	# Aktywne lokacje dla LocationAnimationController (kluczowane Vector2 pozycji na mapie 1280×720)
 	var active_map: Dictionary = {}
 	var has_ev := GameState.random_events.has_unresolved_event()
 	var ev_loc: StringName = StringName(GameState.random_events.active_event.get("location_id", &"")) if has_ev else &""
@@ -585,9 +671,8 @@ func _refresh() -> void:
 			var kind := &"main" if m.is_main else &"optional"
 			active_map[_location_pos(m.location_id)] = kind
 	location_anims.set_state(active_map, lights_a)
-	location_anims.set_active_radio_pos(Vector2(560, 198))
+	location_anims.set_active_radio_pos(Vector2(930, 615))
 
-	# Panel Postępu Dnia + Bramka can_advance_day()
 	var gate := GameState.can_advance_day()
 	var spent: int = int(gate["actions_spent"])
 	var max_ap: int = int(gate["actions_max"])
@@ -621,8 +706,8 @@ func _refresh() -> void:
 	ap_lbl.text = "WYKORZYSTANE PUNKTY AKCJI: %d/%d (min. %d)  ·  %s" % [
 		spent, max_ap, GameState.MIN_ACTIONS_PER_DAY, GameState.campaign.get_day_script().get("title", "")
 	]
-	rival_lbl.text = "Blok nr 16: %d%% | Stan Tech.: %d%% | WASD/PPM kamera | [M] Mapa" % [
-		GameState.relationships.rival_influence, GameState.building_condition
+	rival_lbl.text = "Blok nr 16: %d%% | Bony Pekao: %d | Pewex: %d | [M] Zoom" % [
+		GameState.relationships.rival_influence, GameState.resources.pekao_bons, GameState.resources.pewex_goods
 	]
 
 	var can_end := bool(gate["ok"])
@@ -639,7 +724,7 @@ func _refresh() -> void:
 		end_day_btn.add_theme_color_override("font_color", Color("9c9f9a"))
 		end_day_btn.modulate = Color(0.85, 0.85, 0.85, 1.0)
 
-	# Aktualizacja 24 dyskretnych pinów ikonowych (ZERO skrótów literowych!)
+	# Aktualizacja 25 dyskretnych pinów ikonowych (ZERO skrótów literowych!)
 	for loc in LOCATIONS:
 		var lid: StringName = loc["id"]
 		var btn: Button = _pin_buttons.get(lid)
@@ -710,8 +795,8 @@ func _location_pos(loc_id: StringName) -> Vector2:
 
 
 func _on_delivery_truck_arrived(kind: String) -> void:
-	var truck_label := "ciężarówka Star 200" if kind == "star200" else ("dostawczy Żuk" if kind == "zuk" else "dostawcza Nysa 522")
-	_show_toast("Pod Sklep mięsny podjechał %s! Sprawdź dostawę." % truck_label)
+	var truck_label := "ciężarówka Star 200" if kind == "star200" else ("dostawczy Żuk A07" if kind == "zuk" else "dostawcza Nysa 522")
+	_show_toast("Pod PSS Społem i Pewex podjechał %s! Sprawdź dostawę." % truck_label)
 
 
 func _open_location(loc: Dictionary) -> void:
@@ -727,9 +812,14 @@ func _open_location(loc: Dictionary) -> void:
 	var lid: StringName = loc["id"]
 	loc_title.text = "%s  (%s)" % [String(loc["name"]).to_upper(), String(loc.get("zone", ""))]
 	loc_desc_lbl.text = String(loc["desc"])
-	loc_portrait.texture = load(loc["portrait"]) as Texture2D
 
-	# Obecni mieszkańcy i ich relacje
+	# Jeśli lokacja ma własną wyciętą grafikę pawilonu/budynku z planszy (np. PEWEX, PSS Społem, Kiosk Ruchu) — wyświetl ją!
+	var card_path: String = String(loc.get("card", ""))
+	if card_path != "" and ResourceLoader.exists(card_path):
+		loc_portrait.texture = load(card_path) as Texture2D
+	else:
+		loc_portrait.texture = load(loc["portrait"]) as Texture2D
+
 	var res_here := GameState.relationships.get_residents_at_location(lid)
 	if not res_here.is_empty():
 		var parts: PackedStringArray = []
@@ -737,11 +827,11 @@ func _open_location(loc: Dictionary) -> void:
 			var rid: StringName = rp["id"]
 			parts.append("%s (%d/100 – %s)" % [rp["name"], GameState.relationships.get_npc_affinity(rid), GameState.relationships.get_npc_relation_label(rid)])
 		loc_npc_lbl.text = "Obecni mieszkańcy: " + ", ".join(parts)
-		loc_portrait.texture = load(res_here[0]["portrait"]) as Texture2D
+		if card_path == "":
+			loc_portrait.texture = load(res_here[0]["portrait"]) as Texture2D
 	else:
-		loc_npc_lbl.text = "Obecni mieszkańcy: spokojny ruch osiedlowy"
+		loc_npc_lbl.text = "Obecni mieszkańcy: codzienny ruch osiedlowy"
 
-	# Aktualna sytuacja lokacji
 	loc_situation_lbl.text = _build_location_situation(lid)
 
 	for ch in loc_actions_box.get_children():
@@ -799,7 +889,7 @@ func _open_location(loc: Dictionary) -> void:
 			row.add_child(stamp)
 			loc_actions_box.add_child(row)
 
-	# 2. Wydarzenie fabularne dnia (3 realne decyzje z konsekwencjami!)
+	# 2. Wydarzenie fabularne dnia (3 decyzje!)
 	if GameState.random_events.has_unresolved_event():
 		var ev := GameState.random_events.active_event
 		if StringName(ev.get("location_id", &"")) == lid:
@@ -838,7 +928,13 @@ func _open_location(loc: Dictionary) -> void:
 				ev_v.add_child(cbtn)
 			loc_actions_box.add_child(ev_box)
 
-	# 3. Specjalne akcje Siedziby Komitetu – piwnicy LUB realne decyzje lokacyjne (ZERO pustych klik-nagród!)
+	# 3. NOWOŚĆ v0.6: Katalog sklepu PEWEX (za Dolary i Bony Pekao!) + Cinkciarz Waldek!
+	if lid == &"pewex":
+		_append_pewex_and_cinkciarz_ui(true)
+	elif lid == &"market_edge":
+		_append_pewex_and_cinkciarz_ui(false)
+
+	# 4. Siedziba Komitetu – piwnica LUB decyzje lokacyjne (zero pustych klik-nagród!)
 	if lid == &"cellar_hq":
 		var prep_btn := Button.new()
 		prep_btn.add_theme_font_size_override("font_size", 8)
@@ -899,13 +995,75 @@ func _open_location(loc: Dictionary) -> void:
 			loc_actions_box.add_child(calm)
 
 
+func _append_pewex_and_cinkciarz_ui(show_pewex_shelf: bool) -> void:
+	var wallet := Label.new()
+	wallet.add_theme_font_size_override("font_size", 7)
+	wallet.add_theme_color_override("font_color", Color("8ce086"))
+	wallet.text = "TWÓJ PORTFEL DEWIZOWY: Dolary: %d$  ·  Bony Pekao: %d  ·  Towary z Pewexu: %d" % [
+		GameState.resources.dollars, GameState.resources.pekao_bons, GameState.resources.pewex_goods
+	]
+	loc_actions_box.add_child(wallet)
+
+	if show_pewex_shelf:
+		var p_hdr := Label.new()
+		p_hdr.add_theme_font_size_override("font_size", 8)
+		p_hdr.add_theme_color_override("font_color", Palette.AMBER_LAMP)
+		p_hdr.text = "SKLEP PEWEX — TOWARY IMPORTOWANE (0 AP):"
+		loc_actions_box.add_child(p_hdr)
+		for offer in ResourceSystem.PEWEX_CATALOG:
+			var btn := Button.new()
+			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			btn.add_theme_font_size_override("font_size", 7)
+			btn.text = "★ %s  [%s]\n   %s" % [offer["title"], _format_res_map(offer["cost"]), offer["desc"]]
+			btn.disabled = not GameState.resources.has_enough(offer["cost"])
+			btn.pressed.connect(func() -> void:
+				if AudioManager != null: AudioManager.play_stamp()
+				var res := GameState.execute_pewex_or_cinkciarz_trade(offer, true)
+				_show_toast(res.get("message", ""))
+				_open_location(_selected_loc)
+				_refresh()
+			)
+			loc_actions_box.add_child(btn)
+
+	var c_hdr := Label.new()
+	c_hdr.add_theme_font_size_override("font_size", 8)
+	c_hdr.add_theme_color_override("font_color", Color("d8b874"))
+	c_hdr.text = "CINKCIARZ WALDEK — DYSKRETNA WYMIANA DEWIZ I BONÓW PEKAO (0 AP):"
+	loc_actions_box.add_child(c_hdr)
+	for offer in ResourceSystem.CINKCIARZ_EXCHANGE:
+		var btn := Button.new()
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn.add_theme_font_size_override("font_size", 7)
+		btn.text = "► %s (+%d Podejrzeń)" % [offer["title"], int(offer.get("suspicion", 0))]
+		btn.disabled = not GameState.resources.has_enough(offer["cost"])
+		btn.pressed.connect(func() -> void:
+			if AudioManager != null: AudioManager.play_click()
+			var res := GameState.execute_pewex_or_cinkciarz_trade(offer, false)
+			_show_toast(res.get("message", ""))
+			_open_location(_selected_loc)
+			_refresh()
+		)
+		loc_actions_box.add_child(btn)
+
+
+func _format_res_map(m: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for k in m:
+		parts.append("%d× %s" % [int(m[k]), GameState.resources.label_of(String(k))])
+	return ", ".join(parts)
+
+
 func _build_location_situation(lid: StringName) -> String:
 	var bits: PackedStringArray = []
 	if lid in [&"block_flats", &"cellar_hq", &"boiler_house"]:
 		bits.append("Stan Techniczny Budynku: %d/100 (%s)" % [GameState.building_condition, GameState.get_building_condition_tier()])
+	if lid == &"pewex":
+		bits.append("Dewizy: %d$ · Bony Pekao: %d · Towary z Pewexu: %d" % [GameState.resources.dollars, GameState.resources.pekao_bons, GameState.resources.pewex_goods])
 	if lid == &"block_flats":
 		bits.append("♪ W mieszkaniu Babci gra radio Unitra")
-	elif lid in [&"cellar_hq", &"repair_point", &"milk_bar", &"grocery_shop"]:
+	elif lid in [&"cellar_hq", &"repair_point", &"grocery_shop", &"pewex"]:
 		bits.append("♪ Odbiornik Radia Unitra na miejscu")
 	if lid == &"rival_block":
 		bits.append("Wpływy Bloku nr 16: %d/100 (%s)" % [GameState.relationships.rival_influence, GameState.relationships.get_rival_status_text()])
@@ -963,14 +1121,13 @@ func _on_event_btn_pressed() -> void:
 			return
 
 
-## NOWY MODAL v0.4: Kartoteka 8 mieszkańców osiedla (historie, harmonogramy, relacje i skutki!).
 func _open_residents_modal() -> void:
 	if AudioManager != null:
 		AudioManager.play_click()
 	loc_overlay.visible = false
 	modal_overlay.visible = true
 	ThemeBuilder.animate_document_open(modal_panel)
-	modal_title.text = "KARTOTEKA MIESZKAŃCÓW OSIEDLA (8 HISTORII I RELACJI · ROK 1984)"
+	modal_title.text = "KARTOTEKA MIESZKAŃCÓW OSIEDLA (%d HISTORII I RELACJI · ROK 1984)" % RelationshipSystem.RESIDENTS_CATALOG.size()
 	for ch in modal_content.get_children():
 		modal_content.remove_child(ch)
 		ch.queue_free()
@@ -1029,7 +1186,7 @@ func _open_committee_modal() -> void:
 	loc_overlay.visible = false
 	modal_overlay.visible = true
 	ThemeBuilder.animate_document_open(modal_panel)
-	modal_title.text = "KARTOTEKA KOMITETU (5 CZŁONKÓW · XP I STATUSY · ROK 1984)"
+	modal_title.text = "KARTOTEKA KOMITETU (5 CZŁONKÓW · STROJE 1984 · XP I STATUSY)"
 	for ch in modal_content.get_children():
 		modal_content.remove_child(ch)
 		ch.queue_free()
@@ -1042,7 +1199,8 @@ func _open_committee_modal() -> void:
 		panel.add_child(hbox)
 
 		var pic := TextureRect.new()
-		pic.custom_minimum_size = Vector2(36, 36)
+		pic.custom_minimum_size = Vector2(40, 40)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pic.texture = load(m.portrait_path) as Texture2D
 		hbox.add_child(pic)
@@ -1190,7 +1348,6 @@ func _show_toast(msg: String) -> void:
 	_toast_timer = 4.2
 
 
-## Pomocnicze do automatycznego testu weryfikacji braku skrótów w UI.
 func get_all_pin_texts() -> Array[String]:
 	var out: Array[String] = []
 	for lid in _pin_buttons:

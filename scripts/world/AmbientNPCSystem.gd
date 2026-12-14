@@ -1,102 +1,104 @@
 class_name AmbientNPCSystem
 extends Node2D
-## Rozbudowany system ruchu pieszych v0.4 (1280 x 720, graf AStar2D z 36 węzłami chodników).
-## - 13 unikalnych mieszkańców z historycznymi sylwetkami 1984 (m.in. Listonosz Marek,
-##   Pani Halinka, Pan Mietek, Zdzisław, Dozorca Kazimierz, Pan Stefan, Kierowca autobusu,
-##   dzieci, robotnicy, sprzedawczyni).
-## - Dwa przejścia dla pieszych typu zebra, przepuszczanie pojazdów, parasole w deszczu,
-##   wsiadanie/wysiadanie z autobusu i wspólny Y-sort.
+## System ruchu pieszych v0.6 (mapa 2048 × 1138, układ A+C, 36-węzłowy graf chodników AStar2D).
+## - 15 unikalnych mieszkańców z historycznymi strojami 1984 (w tym NOWY Cinkciarz przy Pewexie
+##   i Targowisku, Emeryt, Kobieta z zakupami, Robotnik, Dozorca Kazimierz, Sprzedawczyni,
+##   Mechanik, Zdzisław, Listonosz Marek, Kierowca autobusu, Inspektor, Milicjant oraz dzieci).
+## - Przechodzenie przez jezdnie WYŁĄCZNIE przez oznaczone przejścia zebra, przepuszczanie
+##   pojazdów, parasole w deszczu, wsiadanie/wysiadanie przy wiacie przystankowej i Y-sort.
 
 const NAV_NODES := {
-	# Strefa północno-zachodnia (Kotłownia, Blok 18, Administracja, Poczta)
-	0: Vector2(418, 146),   # Węzeł cieplny – kotłownia
-	1: Vector2(465, 178),   # alejka kotłownia -> Blok 14
-	2: Vector2(215, 295),   # Blok mieszkalny nr 18
-	3: Vector2(315, 360),   # Administracja spółdzielni mieszkaniowej
-	4: Vector2(145, 405),   # Poczta osiedlowa
-	5: Vector2(180, 588),   # Przychodnia rejonowa
-	6: Vector2(275, 540),   # Punkt skupu butelek
-	# Strefa centralna (Blok 14, Piwnica, Suszarnia, Podwórko, Plac zabaw)
-	7: Vector2(538, 272),   # Blok mieszkalny nr 14 / Piwnica Komitetu
-	8: Vector2(615, 232),   # Suszarnia osiedlowa
-	9: Vector2(675, 224),   # Podwórko i trzepak
-	10: Vector2(755, 212),  # Plac zabaw
-	11: Vector2(930, 165),  # Boisko osiedlowe
-	# Strefa handlowa (Sklepy, Kiosk, Piekarnia, Bar mleczny, Apteka)
-	12: Vector2(785, 336),  # Sklep spożywczy
-	13: Vector2(845, 326),  # Sklep mięsny
-	14: Vector2(990, 260),  # Piekarnia
-	15: Vector2(1090, 218), # Bar mleczny "Społem"
-	16: Vector2(1150, 365), # Apteka osiedlowa
-	# Skwer centralny, Kiosk, Przystanek, Garaże, Warsztat
-	17: Vector2(614, 412),  # Kiosk Ruchu + ławka
-	18: Vector2(582, 444),  # Przystanek autobusowy (wiata)
-	19: Vector2(612, 434),  # słupek przystankowy (wsiadanie do autobusu!)
-	20: Vector2(445, 488),  # Garaże osiedlowe
-	21: Vector2(342, 506),  # Warsztat naprawczy Pana Mietka
-	# Dwa przejścia dla pieszych przez główną aleję (ZEBRA 1 i ZEBRA 2!)
-	22: Vector2(465, 515),  # góra Zebry 1 (przy Garażach/Przystanku)
-	23: Vector2(495, 548),  # środek Zebry 1 (przejście przez jezdnię!)
-	24: Vector2(525, 578),  # dół Zebry 1
-	25: Vector2(662, 422),  # góra Zebry 2 (przy Kiosku/Skrzyżowaniu)
-	26: Vector2(688, 452),  # środek Zebry 2 (przejście przez jezdnię!)
-	27: Vector2(716, 484),  # dół Zebry 2
-	# Strona południowo-wschodnia (Blok 16, Blok 20, Targowisko)
-	28: Vector2(768, 622),  # Blok mieszkalny nr 16 – konkurencyjny Komitet
-	29: Vector2(870, 560),  # alejka między Blokiem 16 i Blokiem 20
-	30: Vector2(1018, 512), # Blok mieszkalny nr 20
-	31: Vector2(1152, 602), # Targowisko na obrzeżach
-	# Łączniki chodnikowe
-	32: Vector2(565, 315),  # łącznik Blok 14 -> Kiosk
-	33: Vector2(655, 345),  # łącznik Podwórko -> Sklep spożywczy
-	34: Vector2(420, 395),  # łącznik Administracja -> Garaże
-	35: Vector2(1080, 415), # chodnik między Apteką a Blokiem 20
+	# Chodnik Centrum Handlowego (Pewex -> PSS Społem -> Kiosk Ruchu -> Przystanek -> Zebra 1)
+	0: Vector2(180, 585),   # przed Pewexem
+	1: Vector2(335, 642),   # między Pewexem a PSS Społem
+	2: Vector2(495, 700),   # przed PSS Społem
+	3: Vector2(650, 754),   # przed Kioskiem Ruchu
+	4: Vector2(796, 804),   # wiata Przystanku autobusowego (wsiadanie do autobusu!)
+	5: Vector2(905, 842),   # słup ogłoszeniowy przy skrzyżowaniu
+	# Zebra 1 (główna aleja na stronę Targowiska)
+	6: Vector2(828, 868),   # środek Zebry 1
+	7: Vector2(770, 916),   # chodnik po stronie Targowiska
+	# Targowisko osiedlowe (lewy dolny sektor)
+	8: Vector2(520, 880),   # stoiska Targowiska (wschód)
+	9: Vector2(290, 808),   # główna alejka Targowiska
+	10: Vector2(165, 920),  # stoiska dolne Targowiska
+	11: Vector2(430, 1020), # południowe wyjście z Targowiska
+	# Centralne Podwórko (serce czworoboku wielkiej płyty — wejście przez otwartą bramę wschodnią!)
+	12: Vector2(975, 560),  # piaskownica i ławki
+	13: Vector2(1055, 515), # trzepak i alejka północna
+	14: Vector2(1148, 565), # wschodnia brama podwórka (otwarty prześwit między skrzydłami!)
+	15: Vector2(738, 742),  # chodnik między Kioskiem Ruchu a wiatą Przystanku
+	16: Vector2(1245, 650), # chodnik zewnętrzny po wschodniej stronie Bloku nr 14
+	# Zebra 2 (przejście przez ulicę poprzeczną na stronę Garaży i Bloku nr 16)
+	17: Vector2(1090, 915), # chodnik przed Garażami osiedlowymi
+	18: Vector2(1012, 882), # środek Zebry 2
+	19: Vector2(1275, 965), # alejka między Garażami a Blokiem nr 16
+	20: Vector2(1468, 972), # przed Blokiem mieszkalnym nr 16
+	21: Vector2(1640, 875), # przy Warsztacie naprawczym
+	22: Vector2(1760, 725), # Park osiedlowy i plac zabaw (wschód)
+	23: Vector2(1895, 675), # Boisko rekreacyjne (wschód)
+	24: Vector2(1545, 660), # chodnik wzdłuż parku
+	25: Vector2(1445, 622), # przejście przez ulicę poprzeczną (Zebra 3)
+	# Strefa Przychodni, Administracji i Kotłowni (północny wschód)
+	26: Vector2(1385, 462), # przed Przychodnią rejonową
+	27: Vector2(1570, 442), # przed Administracją / Pocztą osiedlową
+	28: Vector2(1765, 315), # przy Węźle cieplnym – kotłowni
+	29: Vector2(1225, 315), # chodnik za północnym skrzydłem czworoboku
+	# Strefa Szkoły podstawowej, Boiska, Piekarni i Bloku nr 18 (północny zachód)
+	30: Vector2(675, 395),  # przejście między Blokiem nr 14 a Boiskiem szkolnym
+	31: Vector2(530, 345),  # Boisko szkolne
+	32: Vector2(415, 275),  # wejście do Szkoły podstawowej
+	33: Vector2(335, 422),  # Piekarnia / sklep lokalny nad Pewexem
+	34: Vector2(185, 315),  # Plac zabaw przy Bloku nr 18
+	35: Vector2(580, 515),  # alejka za PSS Społem w stronę podwórka
 }
 
-const CROSSWALK_NODES := [23, 26]
+const CROSSWALK_NODES := [6, 18, 25]
 
 const NAV_EDGES := [
-	[0, 1], [1, 7], [7, 8], [8, 9], [9, 10], [10, 11],
-	[7, 32], [32, 33], [33, 12], [12, 13], [13, 14], [14, 15],
-	[10, 33], [9, 33], [32, 17], [33, 17],
-	[17, 19], [19, 18], [18, 22], [17, 25], [19, 25],
-	[22, 20], [20, 21], [21, 6], [6, 5],
-	[20, 34], [34, 3], [3, 2], [3, 4], [4, 21],
-	[22, 23], [23, 24], [24, 28],
-	[25, 26], [26, 27], [27, 28], [27, 29],
-	[28, 29], [29, 30], [30, 31], [30, 35], [35, 16], [16, 15],
+	[0, 1], [1, 2], [2, 3], [3, 15], [15, 4], [4, 5],
+	[4, 6], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 11], [11, 7],
+	[12, 13], [13, 14], [14, 12], [14, 16], [16, 5],
+	[5, 18], [18, 17], [17, 19], [19, 20], [20, 21], [21, 22], [22, 23], [22, 24],
+	[16, 25], [25, 24], [25, 26], [26, 27], [27, 28], [26, 29], [29, 13],
+	[29, 30], [30, 31], [31, 32], [31, 33], [32, 34], [33, 34],
+	[33, 0], [33, 35], [35, 2], [35, 30],
 ]
 
 const ROLE_CHATTER := {
 	"retiree": ["Idzie zima...", "Kaloryfery chłodne", "Pół dnia w kolejce", "Dzień dobry!"],
-	"halinka": ["Widział ktoś Wigry?", "U nas w 14-tce spokój", "Dziękuję Komitetowi!"],
-	"worker": ["Czekam na Jelcza", "Po drugiej zmianie...", "Oby nie padało"],
-	"janitor": ["Porządek na klatce!", "Zamiatam liście", "Kontrola się zbliża"],
-	"janitor_snow": ["Ale nasypało!", "Odśnieżam przejście", "Ślisko pod blokiem!"],
-	"kid": ["Gramy na boisku!", "Kto ma kapsle?", "Chodź na trzepak!"],
-	"shopkeeper": ["Dostawa z rana!", "Proszę stać równo", "Chleb z piekarni!"],
-	"elder_kiosk": ["Jest Express?", "Słyszała pani?", "Podobno idzie mróz"],
+	"halinka": ["Widział ktoś Wigry?", "U nas w czternastce spokój", "Dziękuję Komitetowi!"],
+	"worker": ["Czekam na Jelcza 127", "Po drugiej zmianie...", "Oby nie padało"],
+	"janitor": ["Porządek na podwórku!", "Zamiatam liście", "Kontrola się zbliża"],
+	"janitor_snow": ["Ale nasypało!", "Odśnieżam przejście", "Ślisko przed szkołą!"],
+	"kid": ["Gramy na boisku!", "Kto ma kapsle?", "Po lekcjach na trzepak!"],
+	"shopkeeper": ["Dostawa do Społem!", "Proszę stać w kolejce", "Chleb świeży!"],
+	"elder_kiosk": ["Jest Express?", "Słyszała pani?", "W Pewexie rzucili kawę!"],
 	"mechanic": ["Maluch znowu nie pali", "Klucz płaski 13...", "Zajrzyj do warsztatu"],
-	"zdzislaw": ["Mam uszczelkę w boksie", "Nie zastawiać bramy!", "Porządek w garażu"],
-	"postman": ["Polecony do 14-tki!", "Rachunek ze spółdzielni", "Poczta przyszła!"],
-	"bus_driver": ["Zaraz odjazd!", "Proszę się odsunąć", "Linia 114 na pętlę"],
-	"inspector": ["Sprawdzę stan budynku", "Gdzie protokół windy?", "Zima tuż-tuż..."],
+	"zdzislaw": ["Mam uszczelkę w boksie", "Nie zastawiać garażu!", "Porządek musi być"],
+	"postman": ["Polecony do Bloku 14!", "Pismo ze spółdzielni", "Poczta przyszła!"],
+	"bus_driver": ["Linia 127 — odjazd!", "Proszę się odsunąć", "Następny przystanek!"],
+	"inspector": ["Sprawdzę kotłownię", "Gdzie protokół windy?", "Zima idzie..."],
+	"cinkciarz": ["Bony Pekao, dolary?", "Tylko cicho, proszę...", "Kawa z Pewexu czeka"],
+	"milicjant": ["Spokój na osiedlu", "Proszę nie tarasować", "Obchód dzielnicy"],
 }
 
 const RESIDENT_ROSTER := [
-	{"id": "stefan", "role": "retiree", "sprite": "npc_stefan", "speed": 13.5, "home": 7, "active_periods": [0, 1, 2]},
-	{"id": "halinka", "role": "halinka", "sprite": "npc_halinka", "speed": 16.5, "home": 7, "active_periods": [0, 1, 2, 3]},
-	{"id": "worker_1", "role": "worker", "sprite": "npc_worker", "speed": 19.5, "home": 2, "active_periods": [0, 1, 2, 3]},
-	{"id": "kazimierz", "role": "janitor", "sprite": "npc_kazimierz", "speed": 14.5, "home": 7, "active_periods": [0, 1, 2]},
-	{"id": "kid_1", "role": "kid", "sprite": "npc_kid_a", "speed": 23.0, "home": 7, "active_periods": [1, 2]},
-	{"id": "kid_2", "role": "kid", "sprite": "npc_kid_b", "speed": 22.0, "home": 28, "active_periods": [1, 2]},
-	{"id": "shop_1", "role": "shopkeeper", "sprite": "npc_shopkeeper", "speed": 15.5, "home": 30, "active_periods": [0, 1, 2]},
-	{"id": "kiosk_elder", "role": "elder_kiosk", "sprite": "npc_babcia_kiosk", "speed": 12.5, "home": 7, "active_periods": [0, 1, 2]},
-	{"id": "mietek", "role": "mechanic", "sprite": "npc_mechanic", "speed": 16.0, "home": 21, "active_periods": [0, 1, 2, 3]},
-	{"id": "zdzislaw", "role": "zdzislaw", "sprite": "npc_zdzislaw", "speed": 15.5, "home": 20, "active_periods": [1, 2, 3]},
-	{"id": "marek_post", "role": "postman", "sprite": "npc_postman", "speed": 21.0, "home": 4, "active_periods": [0, 1, 2]},
-	{"id": "driver_1", "role": "bus_driver", "sprite": "npc_bus_driver", "speed": 17.0, "home": 18, "active_periods": [0, 1, 2]},
-	{"id": "krawczyk", "role": "inspector", "sprite": "npc_inspector", "speed": 15.0, "home": 3, "active_periods": [1, 2]},
+	{"id": "stefan",      "role": "retiree",     "sprite": "npc_stefan",       "speed": 20.0, "home": 12, "active_periods": [0, 1, 2]},
+	{"id": "halinka",     "role": "halinka",     "sprite": "npc_halinka",      "speed": 24.0, "home": 15, "active_periods": [0, 1, 2, 3]},
+	{"id": "worker_1",    "role": "worker",      "sprite": "npc_worker",       "speed": 29.0, "home": 20, "active_periods": [0, 1, 2, 3]},
+	{"id": "kazimierz",   "role": "janitor",     "sprite": "npc_kazimierz",    "speed": 22.0, "home": 15, "active_periods": [0, 1, 2]},
+	{"id": "kid_1",       "role": "kid",         "sprite": "npc_kid_a",        "speed": 34.0, "home": 12, "active_periods": [1, 2]},
+	{"id": "kid_2",       "role": "kid",         "sprite": "npc_kid_b",        "speed": 32.0, "home": 31, "active_periods": [1, 2]},
+	{"id": "shop_1",      "role": "shopkeeper",  "sprite": "npc_shopkeeper",   "speed": 23.0, "home": 2,  "active_periods": [0, 1, 2]},
+	{"id": "kiosk_elder", "role": "elder_kiosk", "sprite": "npc_babcia_kiosk", "speed": 19.0, "home": 12, "active_periods": [0, 1, 2]},
+	{"id": "mietek",      "role": "mechanic",    "sprite": "npc_mechanic",     "speed": 24.0, "home": 21, "active_periods": [0, 1, 2, 3]},
+	{"id": "zdzislaw",    "role": "zdzislaw",    "sprite": "npc_zdzislaw",     "speed": 23.0, "home": 17, "active_periods": [1, 2, 3]},
+	{"id": "marek_post",  "role": "postman",     "sprite": "npc_postman",      "speed": 31.0, "home": 27, "active_periods": [0, 1, 2]},
+	{"id": "driver_1",    "role": "bus_driver",  "sprite": "npc_bus_driver",   "speed": 25.0, "home": 4,  "active_periods": [0, 1, 2]},
+	{"id": "krawczyk",    "role": "inspector",   "sprite": "npc_inspector",    "speed": 22.0, "home": 27, "active_periods": [1, 2]},
+	{"id": "cinkciarz_1", "role": "cinkciarz",   "sprite": "npc_cinkciarz",    "speed": 24.0, "home": 0,  "active_periods": [0, 1, 2, 3]},
+	{"id": "milicjant_1", "role": "milicjant",   "sprite": "npc_milicjant",    "speed": 25.0, "home": 5,  "active_periods": [0, 1, 2, 3]},
 ]
 
 var astar := AStar2D.new()
@@ -136,6 +138,7 @@ func _load_textures() -> void:
 		"npc_kid_a", "npc_kid_b", "npc_babcia_kiosk", "npc_shopkeeper",
 		"npc_postman", "npc_bus_driver", "npc_mechanic", "npc_halinka",
 		"npc_zdzislaw", "npc_inspector", "npc_kazimierz", "npc_stefan",
+		"npc_cinkciarz", "npc_milicjant",
 	]
 	for n in names:
 		var path := "res://assets/sprites/characters/%s.png" % n
@@ -168,7 +171,7 @@ func _spawn_residents() -> void:
 		spr.texture = _textures.get(spec["sprite"], _textures.get("npc_worker"))
 		spr.hframes = 6
 		spr.frame = 0
-		spr.scale = Vector2(0.68, 0.68)
+		spr.scale = Vector2(0.95, 0.95)
 		spr.offset = Vector2(0, -14)
 		holder.add_child(spr)
 
@@ -176,16 +179,16 @@ func _spawn_residents() -> void:
 		umb.name = "Umbrella"
 		umb.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		umb.texture = _umbrella_tex
-		umb.position = Vector2(0, -18)
-		umb.scale = Vector2(0.8, 0.8)
+		umb.position = Vector2(0, -24)
+		umb.scale = Vector2(1.0, 1.0)
 		umb.visible = false
 		holder.add_child(umb)
 
 		var bubble_lbl := Label.new()
 		bubble_lbl.name = "Bubble"
 		bubble_lbl.visible = false
-		bubble_lbl.position = Vector2(-38, -32)
-		bubble_lbl.custom_minimum_size = Vector2(76, 11)
+		bubble_lbl.position = Vector2(-46, -42)
+		bubble_lbl.custom_minimum_size = Vector2(92, 12)
 		bubble_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		bubble_lbl.add_theme_font_size_override("font_size", 6)
 		bubble_lbl.add_theme_color_override("font_color", Palette.INK_TEXT)
@@ -210,7 +213,7 @@ func _spawn_residents() -> void:
 			"goal_node": start_node,
 			"path_ids": PackedInt64Array(),
 			"path_idx": 0,
-			"pause": 0.0 if i < 8 else _rng.randf_range(0.5, 2.2),
+			"pause": 0.0 if i < 10 else _rng.randf_range(0.5, 2.2),
 			"facing_x": 1,
 			"facing_back": false,
 			"walking": false,
@@ -251,24 +254,26 @@ func _refresh_weather_visuals() -> void:
 		var umb: Sprite2D = npc["umbrella"]
 		var spr: Sprite2D = npc["sprite"]
 		var role: String = npc["role"]
-		umb.visible = rainy and role not in ["kid", "janitor", "mechanic"]
+		umb.visible = rainy and role not in ["kid", "janitor", "mechanic", "milicjant"]
 		spr.modulate = Color(0.92, 0.95, 1.0, 1.0) if snowy else Color.WHITE
 
 
 func _pick_initial_node_for_role(role: String, home: int) -> int:
 	match role:
-		"retiree": return 17
-		"halinka": return 9
-		"worker": return 18
-		"janitor": return 7
-		"kid": return 10 if _rng.randf() < 0.5 else 11
-		"shopkeeper": return 12
-		"elder_kiosk": return 17
+		"retiree": return 3
+		"halinka": return 12
+		"worker": return 4
+		"janitor": return 15
+		"kid": return 12 if _rng.randf() < 0.5 else 31
+		"shopkeeper": return 2
+		"elder_kiosk": return 3
 		"mechanic": return 21
-		"zdzislaw": return 20
-		"postman": return 4
-		"bus_driver": return 19
-		"inspector": return 3
+		"zdzislaw": return 17
+		"postman": return 27
+		"bus_driver": return 4
+		"inspector": return 26
+		"cinkciarz": return 0
+		"milicjant": return 5
 	return home
 
 
@@ -282,36 +287,40 @@ func _pick_scheduled_goal(npc: Dictionary) -> int:
 	if current_period == TimeOfDaySystem.Period.EVENING:
 		if cur != home:
 			return home
-		return 19 if role == "worker" else (20 if role == "zdzislaw" else 17)
+		return 4 if role == "worker" else (0 if role == "cinkciarz" else 12)
 
 	match role:
 		"retiree":
-			candidates = [17, 12, 14, 15, home] if not is_heavy_rain else [17, 12, home]
+			candidates = [3, 2, 12, 13, 26, home] if not is_heavy_rain else [3, 2, home]
 		"halinka":
-			candidates = [13, 12, 8, 9, 14, home] if delivery_active else [8, 9, 12, 16, home]
+			candidates = [2, 1, 0, 12, 13, 33, home] if delivery_active else [12, 13, 2, 26, home]
 		"worker":
-			candidates = [19, 18, 15, 28, home]
+			candidates = [4, 5, 2, 20, 21, home]
 		"janitor":
-			candidates = [7, 8, 32, 0, 1, 9]
+			candidates = [12, 13, 14, 15, 16, 28, 29]
 		"kid":
-			candidates = [home, 7, 9] if is_heavy_rain else [9, 10, 11, 17]
+			candidates = [home, 12, 15] if is_heavy_rain else [12, 13, 31, 32, 22, 23]
 		"shopkeeper":
-			candidates = [12, 13, 14, 15, 30]
+			candidates = [2, 1, 0, 3, 33]
 		"elder_kiosk":
-			candidates = [17, 12, 16, home]
+			candidates = [3, 2, 12, 26, home]
 		"mechanic":
-			candidates = [21, 20, 6, 34]
+			candidates = [21, 17, 19, 20]
 		"zdzislaw":
-			candidates = [20, 21, 17, 22]
+			candidates = [17, 19, 21, 3]
 		"postman":
-			# Listonosz obchodzi wszystkie 4 bloki i Pocztę!
-			candidates = [4, 2, 3, 7, 28, 30, 12]
+			candidates = [27, 26, 29, 15, 20, 32, 33, 2]
 		"bus_driver":
-			candidates = [18, 19, 17]
+			candidates = [4, 3, 5]
 		"inspector":
-			candidates = [3, 0, 7, 28, 12]
+			candidates = [27, 26, 28, 15, 20]
+		"cinkciarz":
+			# Cinkciarz krąży między Pewexem, PSS Społem a Targowiskiem osiedlowym!
+			candidates = [0, 1, 2, 7, 8, 9]
+		"milicjant":
+			candidates = [5, 3, 1, 17, 16, 26]
 		_:
-			candidates = [7, 12, 17, 18, 28]
+			candidates = [2, 3, 4, 12, 15, 20]
 
 	var filtered := candidates.filter(func(n: int) -> bool: return n != cur)
 	if filtered.is_empty():
@@ -332,7 +341,7 @@ func _on_bus_arrived(_stop_pos: Vector2, _bus_kind: String) -> void:
 	for npc in _npcs:
 		if String(npc["role"]) == "worker" and not bool(npc["boarded_bus"]):
 			var pos: Vector2 = npc["pos"]
-			if pos.distance_to(NAV_NODES[19]) <= 50.0 or pos.distance_to(NAV_NODES[18]) <= 50.0:
+			if pos.distance_to(NAV_NODES[4]) <= 72.0:
 				npc["boarded_bus"] = true
 				npc["board_timer"] = 18.0
 				(npc["node"] as Node2D).visible = false
@@ -342,9 +351,9 @@ func _on_bus_departed(_bus_kind: String) -> void:
 	for npc in _npcs:
 		if bool(npc["boarded_bus"]) and float(npc["board_timer"]) <= 12.0:
 			npc["boarded_bus"] = false
-			npc["pos"] = NAV_NODES[19]
-			npc["current_node"] = 19
-			(npc["node"] as Node2D).position = NAV_NODES[19]
+			npc["pos"] = NAV_NODES[4]
+			npc["current_node"] = 4
+			(npc["node"] as Node2D).position = NAV_NODES[4]
 			(npc["node"] as Node2D).visible = true
 			_assign_next_goal(npc)
 
@@ -366,9 +375,9 @@ func _process(delta: float) -> void:
 			npc["board_timer"] = float(npc["board_timer"]) - delta
 			if float(npc["board_timer"]) <= 0.0:
 				npc["boarded_bus"] = false
-				npc["pos"] = NAV_NODES[19]
-				npc["current_node"] = 19
-				holder.position = NAV_NODES[19]
+				npc["pos"] = NAV_NODES[4]
+				npc["current_node"] = 4
+				holder.position = NAV_NODES[4]
 				_assign_next_goal(npc)
 			else:
 				holder.visible = false
@@ -405,13 +414,13 @@ func _process(delta: float) -> void:
 		var pos: Vector2 = npc["pos"]
 
 		if CROSSWALK_NODES.has(next_node_id) and traffic_ref != null:
-			if traffic_ref.is_vehicle_near(NAV_NODES[next_node_id], 58.0):
+			if traffic_ref.is_vehicle_near(NAV_NODES[next_node_id], 78.0):
 				npc["walking"] = false
 				_update_sprite_frame(npc, spr)
 				continue
 
 		var diff := target_pos - pos
-		if diff.length() <= 2.4:
+		if diff.length() <= 3.0:
 			npc["current_node"] = next_node_id
 			npc["path_idx"] = idx + 1
 			if int(npc["path_idx"]) >= path.size():
@@ -441,30 +450,32 @@ func _compute_separation(me: Dictionary) -> Vector2:
 			continue
 		var d_vec: Vector2 = my_pos - (other["pos"] as Vector2)
 		var dist := d_vec.length()
-		if dist > 0.1 and dist < 12.0:
-			push += d_vec.normalized() * ((12.0 - dist) / 12.0)
+		if dist > 0.1 and dist < 18.0:
+			push += d_vec.normalized() * ((18.0 - dist) / 18.0)
 	return push
 
 
 func _on_reached_goal(npc: Dictionary, node_id: int) -> void:
 	var role: String = npc["role"]
 	npc["walking"] = false
-	if role == "worker" and node_id in [18, 19]:
+	if role == "worker" and node_id == 4:
 		npc["pause"] = _rng.randf_range(4.5, 8.0)
-	elif role in ["retiree", "elder_kiosk"] and node_id == 17:
+	elif role == "cinkciarz" and node_id in [0, 8, 9]:
+		npc["pause"] = _rng.randf_range(4.0, 7.5)
+	elif role in ["retiree", "elder_kiosk"] and node_id == 3:
 		npc["pause"] = _rng.randf_range(4.0, 7.0)
 	elif role in ["janitor", "mechanic", "zdzislaw"]:
 		npc["pause"] = _rng.randf_range(2.8, 5.5)
 	else:
 		npc["pause"] = _rng.randf_range(1.2, 3.0)
 
-	if _rng.randf() < 0.30:
+	if _rng.randf() < 0.32:
 		var chatter_key := "janitor_snow" if (role == "janitor" and current_weather == WeatherSystem.Weather.SNOW) else role
 		var lines: Array = ROLE_CHATTER.get(chatter_key, ROLE_CHATTER["retiree"])
 		var lbl: Label = npc["bubble_lbl"]
 		lbl.text = String(lines[_rng.randi() % lines.size()])
 		lbl.visible = true
-		npc["bubble_left"] = 2.6
+		npc["bubble_left"] = 2.8
 
 
 func _update_sprite_frame(npc: Dictionary, spr: Sprite2D) -> void:
@@ -486,12 +497,12 @@ func draw_debug_on(canvas: CanvasItem) -> void:
 		var b: Vector2 = NAV_NODES[int(edge[1])]
 		var is_cw := CROSSWALK_NODES.has(int(edge[0])) or CROSSWALK_NODES.has(int(edge[1]))
 		var col := Color(1.0, 0.45, 0.9, 0.9) if is_cw else Color(0.35, 0.95, 0.85, 0.65)
-		canvas.draw_line(a, b, col, 1.3)
+		canvas.draw_line(a, b, col, 1.8)
 	for id in NAV_NODES:
 		var p: Vector2 = NAV_NODES[id]
 		var col := Color(1.0, 0.35, 0.85) if CROSSWALK_NODES.has(int(id)) else Color(0.45, 1.0, 0.9)
-		canvas.draw_circle(p, 2.5, col)
-		PixelArt.draw_text_centered(canvas, p.x, p.y - 4, str(id), 5, col)
+		canvas.draw_circle(p, 3.5, col)
+		PixelArt.draw_text_centered(canvas, p.x, p.y - 6, str(id), 6, col)
 	for npc in _npcs:
 		if not (npc["node"] as Node2D).visible:
 			continue
@@ -502,5 +513,5 @@ func draw_debug_on(canvas: CanvasItem) -> void:
 			for j in range(idx, path.size()):
 				pts.append(NAV_NODES[int(path[j])])
 			if pts.size() >= 2:
-				canvas.draw_polyline(pts, Color(1.0, 0.95, 0.3, 0.85), 1.0)
-			PixelArt.draw_text_centered(canvas, (npc["pos"] as Vector2).x, (npc["pos"] as Vector2).y - 24, "%s->%d" % [npc["role"], int(npc["goal_node"])], 5, Color(1.0, 0.95, 0.45))
+				canvas.draw_polyline(pts, Color(1.0, 0.95, 0.3, 0.85), 1.4)
+			PixelArt.draw_text_centered(canvas, (npc["pos"] as Vector2).x, (npc["pos"] as Vector2).y - 34, "%s->%d" % [npc["role"], int(npc["goal_node"])], 6, Color(1.0, 0.95, 0.45))

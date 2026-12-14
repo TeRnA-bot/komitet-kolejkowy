@@ -11,11 +11,11 @@ const USER_PLAYLIST_JSON := "user://radio_playlist/playlist.json"
 const USER_PLAYLIST_EXAMPLE := "user://radio_playlist/playlist_example.json"
 
 const RADIO_SOURCES := [
-	{"id": &"grandma_flat", "name": "Mieszkanie Babci (Blok nr 14)", "pos": Vector2(560, 198), "radius": 260.0},
-	{"id": &"cellar_hq", "name": "Piwnica Komitetu", "pos": Vector2(555, 255), "radius": 200.0},
-	{"id": &"repair_point", "name": "Warsztat naprawczy", "pos": Vector2(348, 482), "radius": 230.0},
-	{"id": &"milk_bar", "name": "Bar mleczny „Społem”", "pos": Vector2(1110, 194), "radius": 230.0},
-	{"id": &"grocery_shop", "name": "Sklep spożywczy", "pos": Vector2(805, 304), "radius": 215.0},
+	{"id": &"grandma_flat", "name": "Mieszkanie Babci (Blok nr 14)", "pos": Vector2(930, 615), "radius": 380.0},
+	{"id": &"cellar_hq", "name": "Siedziba Komitetu – piwnica", "pos": Vector2(895, 680), "radius": 320.0},
+	{"id": &"repair_point", "name": "Warsztat naprawczy", "pos": Vector2(1620, 880), "radius": 340.0},
+	{"id": &"pss_spolem", "name": "PSS Społem", "pos": Vector2(465, 600), "radius": 340.0},
+	{"id": &"pewex", "name": "Pewex – sklep dewizowy", "pos": Vector2(265, 545), "radius": 320.0},
 ]
 
 const BUILTIN_TRACKS := [

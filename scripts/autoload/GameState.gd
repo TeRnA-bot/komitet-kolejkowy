@@ -692,6 +692,32 @@ func execute_barter(offer: Dictionary) -> Dictionary:
 	return {"ok": true, "message": "Wymiana zakończona pomyślnie."}
 
 
+## Zakup w sklepie Pewex (dolary / bony Pekao) lub wymiana walutowa u Cinkciarza Waldka!
+func execute_pewex_or_cinkciarz_trade(offer: Dictionary, is_pewex_shop: bool = true) -> Dictionary:
+	var cost: Dictionary = offer.get("cost", {})
+	var receive: Dictionary = offer.get("receive", {})
+	if not resources.spend(cost):
+		return {"ok": false, "message": "Brakuje odpowiednich dewiz, bonów lub towarów na tę transakcję."}
+	for k in receive:
+		resources.add(String(k), int(receive[k]))
+	var t_delta := int(offer.get("trust", 0))
+	var r_delta := int(offer.get("rival", 0))
+	var susp := float(offer.get("suspicion", 0.0))
+	if relationships.get_npc_affinity(&"waldek_cinkciarz") >= 60 and susp > 0.0:
+		susp = maxf(0.0, susp - 2.0)
+	if t_delta != 0:
+		relationships.change_resident_trust(t_delta)
+		trust_changed.emit(relationships.resident_trust)
+	if r_delta != 0:
+		relationships.change_rival_influence(r_delta)
+	if susp != 0.0:
+		add_suspicion(susp, "Transakcja Pewex / Cinkciarz")
+	relationships.change_npc_affinity(&"waldek_cinkciarz", 4 if not is_pewex_shop else 2, String(offer.get("title", "Pewex")))
+	resources_changed.emit()
+	state_changed.emit()
+	return {"ok": true, "message": "Zrealizowano: %s!" % String(offer.get("title", "Transakcja"))}
+
+
 func get_repair_part_discount() -> int:
 	var disc := 0
 	for uid in unlocked_upgrades:

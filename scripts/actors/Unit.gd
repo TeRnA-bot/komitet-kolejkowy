@@ -219,11 +219,15 @@ func _draw_body() -> Dictionary:
 	if _sprite_sheet != null:
 		var frame := get_walk_step()
 		var bob := get_bob()
-		var src := Rect2(frame * 24, 0, 24, 32)
+		var fw := float(_sprite_sheet.get_width()) / 3.0
+		var fh := float(_sprite_sheet.get_height())
+		var src := Rect2(frame * fw, 0.0, fw, fh)
+		var draw_h := 30.0 if data.small_body else 34.0
+		var draw_w := draw_h * (fw / maxf(1.0, fh))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(float(facing), 1.0))
-		draw_texture_rect_region(_sprite_sheet, Rect2(-12, -29 + bob, 24, 32), src)
+		draw_texture_rect_region(_sprite_sheet, Rect2(-draw_w * 0.5, -draw_h + 3.0 + bob, draw_w, draw_h), src)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		return {"head_top": -21 if data.small_body else -24}
+		return {"head_top": -27 if data.small_body else -31}
 	return PixelArt.draw_person(self, _base_style())
 
 
