@@ -17,7 +17,6 @@ var difficulty: int = 1 # 0=Łatwy, 1=Normalny, 2=Trudny
 var elapsed_time: float = 0.0
 var finished: bool = false
 var final_result: Dictionary = {}
-var _attempt_registered: bool = false
 
 var _tutorial_box: PanelContainer = null
 var _result_box: PanelContainer = null
@@ -37,15 +36,6 @@ func init_minigame(mg_id: StringName, title: String) -> void:
 	elapsed_time = 0.0
 	finished = false
 	final_result = {}
-	if GameState != null and GameState.campaign_mode and GameState.has_method("register_minigame_attempt_start"):
-		GameState.register_minigame_attempt_start(mg_id)
-		_attempt_registered = true
-
-
-func _exit_tree() -> void:
-	# Wyjście lub przerwanie minigry bez wyniku również zużywa dzienną próbę (Etap 3 / 4.2)!
-	if _attempt_registered and not finished and GameState != null and GameState.has_method("mark_minigame_abandoned"):
-		GameState.mark_minigame_abandoned(minigame_id)
 
 
 func has_member(member_id: StringName) -> bool:
@@ -161,27 +151,19 @@ func complete_minigame(
 		# Tryb wolnej minigry wywołanej bezpośrednio z lokacji na mapie!
 		GameState.apply_standalone_minigame_result(final_result)
 
-	# Wspólny system tematycznych nagród i wpisów Kroniki Komitetu (Etap 2 + Kronika, zero dublowania!)
-	var claimed_reward: Dictionary = {}
-	if GameState != null and GameState.has_method("process_minigame_reward_and_chronicle"):
-		claimed_reward = GameState.process_minigame_reward_and_chronicle(final_result)
-	final_result["reward"] = claimed_reward
-
 	if AudioManager != null:
 		AudioManager.play_stamp()
 	minigame_finished.emit(final_result)
-	_show_unified_result_overlay(tier, score, summary_text, skills_used, claimed_reward)
+	_show_unified_result_overlay(tier, score, summary_text, skills_used)
 	return final_result
 
 
-func _show_unified_result_overlay(tier: OutcomeTier, score: int, summary_text: String, skills_used: Array[String], reward: Dictionary = {}) -> void:
-	if is_instance_valid(_tutorial_box):
-		_tutorial_box.visible = false
+func _show_unified_result_overlay(tier: OutcomeTier, score: int, summary_text: String, skills_used: Array[String]) -> void:
 	if is_instance_valid(_result_box):
 		_result_box.queue_free()
 	var bg := ColorRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.color = Color(0.05, 0.06, 0.07, 0.76)
+	bg.color = Color(0.05, 0.06, 0.07, 0.72)
 	bg.z_index = 40
 	add_child(bg)
 
@@ -190,7 +172,7 @@ func _show_unified_result_overlay(tier: OutcomeTier, score: int, summary_text: S
 	bg.add_child(cc)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(492, 224)
+	panel.custom_minimum_size = Vector2(460, 178)
 	panel.add_theme_stylebox_override("panel", ThemeBuilder.make_metal_panel(Palette.UI_PANEL))
 	cc.add_child(panel)
 	_result_box = panel
@@ -219,50 +201,6 @@ func _show_unified_result_overlay(tier: OutcomeTier, score: int, summary_text: S
 	body.add_theme_font_size_override("font_size", 8)
 	body.text = summary_text
 	vb.add_child(body)
-
-	# Sekcja DODATKOWA NAGRODA z ikoną i krótką animacją (Etap 2 / 3.4!)
-	if bool(reward.get("claimed", false)):
-		var rcard := PanelContainer.new()
-		rcard.add_theme_stylebox_override("panel", ThemeBuilder.make_stamp_button(Color("273c26"), Palette.AMBER_LAMP))
-		vb.add_child(rcard)
-		var rh := HBoxContainer.new()
-		rh.add_theme_constant_override("separation", 8)
-		rcard.add_child(rh)
-		var ipath := String(reward.get("icon", ""))
-		if ipath != "" and ResourceLoader.exists(ipath):
-			var icon := TextureRect.new()
-			icon.custom_minimum_size = Vector2(30, 30)
-			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			icon.texture = load(ipath) as Texture2D
-			rh.add_child(icon)
-		var rv := VBoxContainer.new()
-		rv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		rv.add_theme_constant_override("separation", 2)
-		rh.add_child(rv)
-		var rtitle := Label.new()
-		rtitle.add_theme_font_size_override("font_size", 8)
-		rtitle.add_theme_color_override("font_color", Palette.AMBER_LAMP)
-		rtitle.text = "★ DODATKOWA NAGRODA: %s" % String(reward.get("name", ""))
-		rv.add_child(rtitle)
-		var rdesc := Label.new()
-		rdesc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		rdesc.add_theme_font_size_override("font_size", 7)
-		rdesc.add_theme_color_override("font_color", Palette.CREAM)
-		var extra_p := String(reward.get("perfect_extra", ""))
-		rdesc.text = String(reward.get("description", "")) + (("\n" + extra_p) if extra_p != "" else "")
-		rv.add_child(rdesc)
-		# Krótka animacja pojawienia się nagrody
-		rcard.modulate.a = 0.25
-		var tw := create_tween()
-		tw.tween_property(rcard, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	elif String(reward.get("partial_note", "")) != "":
-		var pnote := Label.new()
-		pnote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		pnote.add_theme_font_size_override("font_size", 7)
-		pnote.add_theme_color_override("font_color", Color("d4c48a"))
-		pnote.text = String(reward["partial_note"])
-		vb.add_child(pnote)
 
 	var btn := Button.new()
 	btn.add_theme_font_size_override("font_size", 8)

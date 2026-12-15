@@ -1,12 +1,11 @@
 class_name AmbientNPCSystem
 extends Node2D
-## System ruchu pieszych v0.9 (mapa 2048 × 1138, układ A+C).
+## System ruchu pieszych v0.7 (mapa 2048 × 1138, układ A+C).
 ## • Twarde strefy zakazu ruchu (BLOCKED_ZONES — 14 poligonów budynków, garaży i pawilonów).
-## • 46-węzłowa sieć rzeczywistych chodników AStar2D z 3 oznaczonymi przejściami zebra.
-## • Etap 9 (v0.9): Podział na 6 spójnych stref pieszych (ZONE_NODES + dedykowane podgrafy AStar2D).
-##   Każdy zwykły mieszkaniec porusza się WYŁĄCZNIE po chodnikach przypisanej strefy;
-##   wyjątki międzystrefowe (`inter_zone = true`) to wyłącznie Listonosz, Inspektor i Milicjant.
-## • Audyty: verify_pedestrian_network() + verify_zone_confinement().
+## • 40-węzłowa sieć rzeczywistych chodników AStar2D z 3 oznaczonymi przejściami zebra.
+## • Zakaz przechodzenia przez budynki, garaże, ogrodzenia i jezdnię poza pasami (audyt verify_pedestrian_network()).
+## • Indywidualne harmonogramy, stany aktywności (spacer, ławka, rozmowa, zakupy, przystanek, odpoczynek),
+##   bezpieczne omijanie innych mieszkańców oraz animacje humoru sytuacyjnego bez dymków (gesty PRL).
 
 ## 14 rzeczywistych obszarów niedostępnych (bryły budynków, pawilonów i garaży na mapie 2048×1138).
 const BLOCKED_ZONES := [
@@ -87,26 +86,6 @@ const CROSSWALK_NODES := [6, 18, 25]
 const BENCH_NODES := [12, 13, 22, 4]
 const SHOP_NODES := [0, 1, 2, 3, 33, 8]
 
-## Etap 9 (v0.9): 6 spójnych stref osiedla — każdy mieszkaniec bez flagi inter_zone
-## korzysta wyłącznie z podgrafu AStar2D swojej strefy (zero włóczenia się przez całą mapę!).
-const ZONE_NODES := {
-	"courtyard":      [12, 13, 14, 16, 36, 37],
-	"commercial":     [39, 0, 1, 2, 3, 15, 4, 5],
-	"market":         [7, 8, 9, 10, 11],
-	"garages_east":   [17, 19, 20, 42, 43, 21, 22, 23, 24],
-	"school_west":    [30, 31, 32, 33, 34, 35, 40],
-	"north_services": [26, 27, 28, 29, 41, 44, 45],
-}
-
-const ZONE_COLORS := {
-	"courtyard":      Color(0.38, 0.92, 0.52, 0.85),
-	"commercial":     Color(0.96, 0.78, 0.28, 0.85),
-	"market":         Color(0.95, 0.52, 0.30, 0.85),
-	"garages_east":   Color(0.45, 0.75, 0.98, 0.85),
-	"school_west":    Color(0.84, 0.55, 0.98, 0.85),
-	"north_services": Color(0.55, 0.95, 0.90, 0.85),
-}
-
 ## Każda krawędź omija wszystkie 14 poligonów BLOCKED_ZONES i nie wchodzi na jezdnię poza zebrami!
 const NAV_EDGES := [
 	# Centrum Handlowe i przystanek
@@ -143,26 +122,24 @@ const ROLE_CHATTER := {
 }
 
 const RESIDENT_ROSTER := [
-	{"id": "stefan",      "role": "retiree",     "sprite": "npc_stefan",       "speed": 20.0, "home": 12, "zone": "courtyard",      "inter_zone": false, "active_periods": [0, 1, 2]},
-	{"id": "halinka",     "role": "halinka",     "sprite": "npc_halinka",      "speed": 24.0, "home": 12, "zone": "courtyard",      "inter_zone": false, "active_periods": [0, 1, 2, 3]},
-	{"id": "worker_1",    "role": "worker",      "sprite": "npc_worker",       "speed": 29.0, "home": 4,  "zone": "commercial",     "inter_zone": false, "active_periods": [0, 1, 2, 3]},
-	{"id": "kazimierz",   "role": "janitor",     "sprite": "npc_kazimierz",    "speed": 22.0, "home": 14, "zone": "courtyard",      "inter_zone": false, "active_periods": [0, 1, 2]},
-	{"id": "kid_1",       "role": "kid",         "sprite": "npc_kid_a",        "speed": 34.0, "home": 12, "zone": "courtyard",      "inter_zone": false, "active_periods": [1, 2]},
-	{"id": "kid_2",       "role": "kid",         "sprite": "npc_kid_b",        "speed": 32.0, "home": 31, "zone": "school_west",    "inter_zone": false, "active_periods": [1, 2]},
-	{"id": "shop_1",      "role": "shopkeeper",  "sprite": "npc_shopkeeper",   "speed": 23.0, "home": 2,  "zone": "commercial",     "inter_zone": false, "active_periods": [0, 1, 2]},
-	{"id": "kiosk_elder", "role": "elder_kiosk", "sprite": "npc_babcia_kiosk", "speed": 19.0, "home": 3,  "zone": "commercial",     "inter_zone": false, "active_periods": [0, 1, 2]},
-	{"id": "mietek",      "role": "mechanic",    "sprite": "npc_mechanic",     "speed": 24.0, "home": 21, "zone": "garages_east",   "inter_zone": false, "active_periods": [0, 1, 2, 3]},
-	{"id": "zdzislaw",    "role": "zdzislaw",    "sprite": "npc_zdzislaw",     "speed": 23.0, "home": 17, "zone": "garages_east",   "inter_zone": false, "active_periods": [1, 2, 3]},
-	{"id": "driver_1",    "role": "bus_driver",  "sprite": "npc_bus_driver",   "speed": 25.0, "home": 4,  "zone": "commercial",     "inter_zone": false, "active_periods": [0, 1, 2]},
-	{"id": "cinkciarz_1", "role": "cinkciarz",   "sprite": "npc_cinkciarz",    "speed": 24.0, "home": 8,  "zone": "market",         "inter_zone": false, "active_periods": [0, 1, 2, 3]},
-	# Jawne wyjątki międzystrefowe (służby / obchód całego osiedla):
-	{"id": "marek_post",  "role": "postman",     "sprite": "npc_postman",      "speed": 31.0, "home": 27, "zone": "north_services", "inter_zone": true,  "active_periods": [0, 1, 2]},
-	{"id": "krawczyk",    "role": "inspector",   "sprite": "npc_inspector",    "speed": 22.0, "home": 27, "zone": "north_services", "inter_zone": true,  "active_periods": [1, 2]},
-	{"id": "milicjant_1", "role": "milicjant",   "sprite": "npc_milicjant",    "speed": 25.0, "home": 5,  "zone": "commercial",     "inter_zone": true,  "active_periods": [0, 1, 2, 3]},
+	{"id": "stefan",      "role": "retiree",     "sprite": "npc_stefan",       "speed": 20.0, "home": 12, "active_periods": [0, 1, 2]},
+	{"id": "halinka",     "role": "halinka",     "sprite": "npc_halinka",      "speed": 24.0, "home": 12, "active_periods": [0, 1, 2, 3]},
+	{"id": "worker_1",    "role": "worker",      "sprite": "npc_worker",       "speed": 29.0, "home": 20, "active_periods": [0, 1, 2, 3]},
+	{"id": "kazimierz",   "role": "janitor",     "sprite": "npc_kazimierz",    "speed": 22.0, "home": 14, "active_periods": [0, 1, 2]},
+	{"id": "kid_1",       "role": "kid",         "sprite": "npc_kid_a",        "speed": 34.0, "home": 12, "active_periods": [1, 2]},
+	{"id": "kid_2",       "role": "kid",         "sprite": "npc_kid_b",        "speed": 32.0, "home": 31, "active_periods": [1, 2]},
+	{"id": "shop_1",      "role": "shopkeeper",  "sprite": "npc_shopkeeper",   "speed": 23.0, "home": 2,  "active_periods": [0, 1, 2]},
+	{"id": "kiosk_elder", "role": "elder_kiosk", "sprite": "npc_babcia_kiosk", "speed": 19.0, "home": 13, "active_periods": [0, 1, 2]},
+	{"id": "mietek",      "role": "mechanic",    "sprite": "npc_mechanic",     "speed": 24.0, "home": 21, "active_periods": [0, 1, 2, 3]},
+	{"id": "zdzislaw",    "role": "zdzislaw",    "sprite": "npc_zdzislaw",     "speed": 23.0, "home": 17, "active_periods": [1, 2, 3]},
+	{"id": "marek_post",  "role": "postman",     "sprite": "npc_postman",      "speed": 31.0, "home": 27, "active_periods": [0, 1, 2]},
+	{"id": "driver_1",    "role": "bus_driver",  "sprite": "npc_bus_driver",   "speed": 25.0, "home": 4,  "active_periods": [0, 1, 2]},
+	{"id": "krawczyk",    "role": "inspector",   "sprite": "npc_inspector",    "speed": 22.0, "home": 27, "active_periods": [1, 2]},
+	{"id": "cinkciarz_1", "role": "cinkciarz",   "sprite": "npc_cinkciarz",    "speed": 24.0, "home": 0,  "active_periods": [0, 1, 2, 3]},
+	{"id": "milicjant_1", "role": "milicjant",   "sprite": "npc_milicjant",    "speed": 25.0, "home": 5,  "active_periods": [0, 1, 2, 3]},
 ]
 
 var astar := AStar2D.new()
-var _zone_astars: Dictionary = {} # zone_id: String -> AStar2D (wyłącznie węzły i krawędzie danej strefy!)
 var _textures: Dictionary = {}
 var _umbrella_tex: Texture2D = null
 var _npcs: Array[Dictionary] = []
@@ -192,99 +169,6 @@ func _build_nav_graph() -> void:
 		astar.add_point(int(id), NAV_NODES[id])
 	for edge in NAV_EDGES:
 		astar.connect_points(int(edge[0]), int(edge[1]), true)
-
-	_zone_astars.clear()
-	for z_id in ZONE_NODES:
-		var za := AStar2D.new()
-		var z_nodes: Array = ZONE_NODES[z_id]
-		for nid in z_nodes:
-			var n_int := int(nid)
-			if NAV_NODES.has(n_int):
-				za.add_point(n_int, NAV_NODES[n_int])
-		for edge in NAV_EDGES:
-			var a := int(edge[0])
-			var b := int(edge[1])
-			if z_nodes.has(a) and z_nodes.has(b):
-				za.connect_points(a, b, true)
-		_zone_astars[z_id] = za
-
-
-static func is_node_in_zone(node_id: int, zone_id: String) -> bool:
-	var z_nodes: Array = ZONE_NODES.get(zone_id, [])
-	return z_nodes.has(node_id)
-
-
-func is_node_allowed_for_npc(npc: Dictionary, node_id: int) -> bool:
-	if bool(npc.get("inter_zone", false)):
-		return NAV_NODES.has(node_id)
-	return is_node_in_zone(node_id, String(npc.get("allowed_zone_id", "")))
-
-
-## Audyt Etapu 9 (v0.9): weryfikuje spójność podgrafów stref oraz 100% przestrzegania stref przez NPC!
-func verify_zone_confinement() -> Dictionary:
-	var violations := 0
-	var disconnected_zones := 0
-	var inter_zone_count := 0
-	var confined_count := 0
-	var issues: Array[String] = []
-
-	# 1. Spójność każdego podgrafu strefowego
-	for z_id in ZONE_NODES:
-		var z_nodes: Array = ZONE_NODES[z_id]
-		var za: AStar2D = _zone_astars.get(z_id)
-		if za == null or z_nodes.is_empty():
-			disconnected_zones += 1
-			issues.append("Strefa %s pusta lub brak AStar2D" % z_id)
-			continue
-		var first_id := int(z_nodes[0])
-		for other in z_nodes:
-			var oid := int(other)
-			if oid != first_id and za.get_id_path(first_id, oid).size() < 2:
-				disconnected_zones += 1
-				issues.append("Strefa %s niespójna: %d -> %d" % [z_id, first_id, oid])
-
-	# 2. Sprawdzenie każdego NPC (węzeł domowy, bieżący, aktywna ścieżka + 10 prób losowania celów)
-	for npc in _npcs:
-		var is_iz := bool(npc.get("inter_zone", false))
-		var zone_id := String(npc.get("allowed_zone_id", ""))
-		if is_iz:
-			inter_zone_count += 1
-			continue
-		confined_count += 1
-		var nid_str := String(npc["id"])
-		if not is_node_in_zone(int(npc["home"]), zone_id):
-			violations += 1
-			issues.append("NPC %s: home=%d poza strefą %s" % [nid_str, int(npc["home"]), zone_id])
-		if not is_node_in_zone(int(npc["current_node"]), zone_id):
-			violations += 1
-			issues.append("NPC %s: current=%d poza strefą %s" % [nid_str, int(npc["current_node"]), zone_id])
-		for pid in (npc["path_ids"] as PackedInt64Array):
-			if not is_node_in_zone(int(pid), zone_id):
-				violations += 1
-				issues.append("NPC %s: krok trasy %d poza strefą %s" % [nid_str, int(pid), zone_id])
-		var za: AStar2D = _zone_astars.get(zone_id)
-		for _t in range(10):
-			var g := _pick_scheduled_goal(npc)
-			if not is_node_in_zone(g, zone_id):
-				violations += 1
-				issues.append("NPC %s: wylosowany cel %d poza strefą %s" % [nid_str, g, zone_id])
-			elif za != null and g != int(npc["current_node"]):
-				var test_path := za.get_id_path(int(npc["current_node"]), g)
-				for tp in test_path:
-					if not is_node_in_zone(int(tp), zone_id):
-						violations += 1
-						issues.append("NPC %s: ścieżka testowa %d poza strefą %s" % [nid_str, int(tp), zone_id])
-
-	return {
-		"ok": violations == 0 and disconnected_zones == 0,
-		"zones": ZONE_NODES.size(),
-		"checked_npcs": _npcs.size(),
-		"confined_count": confined_count,
-		"inter_zone_count": inter_zone_count,
-		"violations": violations,
-		"disconnected_zones": disconnected_zones,
-		"issues": issues,
-	}
 
 
 static func is_point_in_blocked_zone(pt: Vector2) -> bool:
@@ -375,9 +259,7 @@ func _spawn_residents() -> void:
 
 	for i in range(RESIDENT_ROSTER.size()):
 		var spec: Dictionary = RESIDENT_ROSTER[i]
-		var zone_id := String(spec.get("zone", "courtyard"))
-		var is_inter_zone := bool(spec.get("inter_zone", false))
-		var start_node := _pick_initial_node_for_role(String(spec["role"]), int(spec["home"]), zone_id, is_inter_zone)
+		var start_node := _pick_initial_node_for_role(String(spec["role"]), int(spec["home"]))
 		var start_pos: Vector2 = NAV_NODES[start_node]
 
 		var holder := Node2D.new()
@@ -426,9 +308,6 @@ func _spawn_residents() -> void:
 			"id": spec["id"],
 			"role": spec["role"],
 			"home": int(spec["home"]),
-			"spawn_zone_id": zone_id,
-			"allowed_zone_id": zone_id,
-			"inter_zone": is_inter_zone,
 			"active_periods": spec["active_periods"],
 			"speed": float(spec["speed"]),
 			"pos": start_pos,
@@ -484,89 +363,70 @@ func _refresh_weather_visuals() -> void:
 		spr.modulate = Color(0.92, 0.95, 1.0, 1.0) if snowy else Color.WHITE
 
 
-func _pick_initial_node_for_role(role: String, home: int, zone_id: String, inter_zone: bool) -> int:
-	var preferred := home
+func _pick_initial_node_for_role(role: String, home: int) -> int:
 	match role:
-		"retiree": preferred = 12
-		"halinka": preferred = 13
-		"worker": preferred = 4
-		"janitor": preferred = 14
-		"kid": preferred = home
-		"shopkeeper": preferred = 2
-		"elder_kiosk": preferred = 3
-		"mechanic": preferred = 21
-		"zdzislaw": preferred = 17
-		"postman": preferred = 27
-		"bus_driver": preferred = 4
-		"inspector": preferred = 26
-		"cinkciarz": preferred = 8
-		"milicjant": preferred = 5
-	if not inter_zone and not is_node_in_zone(preferred, zone_id):
-		return home if is_node_in_zone(home, zone_id) else int((ZONE_NODES.get(zone_id, [home]) as Array)[0])
-	return preferred
+		"retiree": return 3
+		"halinka": return 12
+		"worker": return 4
+		"janitor": return 15
+		"kid": return 12 if _rng.randf() < 0.5 else 31
+		"shopkeeper": return 2
+		"elder_kiosk": return 3
+		"mechanic": return 21
+		"zdzislaw": return 17
+		"postman": return 27
+		"bus_driver": return 4
+		"inspector": return 26
+		"cinkciarz": return 0
+		"milicjant": return 5
+	return home
 
 
 func _pick_scheduled_goal(npc: Dictionary) -> int:
 	var role: String = npc["role"]
 	var cur: int = int(npc["current_node"])
 	var home: int = int(npc["home"])
-	var zone_id: String = String(npc.get("allowed_zone_id", "courtyard"))
-	var is_inter_zone: bool = bool(npc.get("inter_zone", false))
 	var is_heavy_rain := current_weather == WeatherSystem.Weather.HEAVY_RAIN
 	var candidates: Array = []
 
 	if current_period == TimeOfDaySystem.Period.EVENING:
-		if cur != home and is_node_allowed_for_npc(npc, home):
+		if cur != home:
 			return home
-		if is_inter_zone:
-			return 5 if role == "milicjant" else home
-		var z_list: Array = ZONE_NODES.get(zone_id, [home])
-		var alt := z_list.filter(func(n: int) -> bool: return n != cur)
-		return int(alt[0]) if not alt.is_empty() else cur
+		return 4 if role == "worker" else (0 if role == "cinkciarz" else 12)
 
 	match role:
 		"retiree":
-			candidates = [12, 13, 14, 16, 36] if not is_heavy_rain else [12, 13, 14]
+			candidates = [3, 2, 12, 13, 26, home] if not is_heavy_rain else [3, 2, home]
 		"halinka":
-			candidates = [12, 13, 14, 16, 36, 37]
+			candidates = [2, 1, 0, 12, 13, 33, home] if delivery_active else [12, 13, 2, 26, home]
 		"worker":
-			candidates = [4, 5, 15, 3, 2, 1]
+			candidates = [4, 5, 2, 20, 21, home]
 		"janitor":
-			candidates = [12, 13, 14, 16, 36, 37]
+			candidates = [12, 13, 14, 15, 16, 36, 28, 29]
 		"kid":
-			if zone_id == "school_west":
-				candidates = [31, 32, 34, 33, 30] if not is_heavy_rain else [31, 32]
-			else:
-				candidates = [12, 13, 14, 16] if not is_heavy_rain else [12, 13]
+			candidates = [home, 12, 13] if is_heavy_rain else [12, 13, 31, 32, 22, 23]
 		"shopkeeper":
-			candidates = [39, 0, 1, 2, 3, 15]
+			candidates = [2, 1, 0, 3, 33]
 		"elder_kiosk":
-			candidates = [3, 2, 1, 15, 4]
+			candidates = [3, 2, 12, 26, home]
 		"mechanic":
-			candidates = [21, 43, 42, 20, 19, 17]
+			candidates = [21, 17, 19, 20]
 		"zdzislaw":
-			candidates = [17, 19, 20, 21, 22, 24]
-		"bus_driver":
-			candidates = [4, 15, 3, 5]
-		"cinkciarz":
-			candidates = [7, 8, 9, 10, 11]
-		# Trzy jawne wyjątki międzystrefowe (obchód służbowy / poczta):
+			candidates = [17, 19, 21, 3]
 		"postman":
 			candidates = [27, 26, 29, 38, 15, 20, 32, 33, 2]
+		"bus_driver":
+			candidates = [4, 3, 5]
 		"inspector":
-			candidates = [27, 26, 28, 15, 20, 16]
+			candidates = [27, 26, 28, 15, 20]
+		"cinkciarz":
+			candidates = [0, 1, 2, 7, 8, 9]
 		"milicjant":
 			candidates = [5, 3, 1, 17, 16, 26]
 		_:
-			candidates = (ZONE_NODES.get(zone_id, [home]) as Array).duplicate()
+			candidates = [2, 3, 4, 12, 15, 20]
 
-	# Twardy filtr strefy: zwykły mieszkaniec NIGDY nie wylosuje węzła spoza swojej strefy!
-	var filtered := candidates.filter(func(n: int) -> bool:
-		return n != cur and NAV_NODES.has(n) and (is_inter_zone or is_node_in_zone(n, zone_id))
-	)
-	if filtered.is_empty():
-		var fallback: Array = ZONE_NODES.get(zone_id, [])
-		filtered = fallback.filter(func(n: int) -> bool: return n != cur and NAV_NODES.has(n))
+	var filtered := candidates.filter(func(n: int) -> bool: return n != cur and NAV_NODES.has(n))
 	if filtered.is_empty():
 		return cur
 	return int(filtered[_rng.randi() % filtered.size()])
@@ -582,9 +442,7 @@ func _assign_next_goal(npc: Dictionary) -> void:
 		npc["activity"] = "resting"
 		npc["pause"] = _rng.randf_range(2.5, 4.5)
 		return
-	var is_inter_zone := bool(npc.get("inter_zone", false))
-	var nav_graph: AStar2D = astar if is_inter_zone else (_zone_astars.get(String(npc.get("allowed_zone_id", "")), astar) as AStar2D)
-	var path := nav_graph.get_id_path(start_id, goal_id)
+	var path := astar.get_id_path(start_id, goal_id)
 	if path.size() < 2:
 		npc["path_ids"] = PackedInt64Array()
 		npc["path_idx"] = 0
@@ -836,20 +694,14 @@ func draw_debug_on(canvas: CanvasItem) -> void:
 
 	for id in NAV_NODES:
 		var p: Vector2 = NAV_NODES[id]
-		var col := Color(1.0, 0.35, 0.85) if CROSSWALK_NODES.has(int(id)) else Color(0.45, 1.0, 0.9)
-		for zid in ZONE_NODES:
-			if (ZONE_NODES[zid] as Array).has(int(id)):
-				col = ZONE_COLORS.get(zid, col)
-				break
+		var col := Color(1.0, 0.35, 0.85) if CROSSWALK_NODES.has(int(id)) else (Color(0.45, 1.0, 0.45) if BENCH_NODES.has(int(id)) else Color(0.45, 1.0, 0.9))
 		canvas.draw_circle(p, 3.5, col)
 		PixelArt.draw_text_centered(canvas, p.x, p.y - 6, str(id), 6, col)
 
-	# 3. Aktywne trasy, przypisane strefy i cele mieszkańców
+	# 3. Aktywne trasy, stany aktywności i cele mieszkańców
 	for npc in _npcs:
 		if not (npc["node"] as Node2D).visible:
 			continue
-		var z_tag := "OBCHÓD" if bool(npc.get("inter_zone", false)) else String(npc.get("allowed_zone_id", ""))
-		var z_col: Color = Color(1.0, 0.95, 0.3, 0.92) if bool(npc.get("inter_zone", false)) else ZONE_COLORS.get(z_tag, Color(1.0, 0.95, 0.3, 0.88))
 		var path: PackedInt64Array = npc["path_ids"]
 		var idx: int = int(npc["path_idx"])
 		if idx < path.size():
@@ -857,6 +709,7 @@ func draw_debug_on(canvas: CanvasItem) -> void:
 			for j in range(idx, path.size()):
 				pts.append(NAV_NODES[int(path[j])])
 			if pts.size() >= 2:
-				canvas.draw_polyline(pts, z_col, 1.5)
+				canvas.draw_polyline(pts, Color(1.0, 0.95, 0.3, 0.88), 1.5)
+		var act := String(npc.get("activity", "walking"))
 		PixelArt.draw_text_centered(canvas, (npc["pos"] as Vector2).x, (npc["pos"] as Vector2).y - 32,
-				"%s[%s]->%d" % [npc["role"], z_tag, int(npc["goal_node"])], 6, z_col)
+				"%s[%s]->%d" % [npc["role"], act, int(npc["goal_node"])], 6, Color(1.0, 0.95, 0.45))

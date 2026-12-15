@@ -138,32 +138,6 @@ func _refresh_right_panel() -> void:
 	barter_tab_btn.add_theme_color_override("font_color", Palette.AMBER_LAMP if _active_tab == &"barter" else Palette.CREAM)
 	upgrade_tab_btn.add_theme_color_override("font_color", Palette.AMBER_LAMP if _active_tab == &"upgrades" else Palette.CREAM)
 
-	# Jednorazowe wydarzenie wieczorne z naprawy rury: Zaproszenie na domowy obiad u Pani Halinki! (Etap 2)
-	if GameState.rewards.has_pending_dinner_invite():
-		var dcard := PanelContainer.new()
-		dcard.add_theme_stylebox_override("panel", ThemeBuilder.make_stamp_button(Color("2b4028"), Palette.AMBER_LAMP))
-		var dv := VBoxContainer.new()
-		dv.add_theme_constant_override("separation", 3)
-		dcard.add_child(dv)
-		var dlbl := Label.new()
-		dlbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		dlbl.add_theme_font_size_override("font_size", 7)
-		dlbl.add_theme_color_override("font_color", Palette.CREAM)
-		dlbl.text = "★ WYDARZENIE WIECZORNE: Pani Halinka zaprasza ekipę na domowy obiad z kompotem (+10 relacja z Halinką, +3 Zaufania, regeneracja członka Komitetu)!"
-		dv.add_child(dlbl)
-		var dbtn := Button.new()
-		dbtn.add_theme_font_size_override("font_size", 7)
-		dbtn.text = "Przyjmij zaproszenie na obiad u Pani Halinki →"
-		dbtn.add_theme_stylebox_override("normal", ThemeBuilder.make_stamp_button(Palette.OLIVE_DARK, Palette.PATIENCE_HIGH))
-		dbtn.pressed.connect(func() -> void:
-			var r := GameState.accept_halinka_dinner()
-			status_lbl.text = String(r.get("message", ""))
-			if AudioManager != null: AudioManager.play_stamp()
-			_refresh()
-		)
-		dv.add_child(dbtn)
-		offers_list.add_child(dcard)
-
 	if _active_tab == &"barter":
 		var cousin_bonus := GameState.relationships.get_member_trust(&"cousin") >= 65
 		right_hint_lbl.text = "Wymiana towarów bez gotówki." + (" ★ Bonus Kuzyna (+1 szt.)!" if cousin_bonus else " Zaufanie Kuzyna ≥65% daje +1 szt.")

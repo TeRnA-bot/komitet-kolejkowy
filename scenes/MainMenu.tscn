@@ -65,7 +65,7 @@ layout_mode = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.858824, 0.301961, 0.258824, 1)
 theme_override_font_sizes/font_size = 7
-text = "WERSJA 0.9"
+text = "WERSJA 0.8"
 
 [node name="Banner" type="ColorRect" parent="Center/Panel/VBox"]
 custom_minimum_size = Vector2(0, 34)
@@ -92,7 +92,7 @@ vertical_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.85098, 0.65098, 0.227451, 1)
 theme_override_font_sizes/font_size = 8
-text = "ŻYCIE, NAGRODY, RADIO UNITRA I KRONIKA KOMITETU · 1984"
+text = "INTERAKCJE I WYZWANIA 1984 · 13 MINIGIER · KOLEJKA 2.0 · ŚLEDZTWO 2D"
 horizontal_alignment = 1
 
 [node name="NewGameBtn" type="Button" parent="Center/Panel/VBox"]
