@@ -45,15 +45,24 @@ var cards: Array[UnitCard] = []
 var _hint_time := 0.0
 var _paused_by_help := false
 
-# Elementy Kolejki 2.0 (Etap A, Etap B i pasek 3 akcji Etapu C)
+# Elementy Kolejki 2.0 (Etap A, Etap B, panel zapasów 5.1, baner osłony Babci, reakcja na zdarzenie i role 5.3)
 var _stage_panel: PanelContainer = null
 var _stage_title_lbl: Label = null
 var _stage_desc_lbl: Label = null
 var _stage_actions_box: HBoxContainer = null
+var _stock_info_bar: PanelContainer = null
+var _stock_info_lbl: Label = null
+var _shield_banner: PanelContainer = null
+var _shield_banner_lbl: Label = null
+var _event_react_panel: PanelContainer = null
+var _event_react_lbl: Label = null
+var _event_react_btn: Button = null
 var _tactics_bar: PanelContainer = null
 var _talk_btn: Button = null
 var _negotiate_btn: Button = null
 var _counter_btn: Button = null
+var _uncle_btn: Button = null
+var _neighbor_btn: Button = null
 var _stage_badge_lbl: Label = null
 
 
@@ -133,41 +142,106 @@ func _build_queue_v2_ui() -> void:
 	sv.add_child(_stage_actions_box)
 	root.add_child(_stage_panel)
 
-	# Pasek 3 aktywnych interakcji Kolejki 2.0 w Etapie C (Sprzedaż)
+	# Panel szczegółowych zapasów i szacunków (Etap 5.1) — widoczny w Etapie C pod górnym paskiem!
+	_stock_info_bar = PanelContainer.new()
+	_stock_info_bar.name = "StockEstimateBar"
+	_stock_info_bar.position = Vector2(10, 26)
+	_stock_info_bar.size = Vector2(620, 18)
+	_stock_info_bar.add_theme_stylebox_override("panel", ThemeBuilder.make_metal_panel(Color("1a1e1fd8")))
+	_stock_info_lbl = Label.new()
+	_stock_info_lbl.add_theme_font_size_override("font_size", 7)
+	_stock_info_lbl.add_theme_color_override("font_color", Palette.CREAM)
+	_stock_info_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stock_info_bar.add_child(_stock_info_lbl)
+	root.add_child(_stock_info_bar)
+
+	# Baner aktywnej osłony Babci „A ja tu stałam!” (Etap 4)
+	_shield_banner = PanelContainer.new()
+	_shield_banner.name = "GrandmaShieldBanner"
+	_shield_banner.visible = false
+	_shield_banner.position = Vector2(120, 46)
+	_shield_banner.size = Vector2(400, 18)
+	_shield_banner.add_theme_stylebox_override("panel", ThemeBuilder.make_stamp_button(Color("243b24e8"), Palette.AMBER_LAMP))
+	_shield_banner_lbl = Label.new()
+	_shield_banner_lbl.add_theme_font_size_override("font_size", 7)
+	_shield_banner_lbl.add_theme_color_override("font_color", Palette.AMBER_LAMP)
+	_shield_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_shield_banner.add_child(_shield_banner_lbl)
+	root.add_child(_shield_banner)
+
+	# Baner aktywnego wydarzenia kolejkowego z przyciskiem REAKCJI gracza (Etap 5.2)
+	_event_react_panel = PanelContainer.new()
+	_event_react_panel.name = "EventReactionPanel"
+	_event_react_panel.visible = false
+	_event_react_panel.position = Vector2(10, 66)
+	_event_react_panel.size = Vector2(620, 24)
+	_event_react_panel.add_theme_stylebox_override("panel", ThemeBuilder.make_metal_panel(Color("3a231ce8")))
+	var erh := HBoxContainer.new()
+	erh.add_theme_constant_override("separation", 6)
+	_event_react_panel.add_child(erh)
+	_event_react_lbl = Label.new()
+	_event_react_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_event_react_lbl.clip_text = true
+	_event_react_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_event_react_lbl.add_theme_font_size_override("font_size", 7)
+	_event_react_lbl.add_theme_color_override("font_color", Palette.CREAM)
+	erh.add_child(_event_react_lbl)
+	_event_react_btn = Button.new()
+	_event_react_btn.add_theme_font_size_override("font_size", 6)
+	_event_react_btn.add_theme_stylebox_override("normal", ThemeBuilder.make_stamp_button(Palette.OLIVE_DARK, Palette.AMBER_LAMP))
+	_event_react_btn.pressed.connect(func() -> void: controller.react_to_active_event())
+	erh.add_child(_event_react_btn)
+	root.add_child(_event_react_panel)
+
+	# Pasek aktywnych interakcji i ról Komitetu (Etap 5.3) w Etapie C (Sprzedaż)
 	_tactics_bar = PanelContainer.new()
 	_tactics_bar.name = "QueueV2TacticsBar"
-	_tactics_bar.position = Vector2(10, 224)
-	_tactics_bar.size = Vector2(620, 22)
+	_tactics_bar.position = Vector2(6, 224)
+	_tactics_bar.size = Vector2(628, 22)
 	_tactics_bar.add_theme_stylebox_override("panel", ThemeBuilder.make_metal_panel(Color("1e2122d8")))
 	var th := HBoxContainer.new()
-	th.add_theme_constant_override("separation", 6)
+	th.add_theme_constant_override("separation", 4)
 	_tactics_bar.add_child(th)
 
 	_stage_badge_lbl = Label.new()
-	_stage_badge_lbl.add_theme_font_size_override("font_size", 7)
+	_stage_badge_lbl.add_theme_font_size_override("font_size", 6)
 	_stage_badge_lbl.add_theme_color_override("font_color", Palette.AMBER_LAMP)
 	th.add_child(_stage_badge_lbl)
 
 	_talk_btn = Button.new()
-	_talk_btn.add_theme_font_size_override("font_size", 7)
-	_talk_btn.text = "Rozmowa (+12 Cierpl.)"
+	_talk_btn.add_theme_font_size_override("font_size", 6)
+	_talk_btn.text = "Rozmowa"
 	_talk_btn.tooltip_text = "Zagadaj kolejkę żartem: +12 Cierpliwości dla wszystkich w szyku, ale +2.5s opóźnienia kasy."
 	_talk_btn.pressed.connect(func() -> void: controller.talk_to_neighbors())
 	th.add_child(_talk_btn)
 
 	_negotiate_btn = Button.new()
-	_negotiate_btn.add_theme_font_size_override("font_size", 7)
-	_negotiate_btn.text = "Negocjuj z kierowniczką"
+	_negotiate_btn.add_theme_font_size_override("font_size", 6)
+	_negotiate_btn.text = "Kierowniczka"
 	_negotiate_btn.tooltip_text = "Kończy Przerwę techniczną lub dokłada towar spod lady (+2..+6 Podejrzeń; Babcia zniża ryzyko!)."
 	_negotiate_btn.pressed.connect(func() -> void: controller.negotiate_manager())
 	th.add_child(_negotiate_btn)
 
 	_counter_btn = Button.new()
-	_counter_btn.add_theme_font_size_override("font_size", 7)
-	_counter_btn.text = "Kontra na przepychankę"
+	_counter_btn.add_theme_font_size_override("font_size", 6)
+	_counter_btn.text = "Kontra"
 	_counter_btn.tooltip_text = "Odpycha Cwaniaka na 7s (-10 Cierpliwości wybranej jednostki, +5 Podejrzeń)."
 	_counter_btn.pressed.connect(func() -> void: controller.counter_shove())
 	th.add_child(_counter_btn)
+
+	_uncle_btn = Button.new()
+	_uncle_btn.add_theme_font_size_override("font_size", 6)
+	_uncle_btn.text = "Wujek: Waga"
+	_uncle_btn.tooltip_text = "Wujek z wąsem reguluje wagę: kończy przerwę, przyspiesza kasę (+20% przez 18s) i wydłuża otwarcie o +12s!"
+	_uncle_btn.pressed.connect(func() -> void: controller.uncle_support_action())
+	th.add_child(_uncle_btn)
+
+	_neighbor_btn = Button.new()
+	_neighbor_btn.add_theme_font_size_override("font_size", 6)
+	_neighbor_btn.text = "Sąsiad: +Stołek"
+	_neighbor_btn.tooltip_text = "Sąsiad ze stołkiem dostawia +1 Stołek i odciąża najzmęczoną osobę w kolejce (+18 Cierpliwości, +3 Podejrzeń)."
+	_neighbor_btn.pressed.connect(func() -> void: controller.neighbor_support_action())
+	th.add_child(_neighbor_btn)
 
 	root.add_child(_tactics_bar)
 
@@ -280,21 +354,62 @@ func _refresh_all() -> void:
 	resources_label.tooltip_text = "Zasoby z przygotowań:\n• Termosy (%d): +35 Cierpliwości\n• Listy społeczne (%d): umiejętność Kuzyna\n• Stołki (%d): trzymają miejsce po wycofaniu" \
 			% [GameState.thermoses, GameState.queue_lists, GameState.stools]
 
-	# Wydarzenia (przerwa techniczna / mżawka / zwroty akcji Kolejki 2.0)
+	# Panel szacunku zapasów (Etap 5.1) — liczone na żywo z rzeczywistego tempa obsługi!
+	var selling := (controller.queue_stage == DayPhaseController.QueueStage.SELLING and not controller.finished)
+	if _stock_info_bar != null:
+		_stock_info_bar.visible = selling
+		if selling:
+			var est := controller.get_stock_estimate()
+			var dep_s := ceili(float(est["est_depletion_sec"]))
+			var dep_m := dep_s / 60
+			var dep_r := dep_s % 60
+			_stock_info_lbl.text = "ZAPAS: %d/%d · Wydano: %d · Szac. klientów: ~%d · Szac. wyczerpanie: ~%02d:%02d · Zamknięcie: %02d:%02d" % [
+				int(est["current"]), int(est["max"]), int(est["issued"]),
+				int(est["est_clients_left"]), dep_m, dep_r, mins, rem
+			]
+
+	# Baner aktywnej osłony Babci „A ja tu stałam!” (Etap 4)
+	if _shield_banner != null:
+		var sh := controller.get_active_grandma_shield()
+		_shield_banner.visible = bool(sh["active"]) and not controller.finished
+		if _shield_banner.visible:
+			var behind_txt := String(sh["behind_name"])
+			if behind_txt != "":
+				_shield_banner_lbl.text = "BABCIA: „A JA TU STAŁAM!” — OSŁONA %ds (chroni #%d oraz %s)" % [
+					ceili(float(sh["time_left"])), int(sh["grandma_slot"]), behind_txt
+				]
+			else:
+				_shield_banner_lbl.text = "BABCIA: „A JA TU STAŁAM!” — OSŁONA %ds (chroni Babcię #%d i slot za nią)" % [
+					ceili(float(sh["time_left"])), int(sh["grandma_slot"])
+				]
+
+	# Aktywne wydarzenie z możliwością reakcji gracza (Etap 5.2)
 	var ev_text := controller.day_events.get_status_text()
-	event_banner.visible = ev_text != "" and not controller.finished and controller.queue_stage == DayPhaseController.QueueStage.SELLING
+	var has_react := selling and controller.day_events.reaction_available and not controller.day_events.active_event_data.is_empty()
+	if _event_react_panel != null:
+		_event_react_panel.visible = has_react
+		if has_react:
+			var evd := controller.day_events.active_event_data
+			_event_react_lbl.text = "! %s" % String(evd.get("title", ""))
+			_event_react_lbl.tooltip_text = String(evd.get("desc", ""))
+			_event_react_btn.text = String(evd.get("reaction_label", "Reaguj!"))
+	event_banner.visible = ev_text != "" and not has_react and selling
 	if event_banner.visible:
 		event_banner_label.text = ev_text
 
 	if _tactics_bar != null and _tactics_bar.visible:
 		var dinfo: Dictionary = DayPhaseController.DIFFICULTY_INFO[controller.difficulty_tier]
-		_stage_badge_lbl.text = "ETAP C · %s:" % String(dinfo["name"]).to_upper()
+		_stage_badge_lbl.text = "%s:" % String(dinfo["name"]).to_upper().replace("DOSTAWA ", "")
 		_talk_btn.disabled = controller.talk_cooldown > 0.0
-		_talk_btn.text = "Rozmowa (%ds)" % ceili(controller.talk_cooldown) if controller.talk_cooldown > 0.0 else "Rozmowa (+12 Cierpl.)"
+		_talk_btn.text = "Rozm.(%ds)" % ceili(controller.talk_cooldown) if controller.talk_cooldown > 0.0 else "Rozmowa (+12)"
 		_negotiate_btn.disabled = controller.negotiate_cooldown > 0.0
-		_negotiate_btn.text = "Negocjacje (%ds)" % ceili(controller.negotiate_cooldown) if controller.negotiate_cooldown > 0.0 else ("Skróć przerwę!" if controller.day_events.is_serving_paused() else "Negocjuj z kierowniczką")
+		_negotiate_btn.text = "Neg.(%ds)" % ceili(controller.negotiate_cooldown) if controller.negotiate_cooldown > 0.0 else ("Skróć przerwę!" if controller.day_events.is_serving_paused() else "Kierowniczka")
 		_counter_btn.disabled = controller.counter_shove_cooldown > 0.0
-		_counter_btn.text = "Kontra (%ds)" % ceili(controller.counter_shove_cooldown) if controller.counter_shove_cooldown > 0.0 else "Kontra na przepychankę"
+		_counter_btn.text = "Kontr.(%ds)" % ceili(controller.counter_shove_cooldown) if controller.counter_shove_cooldown > 0.0 else "Kontra"
+		_uncle_btn.disabled = controller.uncle_cooldown > 0.0
+		_uncle_btn.text = "Wujek(%ds)" % ceili(controller.uncle_cooldown) if controller.uncle_cooldown > 0.0 else "Wujek: Waga"
+		_neighbor_btn.disabled = controller.neighbor_cooldown > 0.0
+		_neighbor_btn.text = "Sąs.(%ds)" % ceili(controller.neighbor_cooldown) if controller.neighbor_cooldown > 0.0 else "Sąsiad: +Stołek"
 
 	for card in cards:
 		card.refresh()

@@ -14,7 +14,7 @@ const SCENE_EVENING := "res://scenes/EveningSummary.tscn"
 const SCENE_CHAPTER_SUMMARY := "res://scenes/ChapterSummary.tscn"
 const SCENE_RESULTS := "res://scenes/ResultsScreen.tscn"
 
-## Katalog 7 nowych dedykowanych scen minigier v0.7 (wspólna baza MinigameBase!)
+## Katalog 11 dedykowanych scen minigier v0.8 (wspólna baza MinigameBase!)
 const MINIGAME_SCENES := {
 	&"pipe_repair":          "res://scenes/minigames/PipeRepairMinigame.tscn",
 	&"heating_control":      "res://scenes/minigames/HeatingMinigame.tscn",
@@ -24,6 +24,9 @@ const MINIGAME_SCENES := {
 	&"meeting_seating":      "res://scenes/minigames/MeetingSeatingMinigame.tscn",
 	&"pewex_budget":         "res://scenes/minigames/PewexBudgetMinigame.tscn",
 	&"inspection_audit":     "res://scenes/minigames/InspectionAuditMinigame.tscn",
+	&"post_office":          "res://scenes/minigames/PostOfficeMinigame.tscn",
+	&"coal_transport":       "res://scenes/minigames/CoalTransportMinigame.tscn",
+	&"ration_cards":         "res://scenes/minigames/RationCardsMinigame.tscn",
 }
 
 var ui_theme: Theme

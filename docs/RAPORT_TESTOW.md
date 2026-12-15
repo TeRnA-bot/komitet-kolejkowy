@@ -1,47 +1,52 @@
-# Raport testów i weryfikacji wizualnej — Komitet Kolejkowy v0.7
+# Raport testów i weryfikacji wizualnej — Komitet Kolejkowy v0.8
 
 - **Silnik:** Godot Engine `v4.8.stable.official.6b1d9928d` (Windows 64-bit)
 - **Import zasobów (`--headless --import`):** `EXIT=0`, czysty `stderr`
-- **Testy automatyczne (`res://tests/SmokeTest.tscn`):** **`90 PASS, 0 FAIL`**, `EXIT=0`, całkowicie pusty `stderr`
+- **Testy automatyczne (`res://tests/SmokeTest.tscn`):** **`104 PASS, 0 FAIL`**, `EXIT=0`, całkowicie pusty `stderr`
 
 ## Podsumowanie bloków testowych (`tests/smoke_test.gd`)
 
-1. **Sceny i assety v0.7 (40 PASS):** wszystkie 38 scen `.tscn` (w tym `VehicleScaleTest.tscn`, 8 nowych scen w `scenes/minigames/` i 9 scen budynków), 8 ostrych assetów detali LOD v0.7 oraz 32 kierunkowe sprite'y 3/4 16 modeli pojazdów 1984 (z nowym przegubowym Ikarusem 280).
-2. **Audio, Radio Unitra i HumorSystem 1984 (11 PASS):** 7 magistral audio, przestrzenne Radio Unitra, 44 żarty epoki w 10 kategoriach bez powtarzania pod rząd oraz plakaty PRL.
-3. **3 poziomy LOD i ostrość (3 PASS):** `25` lokacji, `9` budynków, zero zakazanych skrótów, 3 czyste poziomy zoomu `0.3125× ↔ 0.5× ↔ 1.0×` synchronicznie przełączające `EstateDetailLayer.lod_tier` (0/1/2).
-4. **Twardy audyt nawigacji pieszych (2 PASS):**
-   - `AmbientNPCSystem.verify_pedestrian_network(road_mask_2048x1138.png)`:
-   - **`checked = 1126, blocked_hits = 0, jaywalk_hits = 0, UNREACHABLE = []`** (100,0% sieci chodników omija wszystkie 14 poligonów budynków i jezdnie poza 3 zebrami!).
-5. **Twardy audyt skali pojazdów i asfaltu (3 PASS):**
-   - `TrafficSystem.verify_scale_hierarchy()`: **Jelcz PR110 = `3,24×` Malucha (`136 px` vs `42 px`)**, **przegubowy Ikarus 280 = `4,00×` Malucha (`168 px`)**, spójna rosnąca hierarchia wszystkich 10 klas pojazdów; `VehicleScaleTest.tscn` renderuje wszystkie 12 porównań z 27-px człowiekiem.
-   - `TrafficSystem.verify_asphalt_paths()`: **`checked = 3648, off = 0`** (100,0% punktów na asfalcie!).
-6. **Rzeczywiste wykonanie wszystkich 8 nowych minigier (8 PASS):**
-   - `PipeRepairMinigame` (wahadło → `PERFECT` + wzrost Stanu Technicznego),
-   - `HeatingMinigame` (3 sprzężone manometry + zawory → `heating_stable`),
-   - `WigryInvestigationMinigame` (4 miejsca + 3 czerwone nitki → `wigry_found` + relacja Halinki),
-   - `CargoLogisticsMinigame` (obrót `[R]` + dopasowanie 6/6 skrzynek na pace `6×4`),
-   - `RadioTuningMinigame` (śledzenie dryfującej fali na 3 pasmach UKF → `radio_tuned`),
-   - `MeetingSeatingMinigame` (rozsadzenie 6 gości spełniające 5/5 reguł → `meeting_success`),
-   - `PewexBudgetMinigame` (3 tury zmiennych cen + Cinkciarz → zakup 3 priorytetów),
-   - `InspectionAuditMinigame` (3 pomieszczenia, 6 usterek, klasyfikacja i naprawa 3 PILNYCH → `inspection_passed`).
-7. **Kolejka 2.0 i balans (3 PASS):** 3 etapy (`PRE_DELIVERY → DELIVERY → SELLING`), 3 nowe interakcje (`talk_to_neighbors`, `negotiate_manager`, `counter_shove`), 12 niepowtarzających się wydarzeń oraz balans: **aktywny gracz wygrywa `3/4`, AFK przegrywa `0/4`**.
-8. **Kampania 7 dni, Pewex, 9 mieszkańców, 23 scenki i SaveSystem v4 (20 PASS):** pełna regresja bez błędów.
+1. **Sceny i 13 nowych assetów pixel-art v0.8 (42 PASS):** wszystkie 41 scen `.tscn` (w tym 3 nowe minigry `PostOfficeMinigame`, `CoalTransportMinigame`, `RationCardsMinigame`) oraz 13 nowych assetów (`tree_autumn_a/b`, `street_lamp`, `carpet_rack_full`, `fence_segment`, `advertising_pillar`, 6 sprite'ów `crate_*.png` i `coal_cart.png`).
+2. **Etap 1 – Warstwowa grafika mapy, LOD, piesi i pojazdy (8 PASS):**
+   - `GroundLayer` z `TEXTURE_FILTER_LINEAR`, `YSortWorld` + `EstatePropsYSort` (13 propsów otoczenia) z `TEXTURE_FILTER_NEAREST` i Y-sortem.
+   - 3 poziomy zoomu `0.3125× ↔ 0.5× ↔ 1.0×` synchronicznie przełączające `DetailLayer` i `PropsAndTrees`, zero skrótów literowych dla 25 lokacji.
+   - Audyt pieszych: **`1126/1126` próbek czystych (`blocked_hits = 0`, `jaywalk_hits = 0`)**.
+   - Audyt pojazdów: **Jelcz PR110 = `3,24×` Malucha, Ikarus 280 = `4,00×` Malucha**; asfalt **`3648/3648` (`off = 0`)**.
+3. **Etap 2 – Śledztwo 2D „Zaginiony Wigry 3” (4 PASS):**
+   - Zablokowanie zdalnego badania dalekiego garażu bez podejścia Dzieciakiem (zero teleportacji!).
+   - Fizyczne przejście Dzieciakiem po grafie chodników `AStar2D` do 4 stref, odrzucenie fałszywego tropu (`false_cap`), zebranie 6 prawdziwych dowodów, błędne + 3 poprawne nitki na tablicy (bez `EXTRA_CLUES`), zapis postępu oraz scenariusz porażki niekończący kampanii.
+4. **Etap 3 – Załadunek paki Żuka A07 (3 PASS):**
+   - Załadowanie 6 tekstur `crate_*.png` i weryfikacja lokalnego mapowania myszy `BoardSurface.local_board_pos_to_cell()`.
+   - Kładzenie, blokada nakładania, podnoszenie i przestawianie ułożonej paczki, cofanie `undo_last_action()`, pełny załadunek 6/6 czekający na świadome zatwierdzenie transportu (brak auto-zakończenia) oraz zapis wyniku w `GameState.last_cargo_result`.
+5. **Etap 4 – Babcia „A ja tu stałam!” — 6 obowiązkowych testów (6 PASS):**
+   - **Test 1/6:** Cwaniak próbujący przepchnąć Babcię → `blocked_by_grandma` (zatrzymany i odbity!).
+   - **Test 2/6:** Cwaniak próbujący przepchnąć osobę bezpośrednio za Babcią (`Kuzyn`, `slot + 1`) → `blocked_by_grandma`.
+   - **Test 3/6:** Cwaniak próbujący przepchnąć osobę 2 miejsca za Babcią (`Dzieciak`, `slot + 2`) → NIE chroniona przez Babcię (`pushed`!).
+   - **Test 4/6:** Wygaśnięcie osłony po 8 sekundach (`blocks_push() == false`, `protects_unit_behind() == false`).
+   - **Test 5/6:** Wejście w odnowienie (`ability_cooldown_left = 16.0 s`, komunikat `Odnowienie`).
+   - **Test 6/6:** Widoczność w HUD (`_shield_banner.visible == true`) oraz wpis w dzienniku kolejkowym.
+6. **Etap 5 – Kolejka 2.0 (3 PASS + 2 PASS balans):**
+   - Dynamiczny `get_stock_estimate()` (wydano, szac. klientów `~N`, szac. wyczerpanie `~MM:SS`), **17 wydarzeń** w `DayEvents.EVENT_POOL` z aktywną reakcją `react_to_active_event()`, role wsparcia Wujka (`uncle_support_action()`) i Sąsiada (`neighbor_support_action()`).
+   - Regresja balansu Kolejki 2.0: **aktywny gracz wygrywa `4/4`, AFK przegrywa `0/4`**.
+7. **Etap 6 – 3 zupełnie nowe minigry (6 PASS — każda SUKCES + PORAŻKA):**
+   - `PostOfficeMinigame`: 10/10 z lupą → `PERFECT` (+Zaufanie); błędne sortowanie → `FAIL` (-Zaufanie i relacje).
+   - `CoalTransportMinigame`: fizyczny przejazd wózkiem dolną trasą do składu → sukces (+Stan Techniczny `52 → 66`); niedowiezienie → `FAIL` (-Stan Techniczny).
+   - `RationCardsMinigame`: optymalny podział (5/5 min, 5/5 priorytetów) → `PERFECT` (+Zaufanie, `rations_fair`); niesprawiedliwy podział → `FAIL` (-Zaufanie).
+8. **Etap 7 & 8 – Zachowane minigry + SaveSystem v5 + Kampania 7 dni (30 PASS):**
+   - Weryfikacja nienaruszonych `PipeRepairMinigame`, `HeatingMinigame` i `RadioTuningMinigame`.
+   - `SaveSystem` v5 bezbłędnie zapisuje i odtwarza `minigame_history`, `investigation_progress`, `last_cargo_result` i `seen_minigame_tutorials`.
+   - Pełna 7-dniowa kampania „Zima idzie”, 23 scenki środowiskowe, 7 magistral audio i 44 żarty 1984.
 
-## Ręcznie zweryfikowane zrzuty ekranu (`docs/screenshots/`)
+## Ręcznie zweryfikowane zrzuty ekranu (`docs/screenshots/v08_*.png`)
 
-Wszystkie 15 zrzutów wyrenderowano w Godot 4.8 i obejrzano wizualnie (korygując po pierwszej inspekcji przegubowego Ikarusa 280 do spójnego pixel-artu z planszy, czyszcząc warstwę LOD 2 oraz dopasowując pozycję banerów instrukcji w minigrach tak, by niczego nie przysłaniały):
+Wszystkie 11 zrzutów wyrenderowano w Godot 4.8 (`1280×720`) i obejrzano ręcznie. Po pierwszej inspekcji dopracowano 5 detali wizualnych (przesunięcie ogrodzeń z krawędzi dachu na podwórko w `EstatePropsYSort`, podniesienie etykiety hotspotu nad czapkę Dzieciaka w `WigryInvestigationMinigame`, skrócenie tytułu na banerze reakcji w `DayHUD` aby przycisk nigdy nie był przycinany, zgrabna koperta z czystym atramentem zawsze na wierzchu w `PostOfficeMinigame` oraz przesunięcie etykiety górnej trasy w `CoalTransportMinigame`) i zweryfikowano ponownie:
 
-- `v07_01_lod_overview.png` — Widok ogólny (`0.3125×`, LOD 0): cała mapa układu A+C.
-- `v07_02_lod_normal.png` — Widok normalny (`0.5×`, LOD 1): ostre tabliczki budynków, Jelcz PR110 wyraźnie większy od Malucha.
-- `v07_03_lod_closeup.png` — Zbliżenie (`1.0×`, LOD 2): ostre klatki `KL. I / III`, czerwone skrzynki pocztowe, skrzynki z mlekiem, tablice z humorem PRL i szyld `KIOSK RUCHU`.
-- `v07_04_vehicle_scale_lineup.png` — Scena kontrolna `VehicleScaleTest.tscn`: Człowiek (`27 px`) + 9 pojazdów od Malucha (`42 px`) po Jelcza PR110 (`136 px`) i przegubowego Ikarusa 280 (`168 px`).
-- `v07_05_pedestrian_debug_zones.png` — Tryb debugowania `[F3]`: czerwone poligony `BLOCKED_ZONES`, 46 węzłów chodników i trasy mieszkańców poza budynkami.
-- `v07_06_queue_v2_delivery.png` i `v07_06b_queue_v2_selling.png` — Kolejka 2.0: Etap B (animowany przyjazd Nysy 522 i 3 decyzje otwarcia) oraz Etap C (pasek 3 nowych akcji taktycznych).
-- `v07_07_minigame_pipe_repair.png` — 6.1 Naprawa rury (oscylujący wskaźnik i zalewana piwnica).
-- `v07_08_minigame_heating.png` — 6.3 Regulacja ogrzewania (3 manometry kotłowni i 4 zawory).
-- `v07_09_minigame_wigry_board.png` — 6.4 Zaginiony Wigry 3 (tablica dowodowa z czerwonymi nitkami).
-- `v07_10_minigame_cargo_logistics.png` — 6.5 Dostawa towaru (układanka skrzynek na pace Żuka `6×4`).
-- `v07_11_minigame_radio_unitra.png` — 6.6 Radio Unitra (skala UKF, fala nośna i zielone magiczne oko).
-- `v07_12_minigame_meeting.png` — 6.7 Zebranie mieszkańców przy stole Komitetu (6 miejsc, 5 reguł).
-- `v07_13_minigame_pewex.png` — 6.8 Zakupy budżetowe w Pewexie (3 tury cen + Cinkciarz Waldek).
-- `v07_14_minigame_inspection.png` — 6.9 Kontrola administracji (3 pomieszczenia, wykrywanie i klasyfikacja usterek).
+- `v08_01a_lod_overview.png` / `v08_01b_lod_normal.png` / `v08_01c_lod_closeup.png` — 3 poziomy LOD z warstwową filtracją i Y-sortowanymi obiektami otoczenia.
+- `v08_02_wigry_exploration_2d.png` — Śledztwo 2D podczas fizycznej eksploracji osiedla Dzieciakiem.
+- `v08_03_wigry_evidence_board.png` — Tablica dowodowa z czerwonymi nitkami łączącymi zebrane tropy.
+- `v08_04_cargo_zuk_sprites.png` — Załadunek paki Żuka A07 z 6 szczegółowymi sprite'ami ładunków i zielonym podglądem.
+- `v08_05_grandma_shield_active.png` — Babcia z dymkiem „A JA TU STAŁAM!”, podwójną tarczą (Babcia + Kuzyn) i banerem w HUD.
+- `v08_06_queue_v2_stock_panel.png` — Rozbudowana Kolejka 2.0: panel szacunku zapasów, baner zdarzenia z przyciskiem reakcji i 5 ról Komitetu.
+- `v08_07_minigame_post_office.png` — 6.1 Poczta – sortowanie przesyłek (przeciągana koperta polecona nad przegródkami).
+- `v08_08_minigame_coal_transport.png` — 6.2 Transport węgla do piwnicy (widok z góry, wózek z paskiem stabilności, 2 trasy).
+- `v08_09_minigame_ration_cards.png` — 6.3 Kartki żywnościowe – podział przydziałów dla 5 rodzin.

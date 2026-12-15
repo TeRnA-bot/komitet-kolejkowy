@@ -123,22 +123,30 @@ func complete_minigame(
 	effects["resources_spent"] = resources_spent
 	effects["skills_used"] = skills_used
 
+	var members_str: Array[String] = []
+	for m in assigned_members:
+		members_str.append(String(m))
+
 	final_result = {
-		"minigame_id": minigame_id,
+		"minigame_id": String(minigame_id),
 		"title": minigame_title,
-		"tier": tier,
+		"tier": int(tier),
 		"tier_label": tier_label(tier),
 		"success": is_victory,
 		"score": score,
 		"elapsed_time": snappedf(elapsed_time, 0.1),
 		"resources_spent": resources_spent,
+		"assigned_members": members_str,
 		"skills_used": skills_used,
+		"goals_achieved": [tier_label(tier)],
 		"summary": summary_text,
 		"effects": effects,
 	}
 
 	if GameState.active_mission != null:
 		GameState.complete_active_mission(is_victory, summary_text, effects)
+		if GameState.has_method("record_minigame_result"):
+			GameState.record_minigame_result(final_result)
 	else:
 		# Tryb wolnej minigry wywołanej bezpośrednio z lokacji na mapie!
 		GameState.apply_standalone_minigame_result(final_result)

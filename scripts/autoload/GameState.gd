@@ -49,6 +49,8 @@ var active_mission: MissionData:
 		return missions.active_mission
 var seen_minigame_tutorials: Dictionary = {}
 var minigame_history: Array[Dictionary] = []
+var investigation_progress: Dictionary = {}
+var last_cargo_result: Dictionary = {}
 
 var members: Array[MemberData] = []
 var upgrades: Array[UpgradeData] = []
@@ -162,6 +164,9 @@ func start_new_campaign() -> void:
 	last_result = {}
 	evening_report = {}
 	last_xp_gains.clear()
+	minigame_history.clear()
+	investigation_progress.clear()
+	last_cargo_result.clear()
 	level = load(DEFAULT_LEVEL) as LevelData
 
 	_prepare_current_day()
@@ -939,6 +944,12 @@ func serialize_campaign() -> Dictionary:
 	var visited: Array[String] = []
 	for v in visited_side_actions:
 		visited.append(String(v))
+	var seen_tut: Dictionary = {}
+	for k in seen_minigame_tutorials:
+		seen_tut[String(k)] = bool(seen_minigame_tutorials[k])
+	var hist_clean: Array = []
+	for entry in minigame_history:
+		hist_clean.append(_json_safe_dict(entry))
 	return {
 		"campaign_mode": campaign_mode,
 		"current_phase": String(current_phase),
@@ -959,6 +970,10 @@ func serialize_campaign() -> Dictionary:
 		"morning_notes": morning_notes.duplicate(),
 		"last_xp_gains": last_xp_gains.duplicate(),
 		"evening_report": evening_report.duplicate(true),
+		"minigame_history": hist_clean,
+		"seen_minigame_tutorials": seen_tut,
+		"investigation_progress": _json_safe_dict(investigation_progress),
+		"last_cargo_result": _json_safe_dict(last_cargo_result),
 		"campaign": campaign.to_dict(),
 		"resources": resources.to_dict(),
 		"relationships": relationships.to_dict(),
@@ -1011,6 +1026,17 @@ func deserialize_campaign(d: Dictionary) -> bool:
 	for x in d.get("last_xp_gains", []):
 		last_xp_gains.append(String(x))
 	evening_report = d.get("evening_report", {}).duplicate(true) if d.get("evening_report") is Dictionary else {}
+	minigame_history.clear()
+	for entry in d.get("minigame_history", []):
+		if entry is Dictionary:
+			minigame_history.append((entry as Dictionary).duplicate(true))
+	seen_minigame_tutorials.clear()
+	var saved_tut = d.get("seen_minigame_tutorials", {})
+	if saved_tut is Dictionary:
+		for k in saved_tut:
+			seen_minigame_tutorials[StringName(String(k))] = bool(saved_tut[k])
+	investigation_progress = d.get("investigation_progress", {}).duplicate(true) if d.get("investigation_progress") is Dictionary else {}
+	last_cargo_result = d.get("last_cargo_result", {}).duplicate(true) if d.get("last_cargo_result") is Dictionary else {}
 	level = load(DEFAULT_LEVEL) as LevelData
 
 	var ph := StringName(String(d.get("current_phase", "morning")))
@@ -1174,6 +1200,47 @@ func pick_contextual_joke(category: StringName, _speaker: StringName = &"") -> S
 	return humor.pick_joke(category, campaign.story_flags)
 
 
+func record_minigame_result(res: Dictionary) -> void:
+	var clean := _json_safe_dict(res)
+	clean["day"] = campaign.day_number if campaign_mode else 1
+	minigame_history.append(clean)
+	state_changed.emit()
+
+
+func get_investigation_progress() -> Dictionary:
+	return investigation_progress.duplicate(true)
+
+
+func save_investigation_progress(data: Dictionary) -> void:
+	investigation_progress = _json_safe_dict(data)
+	state_changed.emit()
+
+
+func save_cargo_result(data: Dictionary) -> void:
+	last_cargo_result = _json_safe_dict(data)
+	state_changed.emit()
+
+
+func _json_safe_value(val: Variant) -> Variant:
+	if val is StringName:
+		return String(val)
+	if val is Dictionary:
+		return _json_safe_dict(val)
+	if val is Array:
+		var out: Array = []
+		for item in val:
+			out.append(_json_safe_value(item))
+		return out
+	return val
+
+
+func _json_safe_dict(d: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for k in d:
+		out[String(k)] = _json_safe_value(d[k])
+	return out
+
+
 func apply_standalone_minigame_result(res: Dictionary) -> void:
 	var eff: Dictionary = res.get("effects", {})
 	var trust_d := int(eff.get("trust_delta", 0))
@@ -1199,7 +1266,7 @@ func apply_standalone_minigame_result(res: Dictionary) -> void:
 	if eff.has("npc_affinity") and eff["npc_affinity"] is Dictionary:
 		for rid in eff["npc_affinity"]:
 			relationships.change_npc_affinity(StringName(rid), int(eff["npc_affinity"][rid]), String(res.get("title", "Minigra")))
-	minigame_history.append(res)
+	record_minigame_result(res)
 	resources_changed.emit()
 	state_changed.emit()
 

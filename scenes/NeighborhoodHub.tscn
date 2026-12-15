@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=25 format=3]
 
 [ext_resource type="Script" path="res://scripts/controllers/NeighborhoodController.gd" id="1_ctrl"]
 [ext_resource type="Texture2D" path="res://assets/backgrounds/ground/estate_clean_base.png" id="2_map"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/world/AmbientVignetteSystem.gd" id="11_vignettes"]
 [ext_resource type="Script" path="res://scripts/world/DebugPathsOverlay.gd" id="12_debug"]
 [ext_resource type="Script" path="res://scripts/world/EstateDetailLayer.gd" id="22_detail"]
+[ext_resource type="Script" path="res://scripts/world/EstatePropsYSort.gd" id="23_props"]
 [ext_resource type="Script" path="res://scripts/world/LocationAnimationController.gd" id="5_locanim"]
 [ext_resource type="Script" path="res://scripts/world/WeatherOverlay.gd" id="6_weather"]
 [ext_resource type="PackedScene" path="res://scenes/ui/TopStatusBar.tscn" id="7_top"]
@@ -44,7 +45,7 @@ limit_bottom = 1280
 position_smoothing_enabled = false
 
 [node name="GroundLayer" type="TextureRect" parent="MapWorld"]
-texture_filter = 1
+texture_filter = 2
 offset_right = 2048.0
 offset_bottom = 1138.0
 mouse_filter = 2
@@ -90,6 +91,12 @@ position = Vector2(276, 892)
 [node name="YSortWorld" type="Node2D" parent="MapWorld"]
 z_index = 8
 y_sort_enabled = true
+texture_filter = 1
+
+[node name="PropsAndTrees" type="Node2D" parent="MapWorld/YSortWorld"]
+y_sort_enabled = true
+texture_filter = 1
+script = ExtResource("23_props")
 
 [node name="AmbientNPCs" type="Node2D" parent="MapWorld/YSortWorld"]
 y_sort_enabled = true

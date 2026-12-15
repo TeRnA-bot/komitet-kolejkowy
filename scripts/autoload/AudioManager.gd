@@ -353,6 +353,10 @@ func play_stamp() -> void:
 	play_sfx(&"stamp", &"UI")
 
 
+func play_error() -> void:
+	play_sfx(&"click", &"UI")
+
+
 func play_bus_stop() -> void:
 	play_world_sfx(&"veh_bus_stop", Vector2(812, 868), &"Vehicles", -4.0)
 

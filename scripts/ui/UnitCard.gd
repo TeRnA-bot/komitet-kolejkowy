@@ -25,12 +25,14 @@ var hotkey := 1
 var _panel_normal: StyleBoxFlat
 var _panel_selected: StyleBoxFlat
 var _panel_target: StyleBoxFlat
+var _panel_shielded: StyleBoxFlat
 
 
 func _ready() -> void:
 	_panel_normal = ThemeBuilder.make_panel(Palette.UI_PANEL, Palette.UI_BORDER_LIGHT)
 	_panel_selected = ThemeBuilder.make_panel(Palette.UI_PANEL_LIGHT, Palette.CREAM)
 	_panel_target = ThemeBuilder.make_panel(Color("3c341d"), Palette.NEON_YELLOW)
+	_panel_shielded = ThemeBuilder.make_panel(Color("283b28"), Palette.AMBER_LAMP)
 
 	primary_btn.pressed.connect(_on_primary_pressed)
 	swap_btn.pressed.connect(_on_swap_pressed)
@@ -60,9 +62,22 @@ func refresh() -> void:
 	var targeting := controller.target_mode != DayPhaseController.TargetMode.NONE
 	var valid_target := targeting and controller.is_valid_target(unit)
 
+	# Sprawdzenie czy jednostka stoi pod aktywną osłoną Babci (sama Babcia lub slot bezpośrednio za nią!)
+	var shielded_left := 0.0
+	if unit.blocks_push():
+		shielded_left = unit.ability_active_left
+	elif unit.state == Unit.State.QUEUED:
+		var my_i := controller.queue.index_of(unit)
+		if my_i > 0:
+			var ahead := controller.queue.get_at(my_i - 1) as Unit
+			if ahead != null and ahead.protects_unit_behind():
+				shielded_left = ahead.ability_active_left
+
 	# Styl ramki
 	if valid_target:
 		add_theme_stylebox_override("panel", _panel_target)
+	elif shielded_left > 0.0:
+		add_theme_stylebox_override("panel", _panel_shielded)
 	elif controller.selected_unit == unit:
 		add_theme_stylebox_override("panel", _panel_selected)
 	else:
@@ -101,8 +116,14 @@ func refresh() -> void:
 	else:
 		risk_label.add_theme_color_override("font_color", Palette.CONCRETE_LIGHT)
 
-	# Wiersz pomocniczy (aktywny efekt / zadyszka / rola)
-	if unit.ability_active_left > 0.0:
+	# Wiersz pomocniczy (aktywna osłona / chroniony przez Babcię / zadyszka / rola)
+	if unit.blocks_push() and unit.ability_active_left > 0.0:
+		info_label.text = "OSŁONA: %ds (2 sloty!)" % ceili(unit.ability_active_left)
+		info_label.add_theme_color_override("font_color", Palette.AMBER_LAMP)
+	elif shielded_left > 0.0:
+		info_label.text = "✓ CHRONIONY (%ds)" % ceili(shielded_left)
+		info_label.add_theme_color_override("font_color", Color("7fe685"))
+	elif unit.ability_active_left > 0.0:
 		info_label.text = "AKTYWNA: %ds!" % ceili(unit.ability_active_left)
 		info_label.add_theme_color_override("font_color", Palette.NEON_GREEN)
 	elif unit.on_errand:
@@ -182,10 +203,12 @@ func refresh() -> void:
 				% [int(DayPhaseController.THERMOS_HEAL), GameState.thermoses]
 
 	var ab_reason := unit.get_ability_block_reason(controller)
-	if unit.ability_active_left > 0.0:
+	if unit.blocks_push() and unit.ability_active_left > 0.0:
+		ability_btn.text = "OSŁONA %ds" % ceili(unit.ability_active_left)
+	elif unit.ability_active_left > 0.0:
 		ability_btn.text = "%ds!" % ceili(unit.ability_active_left)
 	elif unit.ability_cooldown_left > 0.0:
-		ability_btn.text = "%s (%ds)" % [_short_ability_name(), ceili(unit.ability_cooldown_left)]
+		ability_btn.text = "Odnow. %ds" % ceili(unit.ability_cooldown_left)
 	else:
 		ability_btn.text = _short_ability_name()
 	ability_btn.disabled = not active or ab_reason != ""

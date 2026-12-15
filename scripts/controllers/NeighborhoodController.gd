@@ -238,6 +238,7 @@ const LOCATIONS := [
 @onready var world_modulate: CanvasModulate = $WorldModulate
 @onready var map_camera: Camera2D = $MapWorld/MapCamera
 @onready var detail_layer: EstateDetailLayer = $MapWorld/DetailLayer
+@onready var props_ysort: EstatePropsYSort = $MapWorld/YSortWorld/PropsAndTrees
 @onready var buildings_layer: Node2D = $MapWorld/BuildingsLayer
 @onready var ambient_npcs: AmbientNPCSystem = $MapWorld/YSortWorld/AmbientNPCs
 @onready var traffic: TrafficSystem = $MapWorld/YSortWorld/Traffic
@@ -490,6 +491,8 @@ func _apply_zoom_tier(tier: int, play_sfx: bool) -> void:
 	map_camera.zoom = Vector2(z, z)
 	if detail_layer != null:
 		detail_layer.set_lod_tier(zoom_tier)
+	if props_ysort != null:
+		props_ysort.set_lod_tier(zoom_tier)
 	for bld in _buildings:
 		bld.set_lod_tier(zoom_tier)
 	if zoom_tier == 0:
@@ -1010,11 +1013,19 @@ func _append_location_minigames(lid: StringName) -> void:
 	match lid:
 		&"cellar_hq":
 			offers.append({"id": &"pipe_repair", "label": "MINIGRA: Naprawa rury w piwnicy (refleks / oscylujący wskaźnik)"})
+			offers.append({"id": &"coal_transport", "label": "MINIGRA: Transport węgla do piwnicy (wózek WASD, 2 trasy)"})
 			offers.append({"id": &"meeting_seating", "label": "MINIGRA: Zebranie mieszkańców przy stole (łamigłówka relacji)"})
 		&"boiler_house":
 			offers.append({"id": &"heating_control", "label": "MINIGRA: Regulacja ogrzewania (3 manometry w kotłowni)"})
+			offers.append({"id": &"coal_transport", "label": "MINIGRA: Transport węgla do piwnicy (zapas opału na zimę)"})
 		&"grocery_shop":
-			offers.append({"id": &"cargo_logistics", "label": "MINIGRA: Dostawa towaru (układanka skrzynek na pace Żuka 6×4)"})
+			offers.append({"id": &"cargo_logistics", "label": "MINIGRA: Załadunek paki Żuka A07 (układanka 6×4 ze sprite'ami)"})
+			offers.append({"id": &"ration_cards", "label": "MINIGRA: Kartki żywnościowe – podział przydziałów (5 rodzin)"})
+		&"housing_admin":
+			offers.append({"id": &"ration_cards", "label": "MINIGRA: Kartki żywnościowe – komisja przydziałów (M-I, C-II, T-I)"})
+			offers.append({"id": &"inspection_audit", "label": "MINIGRA: Przegląd budynku przed kontrolą administracji"})
+		&"post_office":
+			offers.append({"id": &"post_office", "label": "MINIGRA: Poczta – sortowanie przesyłek (drag & drop + lupa)"})
 		&"pewex":
 			offers.append({"id": &"pewex_budget", "label": "MINIGRA: Zakupy zlecenia w Pewexie (3 tury zmiennych cen)"})
 		&"kiosk", &"block_flats":
@@ -1022,13 +1033,13 @@ func _append_location_minigames(lid: StringName) -> void:
 			if lid == &"block_flats":
 				offers.append({"id": &"inspection_audit", "label": "MINIGRA: Przegląd pomieszczeń przed kontrolą administracji"})
 		&"courtyard", &"garages":
-			offers.append({"id": &"wigry_investigation", "label": "MINIGRA: Śledztwo i tablica dowodowa — Zaginiony Wigry 3"})
+			offers.append({"id": &"wigry_investigation", "label": "MINIGRA: Śledztwo 2D (eksploracja Dzieciakiem) — Zaginiony Wigry 3"})
 	if offers.is_empty():
 		return
 	var hdr := Label.new()
 	hdr.add_theme_font_size_override("font_size", 8)
 	hdr.add_theme_color_override("font_color", Color("86d98a"))
-	hdr.text = "INTERAKTYWNE MINIGRY W TEJ LOKACJI (v0.7):"
+	hdr.text = "INTERAKTYWNE MINIGRY W TEJ LOKACJI (v0.8):"
 	loc_actions_box.add_child(hdr)
 	for of in offers:
 		var btn := Button.new()

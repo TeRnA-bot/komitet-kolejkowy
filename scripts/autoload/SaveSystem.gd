@@ -3,7 +3,7 @@ extends Node
 ## Obsługuje 3 sloty ręczne + automatyczny zapis po zakończeniu dnia, wersjonowanie
 ## formatu, walidację spójności oraz bezpieczną obsługę brakujących/uszkodzonych plików.
 
-const SAVE_VERSION := 4
+const SAVE_VERSION := 5
 const MIN_COMPAT_VERSION := 2
 const SAVE_DIR := "user://saves"
 const AUTOSAVE_SLOT := "autosave"

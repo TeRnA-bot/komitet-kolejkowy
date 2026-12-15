@@ -1,42 +1,37 @@
-# Komitet Kolejkowy — v0.7 „Głębia Rozgrywki” (Polska 1984)
+# Komitet Kolejkowy — v0.8 „Interakcje i Prawdziwe Wyzwania” (Polska 1984)
 
-Humorystyczna, nostalgiczna strategia osiedlowa 2D pixel-art w **Godot Engine 4.8** (GDScript, rozdzielczość bazowa `640 × 360` z `TEXTURE_FILTER_NEAREST` i pełnym pixel-snappingiem `snap_2d_transforms_to_pixel` + `snap_2d_vertices_to_pixel`), osadzona na polskim osiedlu z wielkiej płyty w **1984 roku**.
+Humorystyczna, nostalgiczna strategia osiedlowa 2D pixel-art z elementami przygodówki i zróżnicowanych minigier w **Godot Engine 4.8** (GDScript, rozdzielczość bazowa `640 × 360` z `canvas_items`, pixel-snappingiem i warstwową grafiką), osadzona na polskim osiedlu z wielkiej płyty w **1984 roku**.
 
-## Co nowego w wersji v0.7 – Głębia Rozgrywki
+## Co nowego w wersji v0.8 – Interakcje i Prawdziwe Wyzwania
 
-1. **Ostrość obrazu i 3 poziomy szczegółowości LOD (`EstateDetailLayer.gd`):**
-   - Wyostrzono pixel-artowo bazę mapy układu A+C (`2048 × 1138`), włączono pełny pixel-snapping kamery oraz przestawiono 3 poziomy kamery na czyste wartości: **Widok ogólny (`0.3125×`, LOD 0)** ↔ **Widok normalny (`0.5×`, LOD 1)** ↔ **Zbliżenie (`1.0×`, LOD 2)**.
-   - Niezależna warstwa ostrych detali `EstateDetailLayer` + `InteractiveBuilding` ujawnia przy przybliżeniu ostre szyldy, tabliczki adresowe, ławki, kosze, słupek linii `127`, klatki `KL. I / II / III`, czerwone skrzynki pocztowe, skrzynki z mlekiem oraz osiedlowe tablice ogłoszeń z humorem PRL.
+1. **Warstwowa grafika mapy i 3 poziomy szczegółowości LOD (`EstatePropsYSort.gd`, `NeighborhoodHub.tscn`):**
+   - Rozdzielono filtrację: ilustracyjne tło mapy `GroundLayer` korzysta z `TEXTURE_FILTER_LINEAR`, a wszystkie sprite'y pixel-art, detale i 13 Y-sortowanych obiektów otoczenia (`EstatePropsYSort`: jesienne drzewa, latarnie PRL, trzepak z dywanem, słup ogłoszeniowy, ogrodzenia) korzystają z `TEXTURE_FILTER_NEAREST` w 3 poziomach LOD (`0.3125×` Ogólny ↔ `0.5×` Normalny ↔ `1.0×` Zbliżenie 1:1).
 
-2. **Przebudowana nawigacja pieszych i twardy zakaz przechodzenia przez budynki (`AmbientNPCSystem.gd`):**
-   - Zdefiniowano **14 rzeczywistych poligonów stref niedostępnych (`BLOCKED_ZONES`)** pokrywających bloki, pawilony i garaże oraz przebudowano sieć chodników do **46 węzłów `AStar2D` z 3 oznaczonymi przejściami zebra**.
-   - Twardy audyt `verify_pedestrian_network()` na masce `road_mask_2048x1138.png`: **`1126 / 1126` próbek czystych (`blocked_hits = 0`, `jaywalk_hits = 0`, `UNREACHABLE = []`)**.
-   - Bezpieczne omijanie innych mieszkańców (z kontrolą `is_point_walkable()`), indywidualne stany aktywności (`walking`, `bench_sit`, `shopping`, `waiting_bus`, `chatting`, `resting`) oraz rozszerzony tryb debugowania `[F3]` z czerwonymi poligonami kolizji.
+2. **Śledztwo „Zaginiony Wigry 3” jako przygodówka 2D (`WigryInvestigationMinigame.gd`):**
+   - Zamiast przycisków lokacji wprowadzono rzeczywiste sterowanie Dzieciakiem z trzepaka (**WASD / Strzałki** lub **kliknięcie po sieci chodników `AStar2D`** — zero teleportacji!).
+   - 4 lokacje (Podwórko i trzepak, Kiosk Ruchu, Piwnica Bloku nr 14, Garaże osiedlowe), 10 interaktywnych obiektów i świadków do zbadania klawiszem `[E]` (w tym 4 fałszywe tropy do odrzucenia), Notatnik Dzieciaka `[TAB]` oraz końcowa Tablica dowodowa z czerwonymi nitkami oparta wyłącznie o ręcznie zebrane dowody (usunięto `EXTRA_CLUES`, porażka nie przerywa kampanii).
 
-3. **Wspólna skala świata pojazdów 1984 + scena kontrolna `VehicleScaleTest.tscn`:**
-   - Ujednolicono wymiary wszystkich 16 modeli pojazdów względem człowieka (`1,72 m` = `27 px`): Fiat 126p (`42 px`), Syrena 105 (`56 px`), Fiat 125p (`58 px`), Polonez (`59 px`), Żuk A07 (`64 px`), Nysa 522 (`68 px`), Star 200 (`92 px`), Jelcz 043 „Ogórek” (`126 px` = `3,00×` Malucha), Jelcz PR110 (`136 px` = `3,24×` Malucha) oraz nowy przegubowy **Ikarus 280 (`168 px` = `4,00×` Malucha)** w spójnym pixel-arcie z planszy.
-   - Audyt asfaltu `verify_asphalt_paths()`: **`3648 / 3648` próbek (100,0%, `off = 0`) na asfalcie**.
+3. **Naprawa Załadunku Żuka A07 (`CargoLogisticsMinigame.gd`):**
+   - Naprawiono obsługę myszy w dowolnej skali okna (`canvas_items`): dedykowana powierzchnia `BoardSurface` z `_gui_input` i `get_local_mouse_position()`, aktualizująca komórkę również w momencie kliknięcia i puszczenia.
+   - 6 szczegółowych sprite'ów pixel-art ładunku (`assets/sprites/cargo/crate_{ham,flour,pipes,coffee,milk,parts}.png`), przeciąganie z cieniem pod kursorem, zielony/czerwony podgląd siatki, obrót `[R]`/PPM, podnoszenie i przestawianie ułożonych paczek, pełny stos cofania (`Ctrl+Z`), brak nakładania oraz świadome zatwierdzanie wysyłki (brak auto-zakończenia).
 
-4. **Kolejka do sklepu 2.0 (`DayPhase.tscn`, `DayEvents.gd`, `DayHUD.gd`):**
-   - **3 etapy rozgrywki:** Etap A (*Przed dostawą* — ustawienie szyku i zasobów) → Etap B (*Dostawa* — animowany przyjazd Żuka/Nysy/Stara, zwrot akcji i 3 decyzje otwarcia) → Etap C (*Sprzedaż*).
-   - **3 poziomy trudności dostawy** (`Spokojna / Trudna / Kryzysowa`), **12 niepowtarzających się wydarzeń kolejkowych** oraz **3 nowe aktywne interakcje z kosztem i cooldownem** (*Rozmowa z sąsiadami*, *Negocjuj z kierowniczką*, *Kontra na przepychankę*).
+4. **Przebudowa umiejętności Babci „A ja tu stałam!” (`Grandma.gd`, `Trickster.gd`, `UnitCard.gd`, `DayHUD.gd`):**
+   - Wyraźny gest siatką po aktywacji, dymek **`„A JA TU STAŁAM!”`**, dwuwarstwowa tarcza obejmująca Babcię oraz **wyłącznie osobę stojącą bezpośrednio za nią (`slot + 1`)** na 8 s (z żywym odliczaniem w HUD, podświetleniem obu kart i 16 s odnowienia).
+   - Cwaniak próbujący przepchnąć chronioną osobę zostaje zatrzymany i odbity z animacją gwiazdek oraz komunikatem — bez bezpodstawnego wpływu na osoby oddalone o 2+ miejsca!
 
-5. **Uniwersalny system `MinigameBase` i 10 różnych, pełnoprawnych minigier:**
-   - Wspólna klasa [MinigameBase.gd](scripts/minigames/MinigameBase.gd) obsługująca 4 poziomy wyniku (`PERFECT`, `SUCCESS`, `PARTIAL`, `FAIL`), punktację, czas, trudność (regulowaną w Opcjach Menu Głównego) i pomijanie powtórzeń tutorialowych.
-   - 10 zróżnicowanych mechanik z osobnymi scenami i tematyczną oprawą PRL 1984:
-     1. **Kolejka 2.0** (`DayPhase.tscn`) — 3-etapowa taktyczna walka o szyk.
-     2. **Naprawa rury** (`scenes/minigames/PipeRepairMinigame.tscn`) — refleks i oscylujący wskaźnik w zalewanej piwnicy.
-     3. **Naprawa windy** (`scenes/RepairMission.tscn`) — logiczna sekwencja modułów z 4-stopniowym wynikiem (`elevator_limited`).
-     4. **Regulacja ogrzewania** (`scenes/minigames/HeatingMinigame.tscn`) — 3 sprzężone manometry kotłowni w czasie rzeczywistym.
-     5. **Zaginiony Wigry 3** (`scenes/minigames/WigryInvestigationMinigame.tscn`) — eksploracja 4 miejsc + tablica dowodowa z czerwonymi nitkami.
-     6. **Dostawa towaru – Logistyka** (`scenes/minigames/CargoLogisticsMinigame.tscn`) — układanka skrzynek z obrotem `[R]` na pace Żuka `6×4`.
-     7. **Radio Unitra** (`scenes/minigames/RadioTuningMinigame.tscn`) — precyzyjne strojenie analogowej skali UKF z magicznym okiem odbioru.
-     8. **Zebranie mieszkańców** (`scenes/minigames/MeetingSeatingMinigame.tscn`) — łamigłówka rozsadzenia 6 osób wokół stołu Komitetu.
-     9. **Zakupy w Pewexie** (`scenes/minigames/PewexBudgetMinigame.tscn`) — planowanie budżetu w Bonach Pekao i Dolarach przez 3 tury zmiennych cen + Cinkciarz Waldek.
-     10. **Kontrola administracji** (`scenes/minigames/InspectionAuditMinigame.tscn`) — przeszukiwanie 3 pomieszczeń bloku, klasyfikacja usterek `PILNE/DROBNE` i selektywne naprawy; plus rozbudowany **Konflikt sąsiedzki** (`ResidentConflict.tscn`) z obserwacją rozmówców i kontekstem ze `story_flags`.
+5. **Kolejka do sklepu 2.0 – zapasy, 17 wydarzeń z reakcją i role 5 członków Komitetu (`DayPhaseController.gd`, `DayEvents.gd`, `DayHUD.gd`):**
+   - Dynamiczny pasek zapasów wyliczany z rzeczywistego tempa obsługi: pozostało / max / wydano / szac. klientów `~N` / szac. wyczerpanie `~MM:SS` / zamknięcie `MM:SS`.
+   - 17 niepowtarzających się wydarzeń (z pamięcią poprzedniej dostawy), każde z wizualną zapowiedzią, opisem, przyciskiem **aktywnej reakcji gracza** i konsekwencjami (m.in. klient bez kartki, konkurencyjna kolejka, zmiana towaru, nagły brak części towaru, nieoczekiwane opóźnienie).
+   - Aktywne role wszystkich 5 członków Komitetu — dodano wsparcie **Wujka z wąsem** (`Wujek: Waga` — kończy przerwę, przyspiesza kasę +20% i +12 s czasu) oraz **Sąsiada ze stołkiem** (`Sąsiad: +Stołek` — dokłada stołek i +18 Cierpliwości).
 
-6. **Humor i satyra z epoki 1984 (`HumorSystem.gd`) + animacje gestów bez dymków:**
-   - 44 epokowe żarty i absurdy codzienności PRL w 10 kategoriach (bez współczesnych memów!), z pamięcią historii (brak powtórzeń pod rząd), żartami reaktywnymi na flagi kampanii oraz animacjami gestów mieszkańców (wzruszanie ramionami, spoglądanie na zegarek, kręcenie głową, rozkładanie rąk dozorcy).
+6. **3 zupełnie nowe minigry na `MinigameBase` (łącznie 13 zróżnicowanych minigier!):**
+   - **Poczta – Sortowanie przesyłek** (`scenes/minigames/PostOfficeMinigame.tscn`) — fizyczny drag & drop kopert do 6 przegródek, pilne polecone na czas, rozmazane adresy odczytywane lupą/spisem lokatorów `[L]` i wpływ pomyłek na relacje mieszkańców.
+   - **Transport węgla do piwnicy** (`scenes/minigames/CoalTransportMinigame.tscn`) — widok z góry korytarza piwnicznego, fizyczne sterowanie wózkiem (`WASD / Strzałki` + `[Shift]`), wybór 2 tras (krótka śliska vs dłuższa bezpieczna), przeszkody, kałuże i wskaźnik stabilności worków węgla.
+   - **Kartki żywnościowe – Podział przydziałów** (`scenes/minigames/RationCardsMinigame.tscn`) — logiczne rozdzielanie ograniczonej puli kartek (`M-I`, `C-II`, `T-I`) między 5 rodzin ze sprzecznymi potrzebami i priorytetami.
+   - Zachowano w pełni nienaruszone mechaniki: **Radio Unitra**, **Naprawa rury / Zalana piwnica**, **Regulacja ogrzewania** oraz pozostałe minigry v0.7.
+
+7. **Zapis historii i postępów w `SaveSystem` v5 (`GameState.gd`, `SaveSystem.gd`):**
+   - Pełny zapis wyników wszystkich minigier (`minigame_history`), postępu śledztwa (`investigation_progress`), ostatniego wyniku załadunku Żuka (`last_cargo_result`) i tutoriali z zachowaniem kompatybilności wstecznej zapisów v2–v4.
 
 ## Uruchamianie i testy (Godot 4.8)
 
@@ -45,11 +40,11 @@ Humorystyczna, nostalgiczna strategia osiedlowa 2D pixel-art w **Godot Engine 4.
   ```powershell
   Godot_v4.8-stable_win64.exe --headless --path . --fixed-fps 60 res://tests/SmokeTest.tscn
   ```
-  Wynik: **90 PASS, 0 FAIL**, `EXIT=0`, całkowicie pusty `stderr`.
+  Wynik: **104 PASS, 0 FAIL**, `EXIT=0`, całkowicie pusty `stderr`.
 
 ## Dokumentacja
 
-- [CHANGELOG.md](CHANGELOG.md) — historia zmian v0.1 → v0.7
-- [docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md) — pełna architektura scen, minigier i warstw świata
-- [docs/RAPORT_TESTOW.md](docs/RAPORT_TESTOW.md) — raport 90 testów i inspekcji 15 zrzutów ekranu v0.7
+- [CHANGELOG.md](CHANGELOG.md) — pełna historia zmian v0.1 → v0.8
+- [docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md) — architektura wszystkich 13 minigier, scen i warstw świata
+- [docs/RAPORT_TESTOW.md](docs/RAPORT_TESTOW.md) — raport 104 testów automatycznych i inspekcji 11 zrzutów ekranu v0.8
 - [docs/AUDIO_LICENCJE.md](docs/AUDIO_LICENCJE.md) oraz [docs/RADIO_PLAYLISTA.md](docs/RADIO_PLAYLISTA.md)

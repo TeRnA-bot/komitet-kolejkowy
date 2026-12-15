@@ -107,6 +107,8 @@ var stools_in_queue: Array[Stool] = []
 var time_left := 150.0
 var stock := 30
 var max_stock := 30
+var stock_issued := 0
+var total_clients_served := 0
 var units_served := 0
 var goods_acquired := 0
 var finished := false
@@ -117,13 +119,16 @@ var selected_unit: Unit = null
 var target_mode: TargetMode = TargetMode.NONE
 var target_source: Unit = null
 
-# Kolejka 2.0: 3 etapy, trudność, nowe akcje taktyczne z cooldownem i ciężarówka dostawcza
+# Kolejka 2.0 (v0.8): 3 etapy, trudność, aktywne role Wujka/Sąsiada i reakcje na 17 wydarzeń
 var queue_stage: QueueStage = QueueStage.PRE_DELIVERY
 var difficulty_tier: DifficultyTier = DifficultyTier.CALM
 var current_delivery_twist: Dictionary = {}
 var talk_cooldown := 0.0
 var negotiate_cooldown := 0.0
 var counter_shove_cooldown := 0.0
+var uncle_cooldown := 0.0
+var uncle_fast_cash_left := 0.0
+var neighbor_cooldown := 0.0
 var backroom_bonus_ready := false
 var _delivery_truck_sprite: Sprite2D = null
 
@@ -211,6 +216,13 @@ func _process(delta: float) -> void:
 	talk_cooldown = maxf(0.0, talk_cooldown - delta)
 	negotiate_cooldown = maxf(0.0, negotiate_cooldown - delta)
 	counter_shove_cooldown = maxf(0.0, counter_shove_cooldown - delta)
+	uncle_cooldown = maxf(0.0, uncle_cooldown - delta)
+	neighbor_cooldown = maxf(0.0, neighbor_cooldown - delta)
+	if uncle_fast_cash_left > 0.0:
+		uncle_fast_cash_left = maxf(0.0, uncle_fast_cash_left - delta)
+		serve_timer.wait_time = maxf(2.0, level.serve_interval * 0.80)
+	else:
+		serve_timer.wait_time = level.serve_interval
 
 	# Obsługa pauzy kasy podczas przerwy technicznej + wpływ pogody z kampanii
 	var on_break := day_events.is_serving_paused()
@@ -459,6 +471,165 @@ func counter_shove() -> bool:
 	return true
 
 
+## ETAP 5.3 – Rola Wujka z wąsem w kolejce: naprawa wagi i szybsza obsługa + wydłużenie otwarcia!
+func uncle_support_action() -> bool:
+	if finished or queue_stage != QueueStage.SELLING or uncle_cooldown > 0.0:
+		return false
+	uncle_cooldown = 28.0
+	uncle_fast_cash_left = 18.0
+	time_left += 12.0
+	var ended_break := day_events.end_break_early()
+	if ended_break:
+		log_event("Wujek z wąsem naprawił wagę! Koniec przerwy technicznej, kasa +20% szybciej (18 s) i +12 s czasu otwarcia!", &"good")
+	else:
+		log_event("Wujek z wąsem wyregulował wagę przy ladzie: kasa +20% szybciej przez 18 s i +12 s do zamknięcia!", &"good")
+	FloatingText.spawn(effects_node, Vector2(495, 134), "WUJEK: +12s / KASA +20%!", Palette.PATIENCE_HIGH)
+	if AudioManager != null:
+		AudioManager.play_click()
+	return true
+
+
+## ETAP 5.3 – Rola Sąsiada ze stołkiem w kolejce: dorzuca zapasowy stołek i wzmacnia najzmęczoną osobę!
+func neighbor_support_action() -> bool:
+	if finished or queue_stage != QueueStage.SELLING or neighbor_cooldown > 0.0:
+		return false
+	neighbor_cooldown = 26.0
+	GameState.stools += 1
+	GameState.resources_changed.emit()
+	GameState.add_suspicion(3.0, "Sąsiad dostawia zapasowy stołek w szyku")
+	var tired: Unit = null
+	for u in get_queued_units():
+		if tired == null or u.patience < tired.patience:
+			tired = u
+	if tired != null:
+		tired.heal_patience(18.0)
+		FloatingText.spawn(effects_node, tired.position + Vector2(0, -24), "SĄSIAD: +1 STOŁEK / +18!", Palette.AMBER_LAMP)
+		log_event("Sąsiad dostawił zapasowy stołek (+1 Stołek) i odciążył %s (+18 Cierpliwości, +3 Podejrzeń)!" % tired.display_name, &"good")
+	else:
+		log_event("Sąsiad dostawił zapasowy składany stołek (+1 Stołek, +3 Podejrzeń)!", &"good")
+	if AudioManager != null:
+		AudioManager.play_stamp()
+	return true
+
+
+## ETAP 5.1 – Realne wyliczanie zapasów i szacunków z rzeczywistego tempa obsługi!
+func get_stock_estimate() -> Dictionary:
+	var avg_per_client := 2.0
+	if level != null:
+		avg_per_client = maxf(1.0, float(level.citizen_purchase_min + level.citizen_purchase_max) * 0.5)
+	if total_clients_served >= 2 and stock_issued > 0:
+		avg_per_client = clampf(float(stock_issued) / float(total_clients_served), 1.0, 4.0)
+	var est_clients := 0 if stock <= 0 else maxi(1, int(floor(float(stock) / avg_per_client)))
+	var rate_sec := serve_timer.wait_time if (serve_timer != null and serve_timer.wait_time > 0.0) else (level.serve_interval if level != null else 6.0)
+	var est_sec := 0.0 if stock <= 0 else (float(est_clients) * rate_sec + (day_events.break_left if (day_events != null and day_events.is_serving_paused()) else 0.0))
+	return {
+		"current": stock,
+		"max": max_stock,
+		"issued": stock_issued,
+		"est_clients_left": est_clients,
+		"est_depletion_sec": est_sec,
+		"time_left": time_left,
+		"avg_per_client": avg_per_client,
+	}
+
+
+## ETAP 4 – Zwraca stan aktywnej osłony Babci dla paska HUD!
+func get_active_grandma_shield() -> Dictionary:
+	for u in units:
+		if u.blocks_push() and u.ability_active_left > 0.0:
+			var behind_name := ""
+			var idx := queue.index_of(u)
+			if idx >= 0:
+				var b := queue.get_at(idx + 1)
+				if b != null:
+					behind_name = b.display_name
+			return {
+				"active": true,
+				"time_left": u.ability_active_left,
+				"grandma_slot": idx + 1,
+				"behind_name": behind_name,
+			}
+	return {"active": false, "time_left": 0.0, "grandma_slot": -1, "behind_name": ""}
+
+
+## ETAP 5.2 – Aktywna reakcja gracza na bieżące wydarzenie kolejkowe!
+func react_to_active_event() -> bool:
+	if finished or queue_stage != QueueStage.SELLING or day_events == null:
+		return false
+	var ev := day_events.consume_active_reaction()
+	if ev.is_empty():
+		return false
+	var rkind: StringName = ev.get("reaction_kind", &"")
+	var title := String(ev.get("title", "Wydarzenie"))
+	match rkind:
+		&"recover_stock":
+			var amt := 3 if ev.get("id", &"") == &"manager_backroom" else 2
+			stock += amt
+			max_stock = maxi(max_stock, stock)
+			GameState.add_suspicion(3.0, "Reakcja na: " + title)
+			log_event("Reakcja (%s): odzyskano +%d szt. towaru (+3 Podejrzeń)!" % [title, amt], &"good")
+			FloatingText.spawn(effects_node, Vector2(510, 130), "+%d TOWAR!" % amt, Palette.AMBER_LAMP)
+		&"trade_thermos_for_stock":
+			if GameState.use_thermos():
+				stock += 2
+				max_stock = maxi(max_stock, stock)
+				log_event("Reakcja (%s): wymieniono 1 Termos na +2 szt. właściwego towaru!" % title, &"good")
+			else:
+				log_event("Reakcja (%s): brak wolnego termosu do wymiany!" % title, &"warn")
+		&"calm_queue":
+			day_events.clear_nerves_early()
+			for u in get_queued_units():
+				u.heal_patience(12.0)
+			log_event("Reakcja (%s): uspokojono szyk (+12 Cierpliwości dla wszystkich)!" % title, &"good")
+			FloatingText.spawn(effects_node, Vector2(310, 142), "SPOKÓJ! +12", Palette.PATIENCE_HIGH)
+		&"clear_break":
+			day_events.end_break_early()
+			GameState.add_suspicion(2.0, "Interwencja przy ladzie")
+			log_event("Reakcja (%s): odblokowano kasę natychmiast (+2 Podejrzeń)!" % title, &"good")
+		&"push_out_rival":
+			GameState.add_suspicion(4.0, "Wypchnięcie intruza z szyku")
+			var removed := false
+			for i in range(queue.size()):
+				var m := queue.get_at(i)
+				if m is Citizen:
+					queue.remove_member(m)
+					m.queue_free()
+					removed = true
+					break
+			log_event("Reakcja (%s): %s (+4 Podejrzeń)." % [title, "usunięto 1 intruza z kolejki!" if removed else "utrzymano szyk!"], &"good")
+		&"help_unload":
+			day_events.end_break_early()
+			for u in get_queued_units():
+				u.patience = maxf(10.0, u.patience - 8.0)
+			log_event("Reakcja (%s): Komitet pomógł wnieść skrzynki — koniec opóźnienia (-8 Cierpliwości)!" % title, &"good")
+		&"verify_list":
+			if GameState.use_queue_list():
+				for i in range(queue.size() - 1, -1, -1):
+					var m := queue.get_at(i)
+					if m is Citizen:
+						queue.remove_member(m)
+						m.queue_free()
+						break
+				log_event("Reakcja (%s): weryfikacja listą społeczną (-1 Lista) — cofnięto zmiennika!" % title, &"good")
+			else:
+				log_event("Reakcja (%s): brak Listy społecznej — zmiennik zostaje." % title, &"warn")
+		&"share_joke":
+			for u in get_queued_units():
+				u.heal_patience(8.0)
+			GameState.add_suspicion(-2.0, "Wesoła atmosfera pod sklepem")
+			log_event("Reakcja (%s): dowcip rozładował napięcie (+8 Cierpliwości, -2 Podejrzeń)!" % title, &"good")
+		&"stand_orderly":
+			GameState.add_suspicion(-5.0, "Wzorowy szyk przy patrolu MO")
+			log_event("Reakcja (%s): wszyscy stoją jak od linijki (-5 Podejrzeń)!" % title, &"good")
+		_:
+			for u in get_queued_units():
+				u.heal_patience(6.0)
+			log_event("Reakcja (%s): szybkie działanie Komitetu (+6 Cierpliwości)." % title, &"good")
+	if AudioManager != null:
+		AudioManager.play_click()
+	return true
+
+
 func _on_queue_twist_triggered(ev: Dictionary) -> void:
 	if finished or queue_stage != QueueStage.SELLING:
 		return
@@ -473,6 +644,10 @@ func _on_queue_twist_triggered(ev: Dictionary) -> void:
 			if not queue.is_full():
 				var pos_i := 1 if kind == &"cut_in_front" else mini(3, queue.size())
 				queue.insert_member(pos_i, _create_citizen(true))
+		&"competing_queue":
+			for _k in range(2):
+				if not queue.is_full():
+					queue.insert_member(mini(1, queue.size()), _create_citizen(true))
 		&"rival_push":
 			if not queue.is_full():
 				queue.insert_member(0, _create_citizen(true))
@@ -493,7 +668,9 @@ func _on_queue_twist_triggered(ev: Dictionary) -> void:
 		&"milicja_pass":
 			GameState.add_suspicion(4.0, "Przejazd patrolu MO pod sklepem")
 			for enemy in enemies:
-				if "cooldown_left" in enemy:
+				if enemy.has_method("stun"):
+					enemy.stun(8.0)
+				elif "cooldown_left" in enemy:
 					enemy.cooldown_left = maxf(float(enemy.cooldown_left), 8.0)
 		&"backroom_opportunity":
 			backroom_bonus_ready = true
@@ -960,6 +1137,8 @@ func _on_serve_timer_timeout() -> void:
 		var unit := front as Unit
 		var bought := mini(stock, level.unit_purchase)
 		stock -= bought
+		stock_issued += bought
+		total_clients_served += 1
 		goods_acquired += bought
 		units_served += 1
 		unit.set_state(Unit.State.SERVED)
@@ -980,6 +1159,8 @@ func _on_serve_timer_timeout() -> void:
 	else:
 		var bought := mini(stock, front.roll_purchase(rng, level))
 		stock -= bought
+		stock_issued += bought
+		total_clients_served += 1
 		FloatingText.spawn(effects_node, queue_path.door_position + Vector2(0, -16),
 				"-%d" % bought, Palette.CREAM)
 		var tw := front.walk_to(queue_path.door_position, 1.3)
