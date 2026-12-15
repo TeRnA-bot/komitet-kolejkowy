@@ -1,109 +1,150 @@
 class_name WigryInvestigationMinigame
 extends MinigameBase
-## ETAP 2 v0.8 – PRZYGODÓWKA 2D „ZAGINIONY ROWER WIGRY 3”.
-## • Rzeczywista eksploracja osiedla Dzieciakiem z trzepaka (WASD/Strzałki + kliknięcie celu po chodnikach AStar2D!).
-## • ZERO teleportowania po kliknięciu lokacji i ZERO automatycznego dorzucania brakujących kart (brak EXTRA_CLUES!).
-## • 4 lokacje (Podwórko i trzepak, Kiosk Ruchu, Piwnica Bloku nr 14, Garaże osiedlowe), 10 obiektów do zbadania
-##   w trybie lupy [E] (w tym fałszywe wskazówki!), rozmowy z Panem Stefanem i dziećmi, Notatnik Dzieciaka
-##   oraz końcowa Tablica dowodowa z czerwonymi nitkami oparta wyłącznie o realnie zebrane dowody!
+## ETAPY 7–8 (v0.9) – ŚLEDZTWO 2D „ZAGINIONY WIGRY 3” (poprawione kolizje stóp, debug [F3], wieloznaczne tropy!).
+## • Kolizje wielopunktowe (środek + 4 narożniki KID_FOOT_HALF) na zweryfikowanych korytarzach chodników
+##   i placach podwórkowych z twardym wykluczeniem 14 poligonów budynków BLOCKED_ZONES — ZERO niewidzialnych
+##   blokad i ZERO przenikania przez ściany!
+## • Tryb debugowania [F3]: rysuje dostępne korytarze, czerwone poligony kolizji, graf AStar2D, wybraną trasę
+##   oraz rzeczywisty prostokąt kolizji stóp Dzieciaka.
+## • System jakości dowodów (źródło, godzina, wiarygodność high/medium/low, sprzeczności) zamiast banalnych
+##   fałszywych tropów + rozbudowana Tablica z łączeniem par, odrzucaniem sprzeczności i wyborem hipotezy!
 
 const INTERACT_RADIUS := 64.0
-const WALK_SPEED := 115.0
+const WALK_SPEED := 118.0
+const KID_FOOT_HALF := Vector2(7.0, 5.0)
+const WALK_CORRIDOR_RADIUS := 34.0
 
-## 10 interaktywnych punktów w 4 lokacjach na rzeczywistych chodnikach mapy 2048×1138:
+## Węzły grafu chodników dostępne w strefie śledztwa (Podwórko -> Brama -> Piwnica 14 -> Kiosk -> Zebra 2 -> Garaże!)
+const INVESTIGATION_NODES := [2, 3, 15, 4, 5, 12, 13, 14, 16, 36, 18, 17, 19, 20]
+
+## 8 niejednoznacznych, logicznych wskazówek z źródłem, czasem, miejscem i ukrytą wiarygodnością (9.1–9.2):
 const WORLD_HOTSPOTS := [
 	# 1. PODWÓRKO I TRZEPAK
 	{
-		"id": &"bell", "zone": "Podwórko i trzepak", "pos": Vector2(1042, 524), "label": "Błyszczący przedmiot pod trzepakiem",
-		"clue_title": "Urwany dzwonek rowerowy pod trzepakiem", "col": 0, "is_red_herring": false,
-		"inspect": "Pod stalowym trzepakiem leży niklowany dzwonek od składaka Wigry 3 — wyrwany przy gwałtownym szarpnięciu, obok świeże krople smaru.",
+		"id": &"bell", "zone": "Podwórko i trzepak", "pos": Vector2(1042, 524),
+		"label": "Ślady i dzwonek pod trzepakiem",
+		"clue_title": "Urwany dzwonek Wigry 3 i krople świeżego smaru (~18:00)",
+		"source": "Oględziny pod trzepakiem", "time_hint": "ok. 18:00",
+		"credibility": &"high", "contradicts": &"", "col": 0,
+		"inspect": "Pod trzepakiem leży niklowany dzwonek od składaka i krople świeżego smaru. Rower musiał zostać szarpnięty stąd po południu.",
 		"question": "",
 	},
 	{
-		"id": &"kids_witness", "zone": "Podwórko i trzepak", "pos": Vector2(978, 560), "label": "Dzieci przy piaskownicy",
-		"clue_title": "Dzieci: „O 18:00 dwóch z Bloku 16 ciągnęło rower!”", "col": 1, "is_red_herring": false,
-		"inspect": "Chłopcy grający w kapsle podnoszą głowy.",
-		"question": "Zapytaj dzieci: „Widzieliście, kto zabrał rower Pani Halinki?” → „Tak! O 18:00 odpadł dzwonek przy trzepaku, a dwóch z szesnastki pchało go bramą na południe!”",
+		"id": &"kids_witness", "zone": "Podwórko i trzepak", "pos": Vector2(972, 558),
+		"label": "Dzieci przy piaskownicy",
+		"clue_title": "Dzieci (~18:00): dwóch chłopców pchało rower na południe",
+		"source": "Chłopcy z podwórka", "time_hint": "ok. 18:00",
+		"credibility": &"medium", "contradicts": &"", "col": 1,
+		"inspect": "Chłopcy grający w kapsle pamiętają zamieszanie przy trzepaku tuż przed wieczorynką.",
+		"question": "Zapytaj dzieci: „Kto go zabrał?” → „Dwóch starszych chłopaków pchało składak bramą w stronę ulicy. Ale nie jesteśmy pewni, czy to z Bloku 16, czy spod szkoły — mieli kaptury.”",
 	},
 	{
-		"id": &"false_cap", "zone": "Podwórko i trzepak", "pos": Vector2(1098, 558), "label": "Kapsel w trawie",
-		"clue_title": "Zardzewiały kapsel od oranżady", "col": 0, "is_red_herring": true,
-		"inspect": "Zwykły pogięty kapsel po oranżadzie z zeszłego tygodnia. Nie widać na nim śladów smaru ani związku z rowerem.",
-		"question": "",
+		"id": &"neighbor_alibi", "zone": "Podwórko i trzepak", "pos": Vector2(1134, 560),
+		"label": "Sąsiad przy ławce w bramie",
+		"clue_title": "Sąsiad z 2. piętra: „Widziałem rower jeszcze o 19:30!”",
+		"source": "Zeznanie sąsiada (okno kuchni)", "time_hint": "rzekomo 19:30",
+		"credibility": &"low", "contradicts": &"bell", "col": 0,
+		"inspect": "Starszy lokator opiera się o ławkę przy bramie i chętnie dzieli się swoją wersją.",
+		"question": "Dopytaj o szczegóły → „Na pewno stał jeszcze o 19:30! Chociaż... patrzyłem z kuchni bez okularów, a ciemno już było — może to był wózek dziecięcy?”",
 	},
 	# 2. KIOSK RUCHU
 	{
-		"id": &"stefan_witness", "zone": "Kiosk Ruchu", "pos": Vector2(656, 756), "label": "Pan Stefan przy Kiosku Ruchu",
-		"clue_title": "Pan Stefan: „Prowadzili błękitny składak pod Garaże!”", "col": 1, "is_red_herring": false,
-		"inspect": "Pan Stefan składa gazetę „Express” i mruży oczy.",
-		"question": "Zapytaj Pana Stefana: „Którędy poszli z tym rowerem?” → „Widziałem ich stąd! Przeszli pasami pod Garaże osiedlowe i szeptali coś o przewożeniu skrzynek!”",
+		"id": &"stefan_witness", "zone": "Kiosk Ruchu", "pos": Vector2(656, 754),
+		"label": "Pan Stefan przy Kiosku Ruchu",
+		"clue_title": "Pan Stefan: błękitny rower prowadzony pod Garaże (godz.?)",
+		"source": "Pan Stefan – Kiosk Ruchu", "time_hint": "17:45–18:30 (niepewne)",
+		"credibility": &"medium", "contradicts": &"", "col": 1,
+		"inspect": "Pan Stefan układa paczki gazet w okienku kiosku.",
+		"question": "Zapytaj Pana Stefana → „Widziałem błękitny składak prowadzony pasami w stronę Garaży! Ale godziny dokładnie nie podam — wydawałem wtedy popołudniówkę.”",
 	},
 	{
-		"id": &"false_paper", "zone": "Kiosk Ruchu", "pos": Vector2(616, 742), "label": "Gazeta na półce kiosku",
-		"clue_title": "Wczorajszy numer „Expressu”", "col": 1, "is_red_herring": true,
-		"inspect": "Wczorajsza gazeta z krzyżówką rozwiązaną do połowy. Nic o zaginionych rowerach na osiedlu.",
-		"question": "",
+		"id": &"wrong_bike_rumor", "zone": "Kiosk Ruchu", "pos": Vector2(732, 760),
+		"label": "Plotki przy okienku kiosku",
+		"clue_title": "Plotka: „Wczoraj wywieźli rowery ciężarówką za miasto”",
+		"source": "Zasłyszana rozmowa w kolejce", "time_hint": "wczoraj wieczorem",
+		"credibility": &"low", "contradicts": &"stefan_witness", "col": 1,
+		"inspect": "Dwóch przechodniów opowiada sensacyjną historię o tajemniczej ciężarówce.",
+		"question": "Podpytaj źródło → „Szwagier mówił, że wczoraj wieczorem wywieźli rowery aż pod miasto! Nie, sam nie widziałem — tak ludzie mówią.”",
 	},
 	# 3. PIWNICA BLOKU NR 14
 	{
-		"id": &"paint", "zone": "Piwnica Bloku nr 14", "pos": Vector2(898, 838), "label": "Futryna drzwi do piwnicy Bloku 14",
-		"clue_title": "Ślad błękitnego lakieru na futrynie piwnicy", "col": 0, "is_red_herring": false,
-		"inspect": "Drzwi do piwnicy są uchylone, a na stalowej futrynie wyraźnie odcisnął się świeży, błękitny lakier — dokładnie taki jak rama Wigry 3!",
-		"question": "",
-	},
-	{
-		"id": &"false_frania", "zone": "Piwnica Bloku nr 14", "pos": Vector2(842, 818), "label": "Karton obok wejścia do piwnicy",
-		"clue_title": "Stara śruba od pralki Frania", "col": 0, "is_red_herring": true,
-		"inspect": "W otwartym kartonie leży stara śruba od pralki Frania i kawałek sznurka. Wygląda na stare graty sąsiada.",
+		"id": &"paint_gate", "zone": "Piwnica Bloku nr 14", "pos": Vector2(898, 838),
+		"label": "Futryna i bramka przy Bloku nr 14",
+		"clue_title": "Błękitny lakier na futrynie (obok malowano też bramkę)",
+		"source": "Oględziny wejścia do piwnicy", "time_hint": "dziś / wczoraj",
+		"credibility": &"medium", "contradicts": &"", "col": 1,
+		"inspect": "Na krawędzi futryny przy przejściu widać otarcie błękitnej farby. Kolor pasuje do Wigry 3, lecz obok stoi świeżo podmalowana metalowa barierka podobnego koloru — trzeba porównać z innymi tropami!",
 		"question": "",
 	},
 	# 4. GARAŻE OSIEDLOWE
 	{
-		"id": &"box4", "zone": "Garaże osiedlowe", "pos": Vector2(1096, 916), "label": "Zamknięty boks garażowy nr 4",
-		"clue_title": "Boks nr 4: ślady opon i błękitna rama przez szparę!", "col": 1, "is_red_herring": false,
-		"inspect": "Na wilgotnym betonie przed boksem nr 4 widać świeże ślady wąskiej opony rowerowej. Przez szparę pod bramą błyszczy błękitny błotnik Wigry 3!",
+		"id": &"tire_tracks", "zone": "Garaże osiedlowe", "pos": Vector2(1096, 916),
+		"label": "Ślady opon przed boksem nr 4",
+		"clue_title": "Świeże ślady wąskiej opony prowadzą do boksu nr 4",
+		"source": "Oględziny betonu przy garażach", "time_hint": "po 18:00 (wilgotny beton)",
+		"credibility": &"high", "contradicts": &"", "col": 0,
+		"inspect": "Na wilgotnym betonie przed boksami odcisnęła się cienka opona składaka. Ślad urywa się pod bramą boksu nr 4, choć nie wskazuje sam w sobie nazwiska sprawcy.",
 		"question": "",
 	},
 	{
-		"id": &"rival_note", "zone": "Garaże osiedlowe", "pos": Vector2(1176, 938), "label": "Zmięta kartka obok garażu",
-		"clue_title": "Kartka Bloku 16: „Wigry na przewóz skrzynek”", "col": 0, "is_red_herring": false,
-		"inspect": "Obok progu garażu leży zmięta karteczka z pieczątką Komitetu Bloku nr 16: „Pożyczyć błękitny składak spod 14-tki na transport skrzynek, potem oddać!”.",
-		"question": "",
-	},
-	{
-		"id": &"false_can", "zone": "Garaże osiedlowe", "pos": Vector2(1248, 956), "label": "Kanister przy murku garaży",
-		"clue_title": "Pusty kanister po benzynie", "col": 1, "is_red_herring": true,
-		"inspect": "Stary kanister Pana Zdzisława pachnący etyliną. Z rowerem Wigry 3 nie ma żadnego związku.",
+		"id": &"unsigned_note", "zone": "Garaże osiedlowe", "pos": Vector2(1176, 938),
+		"label": "Niepodpisana kartka obok garażu",
+		"clue_title": "Kartka bez podpisu: „Składak na przewóz skrzynek, oddać”",
+		"source": "Znalezisko przy progu boksu", "time_hint": "dzisiejszy wieczór",
+		"credibility": &"high", "contradicts": &"", "col": 0,
+		"inspect": "Zmięta karteczka wyrwana z zeszytu bez podpisu i bez pieczątki: „Pożyczyć błękitny składak spod 14-tki na przewóz skrzynek z zaplecza, oddać jak wrócimy!”.",
 		"question": "",
 	},
 ]
 
 const CORRECT_PAIRS := [
-	[&"paint", &"box4"],
 	[&"bell", &"kids_witness"],
-	[&"rival_note", &"stefan_witness"],
+	[&"tire_tracks", &"stefan_witness"],
+	[&"unsigned_note", &"paint_gate"],
 ]
 
-var phase: int = 0 # 0=Eksploracja 2D, 1=Tablica dowodowa z czerwonymi nitkami
-var kid_pos: Vector2 = Vector2(972, 558) # Start: Podwórko i trzepak!
+const HYPOTHESES := [
+	{
+		"id": &"borrowed_for_crates",
+		"title": "A. Rower schowano w boksie nr 4 po „pożyczeniu” go na przewóz skrzynek (zamiar zwrotu).",
+		"quality": 2, # Prawidłowa, pełna dedukcja!
+	},
+	{
+		"id": &"random_theft_box4",
+		"title": "B. Rower znajduje się w boksie nr 4, lecz to zwykła kradzież bez związku ze skrzynkami.",
+		"quality": 1, # Częściowo trafna!
+	},
+	{
+		"id": &"taken_out_of_town",
+		"title": "C. Rower wywieziono wczoraj ciężarówką za miasto albo wciąż stał pod blokiem o 19:30.",
+		"quality": 0, # Błędna (oparta na sprzecznych plotkach!)
+	},
+]
+
+var phase: int = 0 # 0=Eksploracja 2D, 1=Tablica dedukcji
+var debug_mode: bool = false
+var kid_pos: Vector2 = Vector2(972, 558)
 var kid_facing: int = 1
 var kid_walk_path: Array[Vector2] = []
 var _nav_astar := AStar2D.new()
+var _nav_segments: Array = [] # [[Vector2, Vector2], ...]
 var _anim_t: float = 0.0
 var _found_flash_t: float = 0.0
 var _found_flash_text: String = ""
 
 var examined_ids: Array[StringName] = []
-var collected_clues: Array[Dictionary] = [] # Tylko to, co gracz sam zapisał do notatnika!
+var collected_clues: Array[Dictionary] = []
 var rejected_ids: Array[StringName] = []
 var active_inspect_hotspot: Dictionary = {}
 
-# Stan Tablicy dowodowej
+# Stan Tablicy dedukcji
 var selected_clue_id: StringName = &""
 var linked_pairs: Array = []
 var wrong_links: int = 0
+var dismissed_on_board: Array[StringName] = []
+var selected_hypothesis: int = 0
 var _card_rects: Dictionary = {}
-var _status_msg: String = "WASD/Strzałki lub klik na chodniku poruszają Dzieciakiem. Podejdź do obiektu i wciśnij [E]!"
+var _status_msg: String = "WASD/Strzałki lub klik na chodniku poruszają Dzieciakiem. [E] bada, [F3] pokazuje debug kolizji!"
 
 var _map_tex: Texture2D
 var _kid_tex: Texture2D
@@ -111,9 +152,8 @@ var _world_view: Control
 var _board_layer: Control
 var _inspect_overlay: PanelContainer
 var _inspect_title: Label
+var _inspect_meta: Label
 var _inspect_body: Label
-var _inspect_save_btn: Button
-var _inspect_reject_btn: Button
 var _notebook_panel: PanelContainer
 var _notebook_lbl: Label
 var _hud_top_lbl: Label
@@ -129,15 +169,103 @@ func _ready() -> void:
 	_build_nav_astar()
 	_restore_saved_progress()
 	_build_ui()
-	build_tutorial_banner(self, "Poruszaj Dzieciakiem (WASD/Strzałki lub klik na chodniku). Podejdź do obiektów, wciśnij [E], odrzuć fałszywe tropy i zbierz dowody na tablicę!", 34.0)
+	build_tutorial_banner(self, "Eksploruj 4 miejsca (WASD / klik na chodniku, [E] badaj). Uważaj: świadkowie bywają niepewni, a niektóre tropy są sprzeczne — sam oceń wiarygodność i hipotezę!", 34.0)
 
 
 func _build_nav_astar() -> void:
 	_nav_astar.clear()
+	_nav_segments.clear()
 	for id in AmbientNPCSystem.NAV_NODES:
 		_nav_astar.add_point(int(id), AmbientNPCSystem.NAV_NODES[id])
 	for edge in AmbientNPCSystem.NAV_EDGES:
-		_nav_astar.connect_points(int(edge[0]), int(edge[1]), true)
+		var a := int(edge[0])
+		var b := int(edge[1])
+		_nav_astar.connect_points(a, b, true)
+		_nav_segments.append([AmbientNPCSystem.NAV_NODES[a], AmbientNPCSystem.NAV_NODES[b]])
+
+
+## 8.1 – Precyzyjna kontrola kolizji stóp Dzieciaka (5 punktów) + powierzchnia chodników (zero niewidzialnych ścian i przenikania!).
+func is_kid_footprint_walkable(pt: Vector2) -> bool:
+	if pt.x < 24.0 or pt.x > 2024.0 or pt.y < 24.0 or pt.y > 1114.0:
+		return false
+	# 1. Wszystkie 5 punktów obwiedni stóp MUSZĄ być poza 14 bryłami budynków BLOCKED_ZONES!
+	var offsets := [
+		Vector2.ZERO,
+		Vector2(-KID_FOOT_HALF.x, -KID_FOOT_HALF.y),
+		Vector2(KID_FOOT_HALF.x, -KID_FOOT_HALF.y),
+		Vector2(-KID_FOOT_HALF.x, KID_FOOT_HALF.y),
+		Vector2(KID_FOOT_HALF.x, KID_FOOT_HALF.y),
+	]
+	for off in offsets:
+		if AmbientNPCSystem.is_point_in_blocked_zone(pt + off):
+			return false
+	# 2. Środek stóp musi znajdować się na dostępnym korytarzu chodnika lub w obrębie Centralnego Podwórka!
+	if _is_in_courtyard_plaza(pt):
+		return true
+	var min_d := 9999.0
+	for seg in _nav_segments:
+		var closest := Geometry2D.get_closest_point_to_segment(pt, seg[0], seg[1])
+		var d := pt.distance_to(closest)
+		if d < min_d:
+			min_d = d
+			if min_d <= WALK_CORRIDOR_RADIUS:
+				return true
+	return false
+
+
+static func _is_in_courtyard_plaza(pt: Vector2) -> bool:
+	# Otwarty plac Centralnego Podwórka (otoczony blokami, ale bez trawników za murami!)
+	return pt.x >= 910.0 and pt.x <= 1180.0 and pt.y >= 460.0 and pt.y <= 592.0
+
+
+func _segment_footprint_walkable(a: Vector2, b: Vector2) -> bool:
+	var steps := maxi(4, int(a.distance_to(b) / 10.0))
+	for i in range(1, steps + 1):
+		if not is_kid_footprint_walkable(a.lerp(b, float(i) / float(steps))):
+			return false
+	return true
+
+
+## 8.2 – Weryfikacja całego podgrafu chodników dla pełnego rozmiaru stóp Dzieciaka (do testów Etapu 9!).
+func verify_investigation_graph() -> Dictionary:
+	var bad_nodes := 0
+	var bad_edges := 0
+	for nid in INVESTIGATION_NODES:
+		var p: Vector2 = AmbientNPCSystem.NAV_NODES[nid]
+		if not is_kid_footprint_walkable(p):
+			bad_nodes += 1
+	for edge in AmbientNPCSystem.NAV_EDGES:
+		var a := int(edge[0])
+		var b := int(edge[1])
+		if INVESTIGATION_NODES.has(a) and INVESTIGATION_NODES.has(b):
+			if not _segment_footprint_walkable(AmbientNPCSystem.NAV_NODES[a], AmbientNPCSystem.NAV_NODES[b]):
+				bad_edges += 1
+	var bad_hotspots := 0
+	for hs in WORLD_HOTSPOTS:
+		if not is_kid_footprint_walkable(hs["pos"]):
+			bad_hotspots += 1
+	return {
+		"ok": bad_nodes == 0 and bad_edges == 0 and bad_hotspots == 0,
+		"bad_nodes": bad_nodes,
+		"bad_edges": bad_edges,
+		"bad_hotspots": bad_hotspots,
+		"hotspots_checked": WORLD_HOTSPOTS.size(),
+	}
+
+
+## Bezpieczna korekcja klikniętego punktu do najbliższego dostępnego chodnika (NIE przeskakuje przez ściany!).
+func find_reachable_walk_target(world_click: Vector2) -> Vector2:
+	if is_kid_footprint_walkable(world_click):
+		return world_click
+	var best_pt := Vector2(-1, -1)
+	var best_d := 74.0 # Maksymalna korekcja kliknięcia obok chodnika — daleki dach jest odrzucany!
+	for seg in _nav_segments:
+		var c := Geometry2D.get_closest_point_to_segment(world_click, seg[0], seg[1])
+		var d := world_click.distance_to(c)
+		if d < best_d and is_kid_footprint_walkable(c):
+			best_d = d
+			best_pt = c
+	return best_pt
 
 
 func _restore_saved_progress() -> void:
@@ -168,7 +296,6 @@ func _find_hotspot(hid: StringName) -> Dictionary:
 
 
 func _build_ui() -> void:
-	# 1. Warstwa eksploracji 2D z myszą (_gui_input z lokalnymi współrzędnymi!)
 	_world_view = Control.new()
 	_world_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_world_view.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -177,7 +304,6 @@ func _build_ui() -> void:
 	_world_view.gui_input.connect(_on_world_gui_input)
 	add_child(_world_view)
 
-	# Górny pasek przygodówki
 	var top := PanelContainer.new()
 	top.position = Vector2(10, 6)
 	top.size = Vector2(620, 24)
@@ -198,19 +324,18 @@ func _build_ui() -> void:
 	_hud_zone_lbl.add_theme_color_override("font_color", Palette.PATIENCE_HIGH)
 	th.add_child(_hud_zone_lbl)
 
-	# Dolny pasek akcji eksploracji
 	var bot := PanelContainer.new()
 	bot.position = Vector2(10, 322)
 	bot.size = Vector2(620, 32)
 	bot.add_theme_stylebox_override("panel", ThemeBuilder.make_metal_panel(Color("191c1df0")))
 	add_child(bot)
 	var bh := HBoxContainer.new()
-	bh.add_theme_constant_override("separation", 6)
+	bh.add_theme_constant_override("separation", 5)
 	bot.add_child(bh)
 
 	_interact_btn = Button.new()
 	_interact_btn.add_theme_font_size_override("font_size", 7)
-	_interact_btn.text = "Zbadaj najbliższy obiekt [E]"
+	_interact_btn.text = "Zbadaj [E]"
 	_interact_btn.pressed.connect(interact_nearest)
 	bh.add_child(_interact_btn)
 
@@ -220,30 +345,44 @@ func _build_ui() -> void:
 	nb_btn.pressed.connect(toggle_notebook)
 	bh.add_child(nb_btn)
 
+	var dbg_btn := Button.new()
+	dbg_btn.add_theme_font_size_override("font_size", 7)
+	dbg_btn.text = "Debug [F3]"
+	dbg_btn.pressed.connect(func() -> void:
+		debug_mode = not debug_mode
+		_world_view.queue_redraw()
+	)
+	bh.add_child(dbg_btn)
+
 	_open_board_btn = Button.new()
 	_open_board_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_open_board_btn.add_theme_font_size_override("font_size", 7)
-	_open_board_btn.text = "TABLICA DOWODOWA (zbierz ≥2 tropy) →"
+	_open_board_btn.text = "TABLICA DEDUKCJI (zbierz ≥2 tropy) →"
 	_open_board_btn.add_theme_stylebox_override("normal", ThemeBuilder.make_stamp_button(Palette.OLIVE_DARK, Palette.PATIENCE_HIGH))
 	_open_board_btn.pressed.connect(open_evidence_board)
 	bh.add_child(_open_board_btn)
 
-	# Okno lupy / badania przedmiotu lub rozmowy ze świadkiem
+	# Okno badania tropu z źródłem i godziną (bez zdradzania wiarygodności!)
 	_inspect_overlay = PanelContainer.new()
 	_inspect_overlay.visible = false
-	_inspect_overlay.position = Vector2(90, 96)
-	_inspect_overlay.size = Vector2(460, 168)
+	_inspect_overlay.position = Vector2(76, 86)
+	_inspect_overlay.size = Vector2(488, 186)
 	_inspect_overlay.z_index = 25
 	_inspect_overlay.add_theme_stylebox_override("panel", ThemeBuilder.make_paper_card())
 	add_child(_inspect_overlay)
 	var iv := VBoxContainer.new()
-	iv.add_theme_constant_override("separation", 6)
+	iv.add_theme_constant_override("separation", 5)
 	_inspect_overlay.add_child(iv)
 
 	_inspect_title = Label.new()
 	_inspect_title.add_theme_font_size_override("font_size", 9)
 	_inspect_title.add_theme_color_override("font_color", Palette.INK_TEXT)
 	iv.add_child(_inspect_title)
+
+	_inspect_meta = Label.new()
+	_inspect_meta.add_theme_font_size_override("font_size", 7)
+	_inspect_meta.add_theme_color_override("font_color", Color("6b4322"))
+	iv.add_child(_inspect_meta)
 
 	_inspect_body = Label.new()
 	_inspect_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -255,26 +394,26 @@ func _build_ui() -> void:
 	var ib := HBoxContainer.new()
 	ib.add_theme_constant_override("separation", 6)
 	iv.add_child(ib)
-	_inspect_save_btn = Button.new()
-	_inspect_save_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_inspect_save_btn.add_theme_font_size_override("font_size", 7)
-	_inspect_save_btn.text = "ZAPISZ DO NOTATNIKA JAKO TROP ✓"
-	_inspect_save_btn.add_theme_stylebox_override("normal", ThemeBuilder.make_stamp_button(Palette.OLIVE_DARK, Palette.PATIENCE_HIGH))
-	_inspect_save_btn.pressed.connect(func() -> void: decide_active_clue(true))
-	ib.add_child(_inspect_save_btn)
+	var save_b := Button.new()
+	save_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save_b.add_theme_font_size_override("font_size", 7)
+	save_b.text = "ZAPISZ DO NOTATNIKA ✓"
+	save_b.add_theme_stylebox_override("normal", ThemeBuilder.make_stamp_button(Palette.OLIVE_DARK, Palette.PATIENCE_HIGH))
+	save_b.pressed.connect(func() -> void: decide_active_clue(true))
+	ib.add_child(save_b)
 
-	_inspect_reject_btn = Button.new()
-	_inspect_reject_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_inspect_reject_btn.add_theme_font_size_override("font_size", 7)
-	_inspect_reject_btn.text = "ODRZUĆ (FAŁSZYWA WSKAZÓWKA) ✗"
-	_inspect_reject_btn.pressed.connect(func() -> void: decide_active_clue(false))
-	ib.add_child(_inspect_reject_btn)
+	var rej_b := Button.new()
+	rej_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rej_b.add_theme_font_size_override("font_size", 7)
+	rej_b.text = "ODRZUĆ JAKO MAŁO WIARYGODNE ✗"
+	rej_b.pressed.connect(func() -> void: decide_active_clue(false))
+	ib.add_child(rej_b)
 
-	# Notatnik Dzieciaka (wysuwany z prawej)
+	# Notatnik Dzieciaka
 	_notebook_panel = PanelContainer.new()
 	_notebook_panel.visible = false
-	_notebook_panel.position = Vector2(360, 40)
-	_notebook_panel.size = Vector2(266, 272)
+	_notebook_panel.position = Vector2(348, 38)
+	_notebook_panel.size = Vector2(278, 276)
 	_notebook_panel.z_index = 22
 	_notebook_panel.add_theme_stylebox_override("panel", ThemeBuilder.make_paper_card())
 	add_child(_notebook_panel)
@@ -283,7 +422,7 @@ func _build_ui() -> void:
 	var nh := Label.new()
 	nh.add_theme_font_size_override("font_size", 8)
 	nh.add_theme_color_override("font_color", Palette.INK_TEXT)
-	nh.text = "NOTATNIK DZIECIAKA (ZEBRANE TROPY):"
+	nh.text = "NOTATNIK DZIECIAKA (PORÓWNAJ GODZINY!):"
 	nv.add_child(nh)
 	_notebook_lbl = Label.new()
 	_notebook_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -291,7 +430,7 @@ func _build_ui() -> void:
 	_notebook_lbl.add_theme_color_override("font_color", Palette.INK_TEXT)
 	nv.add_child(_notebook_lbl)
 
-	# 2. Warstwa Tablicy dowodowej z czerwonymi nitkami (ukryta do przełączenia!)
+	# Tablica dedukcji
 	_board_layer = Control.new()
 	_board_layer.visible = false
 	_board_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -315,25 +454,28 @@ func _on_world_gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var local_m := _world_view.get_local_mouse_position()
 		var world_click := local_m + _camera_origin()
-		# Jeśli kliknięto obiekt tuż obok Dzieciaka -> zbadaj go! Inaczej wyznacz trasę chodnikami AStar2D!
 		var nearest := _find_hotspot_near(world_click, 38.0)
 		if not nearest.is_empty() and kid_pos.distance_to(nearest["pos"]) <= INTERACT_RADIUS:
 			open_inspect(nearest["id"])
 			return
-		set_walk_target(world_click)
-
-
-func _segment_walkable(a: Vector2, b: Vector2) -> bool:
-	var steps := maxi(4, int(a.distance_to(b) / 14.0))
-	for i in range(1, steps + 1):
-		if not AmbientNPCSystem.is_point_walkable(a.lerp(b, float(i) / float(steps))):
-			return false
-	return true
+		var reachable := find_reachable_walk_target(world_click)
+		if reachable.x < 0.0:
+			_status_msg = "Niedostępne miejsce (budynek lub zamknięty teren) — kliknij chodnik!"
+			_world_view.queue_redraw()
+			return
+		set_walk_target(reachable)
 
 
 func set_walk_target(world_target: Vector2) -> bool:
+	var target := find_reachable_walk_target(world_target)
+	if target.x < 0.0:
+		return false
+	# Jeśli prosty odcinek jest wolny na całej stopie, idź od razu bez zbędnego kluczenia!
+	if kid_pos.distance_to(target) <= 135.0 and _segment_footprint_walkable(kid_pos, target):
+		kid_walk_path = [target]
+		return true
 	var start_id := _nav_astar.get_closest_point(kid_pos)
-	var goal_id := _nav_astar.get_closest_point(world_target)
+	var goal_id := _nav_astar.get_closest_point(target)
 	if start_id < 0 or goal_id < 0:
 		return false
 	var id_path := _nav_astar.get_id_path(start_id, goal_id)
@@ -341,13 +483,14 @@ func set_walk_target(world_target: Vector2) -> bool:
 	for pid in id_path:
 		kid_walk_path.append(AmbientNPCSystem.NAV_NODES[int(pid)])
 	var last_node: Vector2 = AmbientNPCSystem.NAV_NODES[goal_id]
-	if AmbientNPCSystem.is_point_walkable(world_target) and world_target.distance_to(last_node) <= 130.0 and _segment_walkable(last_node, world_target):
-		kid_walk_path.append(world_target)
+	if target.distance_to(last_node) <= 135.0 and _segment_footprint_walkable(last_node, target):
+		kid_walk_path.append(target)
 	return not kid_walk_path.is_empty()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if finished: return
+	if finished:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var kc := (event as InputEventKey).keycode
 		if phase == 0:
@@ -357,13 +500,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif kc == KEY_TAB:
 				toggle_notebook()
 				get_viewport().set_input_as_handled()
+			elif kc == KEY_F3:
+				debug_mode = not debug_mode
+				_world_view.queue_redraw()
+				get_viewport().set_input_as_handled()
 			elif kc == KEY_ESCAPE and _inspect_overlay.visible:
 				_inspect_overlay.visible = false
 				get_viewport().set_input_as_handled()
 
 
 func _process(delta: float) -> void:
-	if finished: return
+	if finished:
+		return
 	elapsed_time += delta
 	_anim_t += delta
 	if _found_flash_t > 0.0:
@@ -385,11 +533,11 @@ func _update_kid_movement(delta: float) -> void:
 		kid_walk_path.clear()
 		var dir := inp.normalized()
 		var cand := kid_pos + dir * WALK_SPEED * delta
-		if AmbientNPCSystem.is_point_walkable(cand):
+		if is_kid_footprint_walkable(cand):
 			kid_pos = cand
-		elif AmbientNPCSystem.is_point_walkable(Vector2(cand.x, kid_pos.y)):
+		elif is_kid_footprint_walkable(Vector2(cand.x, kid_pos.y)):
 			kid_pos.x = cand.x
-		elif AmbientNPCSystem.is_point_walkable(Vector2(kid_pos.x, cand.y)):
+		elif is_kid_footprint_walkable(Vector2(kid_pos.x, cand.y)):
 			kid_pos.y = cand.y
 		if absf(dir.x) > 0.1:
 			kid_facing = 1 if dir.x > 0.0 else -1
@@ -398,13 +546,18 @@ func _update_kid_movement(delta: float) -> void:
 		var diff := nxt - kid_pos
 		var step_len := WALK_SPEED * delta
 		if diff.length() <= maxf(5.0, step_len):
-			kid_pos = nxt
+			if is_kid_footprint_walkable(nxt):
+				kid_pos = nxt
 			kid_walk_path.pop_front()
 		else:
 			var dir := diff.normalized()
 			var cand := kid_pos + dir * step_len
-			if AmbientNPCSystem.is_point_walkable(cand):
+			if is_kid_footprint_walkable(cand):
 				kid_pos = cand
+			elif is_kid_footprint_walkable(Vector2(cand.x, kid_pos.y)):
+				kid_pos.x = cand.x
+			elif is_kid_footprint_walkable(Vector2(kid_pos.x, cand.y)):
+				kid_pos.y = cand.y
 			else:
 				kid_walk_path.clear()
 			if absf(dir.x) > 0.1:
@@ -423,7 +576,8 @@ func _find_hotspot_near(pt: Vector2, radius: float) -> Dictionary:
 
 
 func interact_nearest() -> bool:
-	if finished or phase != 0: return false
+	if finished or phase != 0:
+		return false
 	var hs := _find_hotspot_near(kid_pos, INTERACT_RADIUS)
 	if hs.is_empty():
 		_status_msg = "Podejdź bliżej do podświetlonego obiektu lub świadka, zanim wciśniesz [E]!"
@@ -442,13 +596,15 @@ func open_inspect(hotspot_id: StringName) -> bool:
 	if not examined_ids.has(hotspot_id):
 		examined_ids.append(hotspot_id)
 	_inspect_title.text = "%s (%s)" % [hs["label"], hs["zone"]]
+	_inspect_meta.text = "Źródło: %s  ·  Czas zdarzenia: %s" % [String(hs["source"]), String(hs["time_hint"])]
 	var body := String(hs["inspect"])
 	if String(hs["question"]) != "":
 		body += "\n\n" + String(hs["question"])
-	body += "\n\nCzy zapisać „%s” jako istotny trop w notatniku Dzieciaka?" % hs["clue_title"]
+	body += "\n\nOceń wiarygodność tej informacji — czy wpisać ją do notatnika Dzieciaka?"
 	_inspect_body.text = body
 	_inspect_overlay.visible = true
-	if AudioManager != null: AudioManager.play_click()
+	if AudioManager != null:
+		AudioManager.play_click()
 	return true
 
 
@@ -461,15 +617,17 @@ func decide_active_clue(keep_as_clue: bool) -> bool:
 	var hid: StringName = hs["id"]
 	if keep_as_clue:
 		_add_clue_from_hotspot(hs)
-		_found_flash_text = "ZAPISANO TROP: " + String(hs["clue_title"])
+		_found_flash_text = "ZAPISANO W NOTATNIKU: " + String(hs["clue_title"])
 		_found_flash_t = 2.6
 		_status_msg = _found_flash_text
-		if AudioManager != null: AudioManager.play_stamp()
+		if AudioManager != null:
+			AudioManager.play_stamp()
 	else:
 		if not rejected_ids.has(hid):
 			rejected_ids.append(hid)
-		_status_msg = "Odrzucono jako nieistotną wskazówkę: %s" % hs["label"]
-		if AudioManager != null: AudioManager.play_click()
+		_status_msg = "Odrzucono jako mało wiarygodne: %s" % hs["label"]
+		if AudioManager != null:
+			AudioManager.play_click()
 	_save_progress()
 	_refresh_hud()
 	return true
@@ -482,8 +640,11 @@ func _add_clue_from_hotspot(hs: Dictionary) -> void:
 	collected_clues.append({
 		"clue_id": hs["id"],
 		"card": hs["clue_title"],
+		"source": hs["source"],
+		"time_hint": hs["time_hint"],
+		"credibility": hs["credibility"],
+		"contradicts": hs["contradicts"],
 		"col": hs["col"],
-		"is_red_herring": bool(hs["is_red_herring"]),
 	})
 
 
@@ -501,43 +662,73 @@ func _current_zone_name() -> String:
 
 func _refresh_hud() -> void:
 	var near := _find_hotspot_near(kid_pos, INTERACT_RADIUS)
-	_hud_top_lbl.text = "ŚLEDZTWO 2D: WIGRY 3 · Zbadano: %d/10 · Tropy w notatniku: %d" % [examined_ids.size(), collected_clues.size()]
+	_hud_top_lbl.text = "ŚLEDZTWO 2D: WIGRY 3 · Zbadano: %d/%d · W notatniku: %d" % [examined_ids.size(), WORLD_HOTSPOTS.size(), collected_clues.size()]
 	_hud_zone_lbl.text = _current_zone_name().to_upper()
 	_interact_btn.disabled = near.is_empty()
-	_interact_btn.text = ("[E] Zbadaj: %s" % near["label"]) if not near.is_empty() else "Podejdź do obiektu [E]"
+	_interact_btn.text = ("[E] Zbadaj: %s" % String(near["label"]).left(22)) if not near.is_empty() else "Podejdź [E]"
 	_open_board_btn.disabled = collected_clues.size() < 2
-	_open_board_btn.text = "TABLICA DOWODOWA (%d tropów) →" % collected_clues.size() if collected_clues.size() >= 2 else "Zbierz ≥2 tropy, by otworzyć tablicę"
+	_open_board_btn.text = "TABLICA DEDUKCJI (%d tropów) →" % collected_clues.size() if collected_clues.size() >= 2 else "Zbierz ≥2 tropy na tablicę"
 
 	if _notebook_panel.visible:
 		if collected_clues.is_empty():
-			_notebook_lbl.text = "Notatnik jest jeszcze pusty.\nOdwiedź Podwórko, Kiosk Ruchu, Piwnicę i Garaże!"
+			_notebook_lbl.text = "Notatnik jest pusty.\nOdwiedź Podwórko, Kiosk Ruchu, Piwnicę 14 i Garaże!"
 		else:
 			var lines: PackedStringArray = []
 			for c in collected_clues:
-				lines.append("• " + String(c["card"]))
-			_notebook_lbl.text = "\n".join(lines)
+				lines.append("• [%s] %s (%s)" % [String(c["time_hint"]), String(c["card"]), String(c["source"])])
+			_notebook_lbl.text = "\n\n".join(lines)
 
 
-# --- ETAP 2B: TABLICA DOWODOWA Z CZERWONYMI NITKAMI (WYŁĄCZNIE ZEBRANE TROPY!) ---
+# --- ETAP 8B: ROZBUDOWANA TABLICA DEDUKCJI (pary + sprzeczności + hipotezy!) ---
 
 func open_evidence_board() -> void:
 	if finished or collected_clues.size() < 2:
 		return
 	phase = 1
+	if is_instance_valid(_tutorial_box):
+		_tutorial_box.visible = false
 	_inspect_overlay.visible = false
 	_notebook_panel.visible = false
 	_world_view.visible = false
 	_board_layer.visible = true
-	_status_msg = "TABLICA DOWODOWA: Połącz czerwoną nitką pasujące dowody (WYŁĄCZNIE z Twojego notatnika)!"
+	_status_msg = "Połącz spójne tropy nitką, odrzuć sprzeczne relacje i wybierz końcową hipotezę!"
 	_rebuild_board_ui()
 
 
 func return_to_exploration() -> void:
-	if finished: return
+	if finished:
+		return
 	phase = 0
 	_board_layer.visible = false
 	_world_view.visible = true
 	_refresh_hud()
+
+
+func toggle_debug_mode() -> void:
+	debug_mode = not debug_mode
+	if _world_view != null:
+		_world_view.queue_redraw()
+
+
+func dismiss_contradiction(clue_id: StringName) -> bool:
+	selected_clue_id = clue_id
+	return dismiss_selected_clue_on_board()
+
+
+func dismiss_selected_clue_on_board() -> bool:
+	if selected_clue_id == &"":
+		return false
+	if not dismissed_on_board.has(selected_clue_id):
+		dismissed_on_board.append(selected_clue_id)
+	_status_msg = "Oznaczono trop jako sprzeczny / odrzucony z końcowej hipotezy!"
+	selected_clue_id = &""
+	_rebuild_board_ui()
+	return true
+
+
+func select_hypothesis(idx: int) -> void:
+	selected_hypothesis = clampi(idx, 0, HYPOTHESES.size() - 1)
+	_rebuild_board_ui()
 
 
 func _rebuild_board_ui() -> void:
@@ -549,6 +740,8 @@ func _rebuild_board_ui() -> void:
 	var left_cards: Array[Dictionary] = []
 	var right_cards: Array[Dictionary] = []
 	for cl in collected_clues:
+		if dismissed_on_board.has(cl["clue_id"]):
+			continue
 		if int(cl["col"]) == 0:
 			left_cards.append(cl)
 		else:
@@ -556,31 +749,62 @@ func _rebuild_board_ui() -> void:
 
 	for i in range(left_cards.size()):
 		var cl: Dictionary = left_cards[i]
-		var r := Rect2(24, 52 + i * 52, 232, 44)
+		var r := Rect2(20, 44 + i * 44, 240, 38)
 		_card_rects[cl["clue_id"]] = r
 		_spawn_clue_btn(cl, r)
 	for i in range(right_cards.size()):
 		var cl: Dictionary = right_cards[i]
-		var r := Rect2(384, 52 + i * 52, 232, 44)
+		var r := Rect2(380, 44 + i * 44, 240, 38)
 		_card_rects[cl["clue_id"]] = r
 		_spawn_clue_btn(cl, r)
 
+	# Panel wyboru 1 z 3 hipotez śledztwa u dołu tablicy!
+	var hyp_box := VBoxContainer.new()
+	hyp_box.position = Vector2(20, 224)
+	hyp_box.size = Vector2(600, 82)
+	hyp_box.add_theme_constant_override("separation", 2)
+	_board_layer.add_child(hyp_box)
+
+	var hh := Label.new()
+	hh.add_theme_font_size_override("font_size", 7)
+	hh.add_theme_color_override("font_color", Palette.AMBER_LAMP)
+	hh.text = "WYBIERZ KOŃCOWĄ HIPOTEZĘ NA PODSTAWIE POWYŻSZYCH DOWODÓW:"
+	hyp_box.add_child(hh)
+
+	for hi in range(HYPOTHESES.size()):
+		var hb := Button.new()
+		hb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		hb.add_theme_font_size_override("font_size", 6)
+		hb.text = ("%s %s" % ["[●]" if selected_hypothesis == hi else "[ ]", String(HYPOTHESES[hi]["title"])])
+		if selected_hypothesis == hi:
+			hb.add_theme_stylebox_override("normal", ThemeBuilder.make_stamp_button(Color("304a2d"), Palette.AMBER_LAMP))
+		var h_idx := hi
+		hb.pressed.connect(func() -> void: select_hypothesis(h_idx))
+		hyp_box.add_child(hb)
+
 	var bar := HBoxContainer.new()
-	bar.position = Vector2(24, 314)
-	bar.size = Vector2(592, 34)
-	bar.add_theme_constant_override("separation", 8)
+	bar.position = Vector2(20, 314)
+	bar.size = Vector2(600, 34)
+	bar.add_theme_constant_override("separation", 6)
 	_board_layer.add_child(bar)
 
 	var back_b := Button.new()
 	back_b.add_theme_font_size_override("font_size", 7)
-	back_b.text = "← Wróć szukać kolejnych tropów"
+	back_b.text = "← Wróć szukać"
 	back_b.pressed.connect(return_to_exploration)
 	bar.add_child(back_b)
+
+	var dism_b := Button.new()
+	dism_b.add_theme_font_size_override("font_size", 7)
+	dism_b.disabled = (selected_clue_id == &"")
+	dism_b.text = "Odrzuć zaznaczony (sprzeczny)"
+	dism_b.pressed.connect(dismiss_selected_clue_on_board)
+	bar.add_child(dism_b)
 
 	var fin_b := Button.new()
 	fin_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fin_b.add_theme_font_size_override("font_size", 8)
-	fin_b.text = "WYDAJ WERDYKT ŚLEDZTWA (%d/3 par) →" % linked_pairs.size()
+	fin_b.text = "WYDAJ WERDYKT (%d/3 par + hipoteza) →" % linked_pairs.size()
 	fin_b.add_theme_stylebox_override("normal", ThemeBuilder.make_stamp_button(Palette.OLIVE_DARK, Palette.PATIENCE_HIGH))
 	fin_b.pressed.connect(conclude_investigation)
 	bar.add_child(fin_b)
@@ -593,9 +817,9 @@ func _spawn_clue_btn(cl: Dictionary, r: Rect2) -> void:
 	btn.position = r.position
 	btn.size = r.size
 	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	btn.add_theme_font_size_override("font_size", 7)
+	btn.add_theme_font_size_override("font_size", 6)
 	var is_sel := (selected_clue_id == cid)
-	btn.text = ("► " if is_sel else "• ") + String(cl["card"])
+	btn.text = ("%s%s" % ["► " if is_sel else "• ", String(cl["card"])])
 	if is_sel:
 		btn.add_theme_stylebox_override("normal", ThemeBuilder.make_stamp_button(Color("5e4a22"), Palette.AMBER_LAMP))
 	btn.pressed.connect(func() -> void: click_clue(cid))
@@ -603,7 +827,8 @@ func _spawn_clue_btn(cl: Dictionary, r: Rect2) -> void:
 
 
 func click_clue(cid: StringName) -> bool:
-	if finished or phase != 1: return false
+	if finished or phase != 1:
+		return false
 	if selected_clue_id == &"":
 		selected_clue_id = cid
 		_rebuild_board_ui()
@@ -622,6 +847,8 @@ func link_pair(a: StringName, b: StringName) -> bool:
 	var has_a := false
 	var has_b := false
 	for cl in collected_clues:
+		if dismissed_on_board.has(cl["clue_id"]):
+			continue
 		if cl["clue_id"] == a: has_a = true
 		if cl["clue_id"] == b: has_b = true
 	if not has_a or not has_b:
@@ -636,47 +863,53 @@ func link_pair(a: StringName, b: StringName) -> bool:
 			if (lp[0] == a and lp[1] == b) or (lp[0] == b and lp[1] == a):
 				return true
 		linked_pairs.append([a, b])
-		_status_msg = "BRAWO! Prawidłowe połączenie dowodów (%d/3)!" % linked_pairs.size()
-		if AudioManager != null: AudioManager.play_stamp()
+		_status_msg = "SPÓJNE POWIĄZANIE! Połączono parę dowodów (%d/3)!" % linked_pairs.size()
+		if AudioManager != null:
+			AudioManager.play_stamp()
 		_rebuild_board_ui()
 		return true
 	wrong_links += 1
-	_status_msg = "Fałszywe połączenie! Te dwa tropy nie tworzą spójnej hipotezy."
-	if AudioManager != null: AudioManager.play_click()
+	_status_msg = "Sprzeczne albo niepowiązane tropy! Sprawdź źródła i godziny zdarzeń."
+	if AudioManager != null:
+		AudioManager.play_error()
 	return false
 
 
 func conclude_investigation() -> void:
-	if finished: return
+	if finished:
+		return
 	var matched := linked_pairs.size()
-	var false_clues_kept := 0
+	var low_cred_kept := 0
 	for cl in collected_clues:
-		if bool(cl.get("is_red_herring", false)):
-			false_clues_kept += 1
+		if not dismissed_on_board.has(cl["clue_id"]) and cl.get("credibility", &"medium") == &"low":
+			low_cred_kept += 1
+	var hyp_q: int = int(HYPOTHESES[selected_hypothesis]["quality"])
+
 	var tier := OutcomeTier.FAIL
-	if matched >= 3 and wrong_links == 0 and false_clues_kept == 0:
+	if matched >= 3 and hyp_q == 2 and wrong_links == 0 and low_cred_kept == 0:
 		tier = OutcomeTier.PERFECT
-	elif matched >= 3:
-		tier = OutcomeTier.SUCCESS
+	elif matched >= 2 and hyp_q >= 1:
+		tier = OutcomeTier.SUCCESS if (matched >= 3 and hyp_q == 2) else OutcomeTier.PARTIAL
 	elif matched >= 2:
 		tier = OutcomeTier.PARTIAL
-	var score := maxi(0, matched * 32 - wrong_links * 10 - false_clues_kept * 6 + examined_ids.size() * 2)
-	var skills: Array[String] = ["Zwiad 2D Dzieciaka", "Analiza dowodów"]
+
+	var score := maxi(0, matched * 26 + hyp_q * 12 - wrong_links * 8 - low_cred_kept * 8 + examined_ids.size() * 2)
+	var skills: Array[String] = ["Zwiad 2D Dzieciaka", "Analiza wiarygodności"]
 	var eff: Dictionary = {}
 	var msg := ""
 	match tier:
 		OutcomeTier.PERFECT:
-			eff = {"trust_delta": 14, "rival_delta": -8, "set_flag": &"wigry_found", "npc_affinity": {&"halinka": 16, &"stefan": 6}}
-			msg = "Wzorowe śledztwo (3/3 dowody bez fałszywych tropów)! Składak Wigry 3 wraca z boksu nr 4 prosto do Pani Halinki!"
+			eff = {"trust_delta": 12, "rival_delta": -7, "set_flag": &"wigry_found", "npc_affinity": {&"halinka": 14, &"stefan": 6}}
+			msg = "Wzorowa dedukcja (3/3 spójne pary, odrzucone plotki, trafna hipoteza)! Składak Wigry 3 wraca z boksu nr 4 prosto do Pani Halinki!"
 		OutcomeTier.SUCCESS:
-			eff = {"trust_delta": 10, "rival_delta": -5, "set_flag": &"wigry_found", "npc_affinity": {&"halinka": 12}}
-			msg = "Wszystkie 3 tropy połączone! Odzyskano rower Wigry 3 (+10 Zaufania, relacja Halinki w górę)."
+			eff = {"trust_delta": 9, "rival_delta": -4, "set_flag": &"wigry_found", "npc_affinity": {&"halinka": 10}}
+			msg = "Sprawa rozwiązana! Mimo drobnych niejasności odzyskano rower Wigry 3 (+9 Zaufania, relacja Halinki w górę)."
 		OutcomeTier.PARTIAL:
-			eff = {"parts_delta": 2, "trust_delta": 3, "set_flag": &"wigry_parts_only", "npc_affinity": {&"halinka": 2}}
-			msg = "Częściowy sukces (%d/3 par) — odnaleziono zapasowe części i ślad sprawców (+2 Części)." % matched
+			eff = {"parts_delta": 1, "trust_delta": 3, "set_flag": &"wigry_parts_only", "npc_affinity": {&"halinka": 2}}
+			msg = "Częściowy sukces (%d/3 par) — ustalono kierunek i boks nr 4, ale część okoliczności pozostała niejasna (+3 Zaufania)." % matched
 		_:
-			eff = {"trust_delta": -5, "npc_affinity": {&"halinka": -8}}
-			msg = "Niewystarczające dowody (%d/3 par, %d błędnych połączeń) — sprawa pozostaje otwarta, ale kampania toczy się dalej." % [matched, wrong_links]
+			eff = {"trust_delta": -5, "npc_affinity": {&"halinka": -7}}
+			msg = "Niespójna hipoteza (%d/3 par, zachowano %d wątpliwe relacje) — rower nie został dziś odzyskany, lecz kampania trwa dalej." % [matched, low_cred_kept]
 	complete_minigame(tier, score, msg, eff, {}, skills)
 
 
@@ -685,14 +918,29 @@ func _draw_exploration() -> void:
 	if _map_tex != null:
 		_world_view.draw_texture(_map_tex, -cam)
 
-	# Podświetlenie ścieżki chodnika, jeśli Dzieciak idzie do klikniętego punktu
+	# 8.3 – TRYB DEBUGOWANIA [F3]: korytarze walkable, poligony kolizji, graf AStar2D i stopa Dzieciaka!
+	if debug_mode:
+		for seg in _nav_segments:
+			_world_view.draw_line(seg[0] - cam, seg[1] - cam, Color(0.25, 0.85, 0.40, 0.35), WALK_CORRIDOR_RADIUS * 1.4)
+			_world_view.draw_line(seg[0] - cam, seg[1] - cam, Color(0.35, 0.72, 1.0, 0.85), 1.5)
+		for z in AmbientNPCSystem.BLOCKED_ZONES:
+			var pts := PackedVector2Array()
+			for p: Vector2 in z["poly"]:
+				pts.append(p - cam)
+			_world_view.draw_colored_polygon(pts, Color(0.95, 0.22, 0.22, 0.34))
+			pts.append(pts[0])
+			_world_view.draw_polyline(pts, Color(1.0, 0.35, 0.35, 0.90), 1.5)
+		for nid in AmbientNPCSystem.NAV_NODES:
+			var sp: Vector2 = AmbientNPCSystem.NAV_NODES[nid] - cam
+			if sp.x >= -10 and sp.x <= 650 and sp.y >= -10 and sp.y <= 370:
+				_world_view.draw_circle(sp, 3.0, Color("57c4ff"))
+
 	if not kid_walk_path.is_empty():
 		var pts := PackedVector2Array([kid_pos - cam])
 		for wp in kid_walk_path:
 			pts.append(wp - cam)
-		_world_view.draw_polyline(pts, Color(0.55, 1.0, 0.72, 0.85), 2.0)
+		_world_view.draw_polyline(pts, Color(0.95, 0.92, 0.35, 0.92) if debug_mode else Color(0.55, 1.0, 0.72, 0.85), 2.5)
 
-	# 10 obiektów śledztwa z podświetleniem i wskaźnikiem zasięgu [E]
 	var pulse := 0.65 + 0.35 * sin(_anim_t * 5.0)
 	var active_labels: Array = []
 	for hs in WORLD_HOTSPOTS:
@@ -713,9 +961,11 @@ func _draw_exploration() -> void:
 		if in_range:
 			active_labels.append([sp, String(hs["label"])])
 
-	# Dzieciak z trzepaka (animowany sprite 1984 + cień!)
 	var kp := (kid_pos - cam).round()
 	_world_view.draw_circle(kp + Vector2(0, 2), 9.0, Color(0, 0, 0, 0.35))
+	if debug_mode:
+		_world_view.draw_rect(Rect2(kp - KID_FOOT_HALF, KID_FOOT_HALF * 2.0), Color(0.2, 0.95, 0.95, 0.45))
+		_world_view.draw_rect(Rect2(kp - KID_FOOT_HALF, KID_FOOT_HALF * 2.0), Color("4ff5f5"), false, 1.5)
 	if _kid_tex != null:
 		var fw := float(_kid_tex.get_width()) / 3.0
 		var fh := float(_kid_tex.get_height())
@@ -726,7 +976,6 @@ func _draw_exploration() -> void:
 		_world_view.draw_texture_rect_region(_kid_tex, Rect2(-14.0, -34.0, 28.0, 38.0), src)
 		_world_view.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# Etykiety obiektów w zasięgu rysowane NAD Dzieciakiem (zero przesłaniania czapką!)
 	for al in active_labels:
 		var sp: Vector2 = al[0]
 		var lbl: String = al[1]
@@ -735,10 +984,9 @@ func _draw_exploration() -> void:
 		_world_view.draw_rect(Rect2(sp.x - bw * 0.5, sp.y - 46.0, bw, 14.0), Palette.AMBER_LAMP, false, 1.0)
 		PixelArt.draw_text_centered(_world_view, sp.x, sp.y - 36.0, lbl, 6, Palette.CREAM)
 
-	# Kompas wskazujący 4 strefy śledztwa, gdy gracz jest poza nimi
 	var zone_hints := [
 		["Podwórko", Vector2(1042, 524)],
-		["Kiosk Ruchu", Vector2(656, 756)],
+		["Kiosk Ruchu", Vector2(656, 754)],
 		["Piwnica 14", Vector2(898, 838)],
 		["Garaże", Vector2(1136, 926)],
 	]
@@ -752,17 +1000,17 @@ func _draw_exploration() -> void:
 			PixelArt.draw_text_centered(_world_view, edge.x, edge.y + 3, "→ " + String(zh[0]), 6, Palette.AMBER_LAMP)
 
 	if _found_flash_t > 0.0:
-		_world_view.draw_rect(Rect2(120, 286, 400, 24), Color("28472ae8"))
-		_world_view.draw_rect(Rect2(120, 286, 400, 24), Palette.PATIENCE_HIGH, false, 1.5)
+		_world_view.draw_rect(Rect2(100, 286, 440, 24), Color("28472ae8"))
+		_world_view.draw_rect(Rect2(100, 286, 440, 24), Palette.PATIENCE_HIGH, false, 1.5)
 		PixelArt.draw_text_centered(_world_view, 320.0, 301.0, _found_flash_text, 7, Palette.CREAM)
 
 
 func _draw_board() -> void:
 	_board_layer.draw_rect(Rect2(0, 0, 640, 360), Color("261f19"))
-	_board_layer.draw_rect(Rect2(14, 38, 612, 266), Color("5b432e"))
-	_board_layer.draw_rect(Rect2(14, 38, 612, 266), Color("362619"), false, 3.0)
+	_board_layer.draw_rect(Rect2(14, 38, 612, 180), Color("5b432e"))
+	_board_layer.draw_rect(Rect2(14, 38, 612, 180), Color("362619"), false, 3.0)
 	_board_layer.draw_rect(Rect2(14, 8, 612, 24), Color("181a1b"))
-	PixelArt.draw_text(_board_layer, 24.0, 23.0, "TABLICA DOWODOWA DZIECIAKA · POŁĄCZ ZEBRANE TROPY CZERWONĄ NITKĄ (%d/3)" % linked_pairs.size(), 8, Palette.AMBER_LAMP)
+	PixelArt.draw_text(_board_layer, 22.0, 23.0, "TABLICA DEDUKCJI · POŁĄCZ SPÓJNE TROPY (%d/3) I ODRZUĆ SPRZECZNE RELACJE" % linked_pairs.size(), 7, Palette.AMBER_LAMP)
 
 	for lp in linked_pairs:
 		if _card_rects.has(lp[0]) and _card_rects.has(lp[1]):
@@ -774,4 +1022,4 @@ func _draw_board() -> void:
 			_board_layer.draw_circle(pa, 4.0, Color("f04d43"))
 			_board_layer.draw_circle(pb, 4.0, Color("f04d43"))
 
-	PixelArt.draw_text_centered(_board_layer, 320.0, 294.0, _status_msg, 7, Palette.CREAM)
+	PixelArt.draw_text_centered(_board_layer, 320.0, 212.0, _status_msg, 7, Palette.CREAM)
