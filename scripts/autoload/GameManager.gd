@@ -98,37 +98,58 @@ func go_to_neighborhood_hub() -> void:
 	_change_scene(SCENE_HUB)
 
 
+func get_minigame_id_for_mission(mission: MissionData) -> StringName:
+	if mission == null:
+		return &""
+	if mission.id == &"mission_water_leak" or mission.type == MissionData.MissionType.WATER_LEAK:
+		return &"pipe_repair"
+	if mission.id == &"mission_wigry_investigation":
+		return &"wigry_investigation"
+	if mission.id == &"mission_admin_inspection":
+		return &"inspection_audit"
+	if mission.id == &"mission_heating_repair" or mission.repair_scenario_id == &"heating":
+		return &"heating_control"
+	return &""
+
+
 func launch_minigame(mg_id: StringName) -> bool:
 	if not MINIGAME_SCENES.has(mg_id):
 		return false
+	var scene_path := String(MINIGAME_SCENES[mg_id])
+	if not ResourceLoader.exists(scene_path):
+		return false
+	# Globalna blokada 1 próby tej samej minigry dziennie (Etap 3)!
+	var check := GameState.can_play_minigame_today(mg_id)
+	if not bool(check.get("ok", true)):
+		GameState.last_block_message = String(check.get("message", "Ta aktywność została już dzisiaj rozegrana. Wróć do niej jutro."))
+		if AudioManager != null:
+			AudioManager.play_error()
+		return false
 	if AudioManager != null:
 		AudioManager.play_click()
+	GameState.register_minigame_attempt_start(mg_id)
 	GameState.begin_phase(mg_id)
-	_change_scene(String(MINIGAME_SCENES[mg_id]))
+	_change_scene(scene_path)
 	return true
 
 
 func launch_mission(mission: MissionData) -> bool:
+	var mapped_mg := get_minigame_id_for_mission(mission)
+	if mapped_mg != &"":
+		var check := GameState.can_play_minigame_today(mapped_mg)
+		if not bool(check.get("ok", true)):
+			GameState.last_block_message = String(check.get("message", "Ta aktywność została już dzisiaj rozegrana. Wróć do niej jutro."))
+			if AudioManager != null:
+				AudioManager.play_error()
+			return false
 	if not GameState.start_mission(mission):
 		return false
 	if AudioManager != null:
 		AudioManager.play_click()
-	# Routing kluczowych misji kampanii na nowe, zróżnicowane minigry v0.7!
-	if mission.id == &"mission_water_leak":
-		GameState.begin_phase(&"pipe_repair")
-		_change_scene(MINIGAME_SCENES[&"pipe_repair"])
-		return true
-	if mission.id == &"mission_wigry_investigation":
-		GameState.begin_phase(&"wigry_investigation")
-		_change_scene(MINIGAME_SCENES[&"wigry_investigation"])
-		return true
-	if mission.id == &"mission_admin_inspection":
-		GameState.begin_phase(&"inspection_audit")
-		_change_scene(MINIGAME_SCENES[&"inspection_audit"])
-		return true
-	if mission.id == &"mission_heating_repair" or mission.repair_scenario_id == &"heating":
-		GameState.begin_phase(&"heating_control")
-		_change_scene(MINIGAME_SCENES[&"heating_control"])
+	if mapped_mg != &"":
+		GameState.register_minigame_attempt_start(mapped_mg)
+		GameState.begin_phase(mapped_mg)
+		_change_scene(MINIGAME_SCENES[mapped_mg])
 		return true
 
 	match mission.type:
@@ -141,9 +162,6 @@ func launch_mission(mission: MissionData) -> bool:
 		MissionData.MissionType.CONFLICT:
 			GameState.begin_phase(&"conflict")
 			_change_scene(SCENE_CONFLICT)
-		MissionData.MissionType.WATER_LEAK:
-			GameState.begin_phase(&"pipe_repair")
-			_change_scene(MINIGAME_SCENES[&"pipe_repair"])
 		MissionData.MissionType.INVESTIGATION:
 			GameState.begin_phase(&"investigation")
 			_change_scene(SCENE_INVESTIGATION)

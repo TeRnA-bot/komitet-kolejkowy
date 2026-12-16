@@ -117,6 +117,17 @@ func release_assignment(member_id: StringName) -> void:
 		state[member_id]["assigned_mission"] = &""
 
 
+func is_resting(member_id: StringName) -> bool:
+	return get_status(member_id) == Status.RESTING
+
+
+func wake_from_rest(member_id: StringName) -> void:
+	ensure_member(member_id)
+	if state[member_id]["status"] == Status.RESTING:
+		state[member_id]["status"] = Status.AVAILABLE
+		state[member_id]["assigned_mission"] = &""
+
+
 func set_resting(member_id: StringName) -> void:
 	ensure_member(member_id)
 	state[member_id]["status"] = Status.RESTING

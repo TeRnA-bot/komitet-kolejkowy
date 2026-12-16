@@ -116,37 +116,59 @@ const HORSE_CART_PTS: Array[Vector2] = [
 	Vector2(2032, 906),
 ]
 
-## Wspólna skala świata v0.7 (człowiek 1.72 m ≈ 27 px wys.; Maluch 3.05 m = 42 px dł.;
-## Jelcz PR110 12.0 m = 136 px [3.24× Malucha!]; Ikarus 280 16.5 m = 168 px [4.00× Malucha!]).
+## Wspólna skala świata v1.0 (Sekcja 4.1 — proporcje względem Fiata 126p = 36 px [1.0×] i Człowieka = 27 px):
+## Fiat 126p 1.0× (36 px) · Syrena/125p 1.4× (50 px) · Polonez/Żuk 1.5× (54 px) · Nysa 1.6× (58 px)
+## Star 200 2.4× (86 px) · Jelcz 043 3.6× (130 px) · Jelcz PR110 4.0× (144 px) · Ikarus 280 5.4× (194 px)!
 const HUMAN_REF_HEIGHT_PX := 27.0
 const VEHICLE_SPECS := {
-	"fiat126p":         {"sub": "cars",       "file": "fiat126p",       "speed": 62.0, "frames": 1, "weight": 40, "role": "car",      "sound": &"veh_maluch",    "anchor_y": 33.0, "real_m": 3.05,  "target_len_px": 42.0},
-	"syrena":           {"sub": "cars",       "file": "syrena105",      "speed": 54.0, "frames": 1, "weight": 6,  "role": "car",      "sound": &"veh_syrena",    "anchor_y": 38.0, "real_m": 4.04,  "target_len_px": 56.0},
-	"fiat125p":         {"sub": "cars",       "file": "fiat125p",       "speed": 68.0, "frames": 1, "weight": 28, "role": "car",      "sound": &"veh_fiat125p",  "anchor_y": 38.0, "real_m": 4.23,  "target_len_px": 58.0},
-	"polonez":          {"sub": "cars",       "file": "polonez",        "speed": 70.0, "frames": 1, "weight": 15, "role": "car",      "sound": &"veh_polonez",   "anchor_y": 38.0, "real_m": 4.27,  "target_len_px": 59.0},
-	"zuk":              {"sub": "vans",       "file": "zuk_a07",        "speed": 52.0, "frames": 1, "weight": 6,  "role": "van",      "sound": &"veh_zuk",       "anchor_y": 44.0, "real_m": 4.31,  "target_len_px": 64.0},
-	"nysa":             {"sub": "vans",       "file": "nysa_522",       "speed": 54.0, "frames": 1, "weight": 5,  "role": "van",      "sound": &"veh_nysa",      "anchor_y": 44.0, "real_m": 4.50,  "target_len_px": 68.0},
-	"star200":          {"sub": "vans",       "file": "star_200",       "speed": 44.0, "frames": 1, "weight": 0,  "role": "delivery", "sound": &"veh_star",      "anchor_y": 50.0, "real_m": 6.65,  "target_len_px": 92.0},
-	"jelcz_ogorek":     {"sub": "buses",      "file": "jelcz_ogorek",   "speed": 38.0, "frames": 1, "weight": 0,  "role": "bus",      "sound": &"veh_jelcz",     "anchor_y": 58.0, "real_m": 10.87, "target_len_px": 126.0},
-	"jelcz_pr110":      {"sub": "buses",      "file": "jelcz_pr110",    "speed": 42.0, "frames": 1, "weight": 0,  "role": "bus",      "sound": &"veh_jelcz",     "anchor_y": 58.0, "real_m": 12.00, "target_len_px": 136.0},
-	"ikarus_280":       {"sub": "buses",      "file": "ikarus_280",     "speed": 38.0, "frames": 1, "weight": 0,  "role": "bus",      "sound": &"veh_ikarus",    "anchor_y": 64.0, "real_m": 16.50, "target_len_px": 168.0},
-	"fiat125p_mo":      {"sub": "services",   "file": "fiat125p_mo",    "speed": 64.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_fiat125p",  "anchor_y": 38.0, "real_m": 4.23,  "target_len_px": 58.0},
-	"nysa_mo":          {"sub": "services",   "file": "nysa_mo",        "speed": 58.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_nysa",      "anchor_y": 44.0, "real_m": 4.50,  "target_len_px": 68.0},
-	"fiat125p_karetka": {"sub": "services",   "file": "nysa_karetka",   "speed": 64.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_nysa",      "anchor_y": 44.0, "real_m": 4.50,  "target_len_px": 68.0},
-	"star_straz":       {"sub": "services",   "file": "star_straz",     "speed": 50.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_star",      "anchor_y": 50.0, "real_m": 6.80,  "target_len_px": 94.0},
-	"smieciarka_mpo":   {"sub": "services",   "file": "smieciarka_mpo", "speed": 38.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_star",      "anchor_y": 50.0, "real_m": 6.70,  "target_len_px": 92.0},
-	"zuk_techniczny":   {"sub": "services",   "file": "zuk_techniczny", "speed": 50.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_zuk",       "anchor_y": 44.0, "real_m": 4.31,  "target_len_px": 64.0},
-	"horse_cart":       {"sub": "horse_cart", "file": "horse_cart",     "speed": 22.0, "frames": 4, "weight": 0,  "role": "cart",     "sound": &"veh_horse_cart","anchor_y": 36.0, "real_m": 4.80,  "target_len_px": 72.0},
+	"fiat126p":         {"sub": "cars",       "file": "fiat126p",       "speed": 62.0, "frames": 1, "weight": 40, "role": "car",      "sound": &"veh_maluch",    "anchor_y": 33.0, "real_m": 3.05,  "target_len_px": 36.0},
+	"syrena":           {"sub": "cars",       "file": "syrena105",      "speed": 54.0, "frames": 1, "weight": 6,  "role": "car",      "sound": &"veh_syrena",    "anchor_y": 38.0, "real_m": 4.04,  "target_len_px": 50.0},
+	"fiat125p":         {"sub": "cars",       "file": "fiat125p",       "speed": 68.0, "frames": 1, "weight": 28, "role": "car",      "sound": &"veh_fiat125p",  "anchor_y": 38.0, "real_m": 4.23,  "target_len_px": 50.0},
+	"polonez":          {"sub": "cars",       "file": "polonez",        "speed": 70.0, "frames": 1, "weight": 15, "role": "car",      "sound": &"veh_polonez",   "anchor_y": 38.0, "real_m": 4.27,  "target_len_px": 54.0},
+	"zuk":              {"sub": "vans",       "file": "zuk_a07",        "speed": 52.0, "frames": 1, "weight": 6,  "role": "van",      "sound": &"veh_zuk",       "anchor_y": 44.0, "real_m": 4.31,  "target_len_px": 54.0},
+	"nysa":             {"sub": "vans",       "file": "nysa_522",       "speed": 54.0, "frames": 1, "weight": 5,  "role": "van",      "sound": &"veh_nysa",      "anchor_y": 44.0, "real_m": 4.50,  "target_len_px": 58.0},
+	"star200":          {"sub": "vans",       "file": "star_200",       "speed": 44.0, "frames": 1, "weight": 0,  "role": "delivery", "sound": &"veh_star",      "anchor_y": 50.0, "real_m": 6.65,  "target_len_px": 86.0},
+	"jelcz_ogorek":     {"sub": "buses",      "file": "jelcz_ogorek",   "speed": 38.0, "frames": 1, "weight": 0,  "role": "bus",      "sound": &"veh_jelcz",     "anchor_y": 58.0, "real_m": 10.87, "target_len_px": 130.0},
+	"jelcz_pr110":      {"sub": "buses",      "file": "jelcz_pr110",    "speed": 42.0, "frames": 1, "weight": 0,  "role": "bus",      "sound": &"veh_jelcz",     "anchor_y": 58.0, "real_m": 12.00, "target_len_px": 144.0},
+	"ikarus_280":       {"sub": "buses",      "file": "ikarus_280",     "speed": 38.0, "frames": 1, "weight": 0,  "role": "bus",      "sound": &"veh_ikarus",    "anchor_y": 64.0, "real_m": 16.50, "target_len_px": 194.0},
+	"fiat125p_mo":      {"sub": "services",   "file": "fiat125p_mo",    "speed": 64.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_fiat125p",  "anchor_y": 38.0, "real_m": 4.23,  "target_len_px": 50.0},
+	"nysa_mo":          {"sub": "services",   "file": "nysa_mo",        "speed": 58.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_nysa",      "anchor_y": 44.0, "real_m": 4.50,  "target_len_px": 58.0},
+	"fiat125p_karetka": {"sub": "services",   "file": "nysa_karetka",   "speed": 64.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_nysa",      "anchor_y": 44.0, "real_m": 4.50,  "target_len_px": 58.0},
+	"star_straz":       {"sub": "services",   "file": "star_straz",     "speed": 50.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_star",      "anchor_y": 50.0, "real_m": 6.80,  "target_len_px": 88.0},
+	"smieciarka_mpo":   {"sub": "services",   "file": "smieciarka_mpo", "speed": 38.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_star",      "anchor_y": 50.0, "real_m": 6.70,  "target_len_px": 86.0},
+	"zuk_techniczny":   {"sub": "services",   "file": "zuk_techniczny", "speed": 50.0, "frames": 1, "weight": 0,  "role": "service",  "sound": &"veh_zuk",       "anchor_y": 44.0, "real_m": 4.31,  "target_len_px": 54.0},
+	"horse_cart":       {"sub": "horse_cart", "file": "horse_cart",     "speed": 22.0, "frames": 4, "weight": 0,  "role": "cart",     "sound": &"veh_horse_cart","anchor_y": 36.0, "real_m": 4.80,  "target_len_px": 68.0},
 }
 
+static var _content_width_cache: Dictionary = {}
 
+
+## Oblicza skalę na podstawie RZECZYWISTYCH pikseli zawartości sprite'a (get_used_rect), a nie samego rozmiaru PNG!
 static func compute_sprite_scale(kind: String, tex: Texture2D, frames: int) -> float:
 	if tex == null:
 		return 1.0
 	var spec: Dictionary = VEHICLE_SPECS.get(kind, VEHICLE_SPECS["fiat126p"])
-	var target_len := float(spec.get("target_len_px", 58.0))
-	var frame_w := maxf(1.0, float(tex.get_width()) / float(maxi(1, frames)))
-	return target_len / frame_w
+	var target_len := float(spec.get("target_len_px", 54.0))
+	var cache_key := "%s|%d|%d" % [tex.resource_path, tex.get_rid().get_id(), frames]
+	var used_w := 0.0
+	if _content_width_cache.has(cache_key):
+		used_w = float(_content_width_cache[cache_key])
+	else:
+		var frame_w := maxf(1.0, float(tex.get_width()) / float(maxi(1, frames)))
+		used_w = frame_w
+		var img := tex.get_image()
+		if img != null and not img.is_empty():
+			if frames <= 1:
+				var ur := img.get_used_rect()
+				if ur.size.x > 8:
+					used_w = float(ur.size.x)
+			else:
+				var sub := img.get_region(Rect2i(0, 0, int(frame_w), img.get_height()))
+				var ur := sub.get_used_rect()
+				if ur.size.x > 8:
+					used_w = float(ur.size.x)
+		_content_width_cache[cache_key] = used_w
+	return target_len / maxf(1.0, used_w)
 
 
 static func verify_scale_hierarchy() -> Dictionary:
@@ -157,12 +179,12 @@ static func verify_scale_hierarchy() -> Dictionary:
 	for k in order:
 		var l := float(VEHICLE_SPECS[k]["target_len_px"])
 		lengths[k] = l
-		if l <= prev:
+		if l < prev:
 			ok = false
 		prev = l
 	var bus_ratio := float(lengths["jelcz_pr110"]) / maxf(1.0, float(lengths["fiat126p"]))
 	var ikarus_ratio := float(lengths["ikarus_280"]) / maxf(1.0, float(lengths["fiat126p"]))
-	if bus_ratio < 2.8 or ikarus_ratio < 3.6:
+	if bus_ratio < 3.9 or ikarus_ratio < 5.2:
 		ok = false
 	return {
 		"ok": ok,
@@ -376,18 +398,28 @@ func verify_asphalt_paths(mask_img: Image) -> Dictionary:
 			continue
 		var curve := p_node.curve
 		var clen := curve.get_baked_length()
-		var wheel_half_w := 11.0 if pid in [&"bus_lane_nw", &"bus_lane_se"] else 8.0
+		var is_bus_path := pid in [&"bus_lane_nw", &"bus_lane_se"]
+		var wheel_half_w := 12.0 if is_bus_path else 8.0
+		var axle_half_l := 14.0 if is_bus_path else 9.0
 		var steps := int(clen / 10.0)
 		for i in range(steps + 1):
 			var off := (float(i) / float(maxi(steps, 1))) * clen
 			var pt := curve.sample_baked(off)
-			if pt.x < 16.0 or pt.x >= mw - 16.0 or pt.y < 16.0 or pt.y >= mh - 16.0:
+			if pt.x < 24.0 or pt.x >= mw - 24.0 or pt.y < 24.0 or pt.y >= mh - 24.0:
 				continue
 			var look := curve.sample_baked(minf(off + 4.0, clen))
 			var t := (look - pt).normalized()
 			var perp := Vector2(-t.y, t.x)
-			for side: float in [0.0, -wheel_half_w, wheel_half_w]:
-				var sample_p: Vector2 = pt + perp * side
+			# Sprawdzamy pełny obrys podwozia pojazdu (środek + 4 koła: przód/tył × lewo/prawo!)
+			var footprint := [
+				Vector2.ZERO,
+				perp * -wheel_half_w + t * axle_half_l,
+				perp * wheel_half_w + t * axle_half_l,
+				perp * -wheel_half_w - t * axle_half_l,
+				perp * wheel_half_w - t * axle_half_l,
+			]
+			for fp in footprint:
+				var sample_p: Vector2 = pt + (fp as Vector2)
 				var sx := clampi(int(round(sample_p.x)), 0, mw - 1)
 				var sy := clampi(int(round(sample_p.y)), 0, mh - 1)
 				total_samples += 1

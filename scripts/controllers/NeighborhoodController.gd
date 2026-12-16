@@ -300,6 +300,8 @@ var _selected_loc: Dictionary = {}
 var _toast_timer := 0.0
 var _pulse_time := 0.0
 var _service_spawned_for_day := -1
+var chronicle_panel: ChroniclePanel = null
+var chronicle_btn: Button = null
 
 # Kamera 2048×1138: 0=Całe osiedle (0.3125x), 1=Osiedle (0.62x), 2=Bliskie zbliżenie (1.0x)
 var overview_mode: bool = false
@@ -344,11 +346,51 @@ func _ready() -> void:
 	hover_tooltip.visible = false
 
 	_bind_interactive_buildings()
+	_setup_chronicle_ui()
 	map_camera.position = _cam_target
 	map_camera.make_current()
 	_apply_zoom_tier(1, false)
 	_create_map_pins()
 	_refresh()
+
+
+func _setup_chronicle_ui() -> void:
+	# Stały przycisk Kroniki w dolnym pasku mapy osiedla
+	var hbox := save_btn.get_parent() as HBoxContainer
+	if hbox != null:
+		chronicle_btn = Button.new()
+		chronicle_btn.name = "ChronicleBtn"
+		chronicle_btn.add_theme_font_size_override("font_size", 8)
+		chronicle_btn.text = "Kronika"
+		chronicle_btn.tooltip_text = "Kronika Komitetu Osiedlowego — dziennik wydarzeń, nagród i audycji Radia Unitra [K]."
+		chronicle_btn.pressed.connect(open_chronicle)
+		hbox.add_child(chronicle_btn)
+		hbox.move_child(chronicle_btn, residents_btn.get_index())
+	# Ekran zeszytu w kratkę Kroniki Komitetu
+	chronicle_panel = ChroniclePanel.new()
+	chronicle_panel.name = "ChroniclePanel"
+	chronicle_panel.visible = false
+	chronicle_panel.focus_location_requested.connect(_on_chronicle_focus_location)
+	$UILayer/UIRoot.add_child(chronicle_panel)
+
+
+func open_chronicle() -> void:
+	if chronicle_panel == null:
+		return
+	loc_overlay.visible = false
+	modal_overlay.visible = false
+	if AudioManager != null:
+		AudioManager.play_click()
+	chronicle_panel.open_latest()
+
+
+func _on_chronicle_focus_location(lid: StringName) -> void:
+	for loc in LOCATIONS:
+		if loc["id"] == lid:
+			_cam_target = loc["pos"]
+			map_camera.position = _cam_target
+			_open_location(loc)
+			return
 
 
 func _bind_interactive_buildings() -> void:
@@ -702,7 +744,7 @@ func _refresh() -> void:
 			main_col = Color("f2a89b")
 	var opt_prog := GameState.missions.get_optional_progress()
 
-	day_header_lbl.text = "DZIEŃ %d/%d · ZIMA IDZIE · %d" % [day_disp, CampaignManager.CHAPTER_1_DAYS, GameState.CANON_YEAR]
+	day_header_lbl.text = "DZIEŃ %d/%d · %s" % [day_disp, CampaignManager.CHAPTER_1_DAYS, GameState.campaign.get_day_theme().to_upper()]
 	ap_progress_lbl.text = "Wykorzystane punkty akcji: %d/%d" % [spent, max_ap]
 	ap_progress_lbl.add_theme_color_override("font_color", Color("9cd184") if spent >= GameState.MIN_ACTIONS_PER_DAY else Palette.AMBER_LAMP)
 	main_mission_lbl.text = "Zadanie główne: %s" % main_st_txt
@@ -1039,16 +1081,30 @@ func _append_location_minigames(lid: StringName) -> void:
 	var hdr := Label.new()
 	hdr.add_theme_font_size_override("font_size", 8)
 	hdr.add_theme_color_override("font_color", Color("86d98a"))
-	hdr.text = "INTERAKTYWNE MINIGRY W TEJ LOKACJI (v0.8):"
+	hdr.text = "AKTYWNOŚCI OSIEDLOWE W TEJ LOKACJI (ROTACJA DNIA %d):" % GameState.campaign.day_number
 	loc_actions_box.add_child(hdr)
 	for of in offers:
+		var mg_id: StringName = of["id"]
+		var in_rot := GameState.campaign.is_minigame_in_today_rotation(mg_id)
+		var att_check := GameState.can_play_minigame_today(mg_id)
+		var can_play := bool(att_check.get("ok", true))
 		var btn := Button.new()
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.add_theme_font_size_override("font_size", 7)
-		btn.text = "► " + String(of["label"])
-		btn.add_theme_stylebox_override("normal", ThemeBuilder.make_stamp_button(Color("284231"), Palette.PATIENCE_HIGH))
-		var mg_id: StringName = of["id"]
-		btn.pressed.connect(func() -> void: GameManager.launch_minigame(mg_id))
+		if not can_play:
+			btn.text = "✗ [ROZEGRANO DZIŚ] %s\n   %s" % [String(of["label"]), String(att_check.get("message", "Ta aktywność została już dzisiaj rozegrana. Wróć do niej jutro."))]
+			btn.disabled = true
+		elif not in_rot:
+			btn.text = "• [INNY DZIEŃ ROTACJI] %s (aktywne w innym dniu kampanii)" % String(of["label"])
+			btn.disabled = true
+		else:
+			btn.text = "► " + String(of["label"])
+			btn.add_theme_stylebox_override("normal", ThemeBuilder.make_stamp_button(Color("284231"), Palette.PATIENCE_HIGH))
+			btn.pressed.connect(func() -> void:
+				if not GameManager.launch_minigame(mg_id):
+					_show_toast(GameState.last_block_message if GameState.last_block_message != "" else "Ta aktywność została już dzisiaj rozegrana. Wróć do niej jutro.")
+			)
 		loc_actions_box.add_child(btn)
 
 

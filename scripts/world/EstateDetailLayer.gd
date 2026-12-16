@@ -33,7 +33,25 @@ const STAIRWELL_DOORS := [
 	{"pos": Vector2(932, 676),  "kl": "KL. I"},
 	{"pos": Vector2(1070, 692), "kl": "KL. II"},
 	{"pos": Vector2(822, 540),  "kl": "KL. III"},
-	{"pos": Vector2(1456, 940), "kl": "KL. I"},
+	{"pos": Vector2(1445, 922), "kl": "KL. I"},
+	{"pos": Vector2(1512, 944), "kl": "KL. II"},
+]
+
+const BALCONY_DETAILS := [
+	# Ostre pikselowe balkony wielkiej płyty w Zbliżeniu 1:1 (pelargonie, balustrady, suszące się pranie!)
+	{"pos": Vector2(898, 614),  "flowers": true,  "laundry": false},
+	{"pos": Vector2(954, 632),  "flowers": false, "laundry": true},
+	{"pos": Vector2(1038, 646), "flowers": true,  "laundry": true},
+	{"pos": Vector2(1082, 660), "flowers": false, "laundry": false},
+	{"pos": Vector2(1418, 846), "flowers": true,  "laundry": false},
+	{"pos": Vector2(1486, 868), "flowers": false, "laundry": true},
+]
+
+const SHOP_SIGNS_LOD2 := [
+	{"pos": Vector2(246, 566), "text": "DEWIZY I BONY PEKAO", "bg": Color("193a6b"), "fg": Color("f0cb48")},
+	{"pos": Vector2(496, 636), "text": "GODZ. OTWARCIA 6–18", "bg": Color("ece4d0"), "fg": Color("b32620")},
+	{"pos": Vector2(624, 728), "text": "PRASA · BILETY MPK",  "bg": Color("1f466e"), "fg": Color("f2eee4")},
+	{"pos": Vector2(1612, 924),"text": "WARSZTAT NAPRAWCZY",  "bg": Color("3d342a"), "fg": Color("e6c260")},
 ]
 
 const BENCHES := [
@@ -136,14 +154,58 @@ func _draw() -> void:
 	if lod_tier < 2:
 		return
 
-	# === LOD 2 (ZBLIŻENIE 1:1): pełna ostrość pikseli — skrzynki, klatki, plakaty, mleko ===
-	# Drzwi klatek schodowych z numeracją (bez dublowania oryginalnych okien na elewacji!)
+	# === LOD 2 (ZBLIŻENIE 1:1): pełna ostrość pikseli — balkony, okna, drzwi, skrzynki, szyldy, plakaty ===
+	# Ostre pikselowe okna z firankami i wieczornym światłem
+	for wp: Vector2 in DETAIL_WINDOWS:
+		var p := wp.round()
+		var lit := evening_alpha > 0.25 and (int(p.x + p.y) % 3 != 0)
+		var glass_col := Color(0.95, 0.78, 0.36, 0.78 * evening_alpha) if lit else Color(0.16, 0.20, 0.24, 0.62)
+		draw_rect(Rect2(p.x - 5, p.y - 5, 10, 10), Color("282a2c", 0.85))
+		draw_rect(Rect2(p.x - 4, p.y - 4, 8, 8), glass_col)
+		draw_line(Vector2(p.x, p.y - 4), Vector2(p.x, p.y + 4), Color("c8c2b4", 0.7), 1.0)
+		draw_line(Vector2(p.x - 4, p.y), Vector2(p.x + 4, p.y), Color("c8c2b4", 0.6), 1.0)
+		draw_line(Vector2(p.x - 5, p.y + 5), Vector2(p.x + 5, p.y + 5), Color("88857d"), 1.0)
+
+	# Ostre balkony z balustradą, doniczkami pelargonii i suszącym się praniem
+	for bd in BALCONY_DETAILS:
+		var p: Vector2 = (bd["pos"] as Vector2).round()
+		draw_rect(Rect2(p.x - 10, p.y - 3, 20, 8), Color("4e4c47", 0.90))
+		draw_rect(Rect2(p.x - 10, p.y - 3, 20, 8), Color("242321"), false, 1.0)
+		for bx in range(-8, 10, 4):
+			draw_line(Vector2(p.x + bx, p.y - 3), Vector2(p.x + bx, p.y + 4), Color("2d2d2c"), 1.0)
+		if bool(bd["flowers"]):
+			draw_rect(Rect2(p.x - 7, p.y - 5, 6, 3), Color("3c6e38"))
+			draw_rect(Rect2(p.x - 6, p.y - 6, 2, 2), Color("cf3e36"))
+			draw_rect(Rect2(p.x - 3, p.y - 6, 2, 2), Color("d94c44"))
+		if bool(bd["laundry"]):
+			draw_line(Vector2(p.x - 6, p.y - 7), Vector2(p.x + 7, p.y - 7), Color("b8b4aa", 0.7), 1.0)
+			draw_rect(Rect2(p.x - 4, p.y - 7, 4, 4), Color("e6e2d5"))
+			draw_rect(Rect2(p.x + 2, p.y - 7, 4, 5), Color("7da2bf"))
+
+	# Ostre szyldy lokali usługowych w zbliżeniu 1:1
+	for sg in SHOP_SIGNS_LOD2:
+		var p: Vector2 = (sg["pos"] as Vector2).round()
+		var txt: String = sg["text"]
+		var bw := float(txt.length()) * 4.1 + 10.0
+		var r := Rect2(roundf(p.x - bw * 0.5), roundf(p.y - 6.0), bw, 11.0)
+		draw_rect(r, sg["bg"])
+		draw_rect(r, Color("141414"), false, 1.0)
+		PixelArt.draw_text_centered(self, p.x, r.position.y + 8.5, txt, 6, sg["fg"], Color(0, 0, 0, 0))
+
+	# Rozkład jazdy na słupku przystanku linii 127
+	var tt := Rect2(842, 804, 18, 12)
+	draw_rect(tt, Color("ece5cf"))
+	draw_rect(tt, Color("2d2b26"), false, 1.0)
+	PixelArt.draw_text_centered(self, tt.get_center().x, tt.position.y + 8.5, "127", 6, Color("9e241d"), Color(0, 0, 0, 0))
+
+	# Drzwi klatek schodowych z numeracją i zadaszeniem
 	for sw in STAIRWELL_DOORS:
 		var p: Vector2 = (sw["pos"] as Vector2).round()
-		draw_rect(Rect2(p.x - 6, p.y - 11, 12, 12), Color("282a2c"))
-		draw_rect(Rect2(p.x - 4, p.y - 9, 8, 9), Color("4c4237"))
-		draw_rect(Rect2(p.x - 10, p.y - 19, 20, 8), Color("1f3c66"))
-		PixelArt.draw_text_centered(self, p.x, p.y - 12.5, String(sw["kl"]), 6, Color("f0ece0"), Color(0, 0, 0, 0))
+		draw_rect(Rect2(p.x - 7, p.y - 12, 14, 13), Color("282a2c"))
+		draw_rect(Rect2(p.x - 5, p.y - 10, 10, 10), Color("4c4237"))
+		draw_rect(Rect2(p.x + 1, p.y - 6, 2, 2), Color("d6b24c")) # klamka!
+		draw_rect(Rect2(p.x - 10, p.y - 20, 20, 8), Color("1f3c66"))
+		PixelArt.draw_text_centered(self, p.x, p.y - 13.5, String(sw["kl"]), 6, Color("f0ece0"), Color(0, 0, 0, 0))
 
 	# Czerwone skrzynki pocztowe
 	if _tex_mailbox != null:

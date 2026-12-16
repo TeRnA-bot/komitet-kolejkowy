@@ -231,15 +231,15 @@ func _build_queue_v2_ui() -> void:
 
 	_uncle_btn = Button.new()
 	_uncle_btn.add_theme_font_size_override("font_size", 6)
-	_uncle_btn.text = "Wujek: Waga"
-	_uncle_btn.tooltip_text = "Wujek z wąsem reguluje wagę: kończy przerwę, przyspiesza kasę (+20% przez 18s) i wydłuża otwarcie o +12s!"
+	_uncle_btn.text = "Wujek: Przerwa"
+	_uncle_btn.tooltip_text = "Wujek rozmawia z kierowniczką: kończy i blokuje przerwy na 35s, kasa +20% (18s) i +12s do zamknięcia!"
 	_uncle_btn.pressed.connect(func() -> void: controller.uncle_support_action())
 	th.add_child(_uncle_btn)
 
 	_neighbor_btn = Button.new()
 	_neighbor_btn.add_theme_font_size_override("font_size", 6)
-	_neighbor_btn.text = "Sąsiad: +Stołek"
-	_neighbor_btn.tooltip_text = "Sąsiad ze stołkiem dostawia +1 Stołek i odciąża najzmęczoną osobę w kolejce (+18 Cierpliwości, +3 Podejrzeń)."
+	_neighbor_btn.text = "Sąsiad: Podmiana"
+	_neighbor_btn.tooltip_text = "Sąsiad ze stołkiem podmienia zmęczoną jednostkę ze świeżą z rezerwy BEZ utraty miejsca (+1 Stołek, lub +24 Cierpliwości)!"
 	_neighbor_btn.pressed.connect(func() -> void: controller.neighbor_support_action())
 	th.add_child(_neighbor_btn)
 
@@ -354,7 +354,7 @@ func _refresh_all() -> void:
 	resources_label.tooltip_text = "Zasoby z przygotowań:\n• Termosy (%d): +35 Cierpliwości\n• Listy społeczne (%d): umiejętność Kuzyna\n• Stołki (%d): trzymają miejsce po wycofaniu" \
 			% [GameState.thermoses, GameState.queue_lists, GameState.stools]
 
-	# Panel szacunku zapasów (Etap 5.1) — liczone na żywo z rzeczywistego tempa obsługi!
+	# Panel ilości towaru i prognozy (Sekcja 6.2 v1.0) — wyraźne rozróżnienie pewnych danych i szacunku!
 	var selling := (controller.queue_stage == DayPhaseController.QueueStage.SELLING and not controller.finished)
 	if _stock_info_bar != null:
 		_stock_info_bar.visible = selling
@@ -363,9 +363,9 @@ func _refresh_all() -> void:
 			var dep_s := ceili(float(est["est_depletion_sec"]))
 			var dep_m := dep_s / 60
 			var dep_r := dep_s % 60
-			_stock_info_lbl.text = "ZAPAS: %d/%d · Wydano: %d · Szac. klientów: ~%d · Szac. wyczerpanie: ~%02d:%02d · Zamknięcie: %02d:%02d" % [
-				int(est["current"]), int(est["max"]), int(est["issued"]),
-				int(est["est_clients_left"]), dep_m, dep_r, mins, rem
+			_stock_info_lbl.text = "%s: %d/%d PORCJI · Sprzedano: %d · Przed ladą: %d · Do zamk.: %02d:%02d · PROGNOZA (szac.): ~%02d:%02d" % [
+				short_goods.to_upper(), int(est["current"]), int(est["max"]), int(est["issued"]),
+				int(est["clients_before_counter"]), mins, rem, dep_m, dep_r
 			]
 
 	# Baner aktywnej osłony Babci „A ja tu stałam!” (Etap 4)
@@ -407,9 +407,9 @@ func _refresh_all() -> void:
 		_counter_btn.disabled = controller.counter_shove_cooldown > 0.0
 		_counter_btn.text = "Kontr.(%ds)" % ceili(controller.counter_shove_cooldown) if controller.counter_shove_cooldown > 0.0 else "Kontra"
 		_uncle_btn.disabled = controller.uncle_cooldown > 0.0
-		_uncle_btn.text = "Wujek(%ds)" % ceili(controller.uncle_cooldown) if controller.uncle_cooldown > 0.0 else "Wujek: Waga"
+		_uncle_btn.text = "Wujek(%ds)" % ceili(controller.uncle_cooldown) if controller.uncle_cooldown > 0.0 else "Wujek: Przerwa"
 		_neighbor_btn.disabled = controller.neighbor_cooldown > 0.0
-		_neighbor_btn.text = "Sąs.(%ds)" % ceili(controller.neighbor_cooldown) if controller.neighbor_cooldown > 0.0 else "Sąsiad: +Stołek"
+		_neighbor_btn.text = "Sąs.(%ds)" % ceili(controller.neighbor_cooldown) if controller.neighbor_cooldown > 0.0 else "Sąsiad: Podmiana"
 
 	for card in cards:
 		card.refresh()

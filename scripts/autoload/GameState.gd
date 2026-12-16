@@ -43,14 +43,20 @@ var random_events := RandomEventSystem.new()
 var weather := WeatherSystem.new()
 var time_of_day := TimeOfDaySystem.new()
 var humor := HumorSystem.new()
+var rewards := MinigameRewardSystem.new()
+var chronicle := CommitteeChronicle.new()
 
 var active_mission: MissionData:
 	get:
 		return missions.active_mission
 var seen_minigame_tutorials: Dictionary = {}
 var minigame_history: Array[Dictionary] = []
+var minigame_attempts_by_day: Dictionary = {} # "chX_dY::mg_id" -> {chapter, day, minigame_id, status, result, started_at}
 var investigation_progress: Dictionary = {}
 var last_cargo_result: Dictionary = {}
+var daily_cargo_orders: Dictionary = {} # "chX_dY" -> wygenerowane, rozwiązane zamówienie Żuka!
+var daily_coal_layouts: Dictionary = {} # "chX_dY" -> układ losowych przeszkód piwnicy!
+var last_block_message: String = ""
 
 var members: Array[MemberData] = []
 var upgrades: Array[UpgradeData] = []
@@ -153,6 +159,8 @@ func start_new_campaign() -> void:
 	random_events.reset()
 	weather.reset()
 	time_of_day.reset()
+	rewards.reset()
+	chronicle.reset()
 
 	suspicion = 15.0
 	building_condition = 52
@@ -165,8 +173,12 @@ func start_new_campaign() -> void:
 	evening_report = {}
 	last_xp_gains.clear()
 	minigame_history.clear()
+	minigame_attempts_by_day.clear()
 	investigation_progress.clear()
 	last_cargo_result.clear()
+	daily_cargo_orders.clear()
+	daily_coal_layouts.clear()
+	last_block_message = ""
 	level = load(DEFAULT_LEVEL) as LevelData
 
 	_prepare_current_day()
@@ -230,6 +242,7 @@ func _prepare_current_day() -> void:
 	# Pogoda i scenariusz dnia z 7-dniowej kampanii
 	weather.set_for_day(campaign.day_number)
 	var day_script := campaign.get_day_script()
+	campaign.ensure_rotation_for_day(campaign.day_number)
 	time_of_day.sync_with_cycle(&"morning", day_ap, day_ap_max)
 
 	if alarm_penalty_pending:
@@ -260,7 +273,12 @@ func _prepare_current_day() -> void:
 			morning_notes.append("Po udanym zebraniu lokatorzy sami pilnują porządku (+3 Zaufania)!")
 	morning_notes.append("Ogłoszenie na klatce: %s" % humor.get_poster_for_day(campaign.day_number))
 
-	morning_notes.append("%s: %s" % [day_script.get("title", ""), day_script.get("intro", "")])
+	morning_notes.append("%s (%s): %s" % [day_script.get("title", ""), campaign.get_day_theme(), day_script.get("intro", "")])
+	# Efekt bonusu z oszczędnej pracy kotłowni (Etap 2 nagroda za Regulację ogrzewania!)
+	if bool(rewards.active_bonuses.get("heating_low_consumption", false)):
+		rewards.active_bonuses["heating_low_consumption"] = false
+		change_building_condition(2)
+		morning_notes.append("Bonus z kotłowni: niższe zużycie opału w nocy poprawia Stan Techniczny (+2)!")
 	morning_notes.append("Stan Techniczny Budynku: %d/100 (%s) · Pogoda: %s" % [
 		building_condition, get_building_condition_tier(), weather.get_name_pl()
 	])
@@ -890,6 +908,7 @@ func build_evening_summary() -> Dictionary:
 
 	var next_script := campaign.get_day_script(campaign.day_number + 1)
 	var tomorrow_preview: String = next_script.get("title", "Kolejny dzień na osiedlu")
+	chronicle.record_day_summary(campaign.day_number, campaign.current_chapter, relationships.resident_trust, building_condition, roundi(suspicion), campaign.story_flags)
 
 	evening_report = {
 		"day": campaign.day_number,
@@ -971,9 +990,14 @@ func serialize_campaign() -> Dictionary:
 		"last_xp_gains": last_xp_gains.duplicate(),
 		"evening_report": evening_report.duplicate(true),
 		"minigame_history": hist_clean,
+		"minigame_attempts_by_day": _json_safe_dict(minigame_attempts_by_day),
 		"seen_minigame_tutorials": seen_tut,
 		"investigation_progress": _json_safe_dict(investigation_progress),
 		"last_cargo_result": _json_safe_dict(last_cargo_result),
+		"daily_cargo_orders": _json_safe_dict(daily_cargo_orders),
+		"daily_coal_layouts": _json_safe_dict(daily_coal_layouts),
+		"rewards": rewards.to_dict(),
+		"chronicle": chronicle.to_dict(),
 		"campaign": campaign.to_dict(),
 		"resources": resources.to_dict(),
 		"relationships": relationships.to_dict(),
@@ -1030,6 +1054,7 @@ func deserialize_campaign(d: Dictionary) -> bool:
 	for entry in d.get("minigame_history", []):
 		if entry is Dictionary:
 			minigame_history.append((entry as Dictionary).duplicate(true))
+	minigame_attempts_by_day = d.get("minigame_attempts_by_day", {}).duplicate(true) if d.get("minigame_attempts_by_day") is Dictionary else {}
 	seen_minigame_tutorials.clear()
 	var saved_tut = d.get("seen_minigame_tutorials", {})
 	if saved_tut is Dictionary:
@@ -1037,6 +1062,16 @@ func deserialize_campaign(d: Dictionary) -> bool:
 			seen_minigame_tutorials[StringName(String(k))] = bool(saved_tut[k])
 	investigation_progress = d.get("investigation_progress", {}).duplicate(true) if d.get("investigation_progress") is Dictionary else {}
 	last_cargo_result = d.get("last_cargo_result", {}).duplicate(true) if d.get("last_cargo_result") is Dictionary else {}
+	daily_cargo_orders = d.get("daily_cargo_orders", {}).duplicate(true) if d.get("daily_cargo_orders") is Dictionary else {}
+	daily_coal_layouts = d.get("daily_coal_layouts", {}).duplicate(true) if d.get("daily_coal_layouts") is Dictionary else {}
+	if d.get("rewards") is Dictionary:
+		rewards.from_dict(d["rewards"])
+	else:
+		rewards.reset()
+	if d.get("chronicle") is Dictionary:
+		chronicle.from_dict(d["chronicle"])
+	else:
+		chronicle.reset()
 	level = load(DEFAULT_LEVEL) as LevelData
 
 	var ph := StringName(String(d.get("current_phase", "morning")))
@@ -1205,6 +1240,158 @@ func record_minigame_result(res: Dictionary) -> void:
 	clean["day"] = campaign.day_number if campaign_mode else 1
 	minigame_history.append(clean)
 	state_changed.emit()
+
+
+# --- ETAP 3 (v0.9): Globalne ograniczenie 1 próby tej samej minigry dziennie --
+
+func get_minigame_attempt_key(mg_id: StringName) -> String:
+	return "%s::%s" % [campaign.get_day_key(), String(mg_id)]
+
+
+func can_play_minigame_today(mg_id: StringName) -> Dictionary:
+	if not campaign_mode or mg_id == &"":
+		return {"ok": true, "message": ""}
+	var key := get_minigame_attempt_key(mg_id)
+	if not minigame_attempts_by_day.has(key):
+		return {"ok": true, "message": ""}
+	var att: Dictionary = minigame_attempts_by_day[key]
+	var st := String(att.get("status", "started"))
+	var res_d: Dictionary = att.get("result", {}) if att.get("result") is Dictionary else {}
+	var msg := "Ta aktywność została już dzisiaj rozegrana. Wróć do niej jutro."
+	if st == "abandoned":
+		msg = "Dzisiejsza próba została przerwana bez rozstrzygnięcia. Wróć do niej jutro."
+	elif st == "completed" and not bool(res_d.get("success", true)):
+		msg = "Dzisiejsza próba zakończyła się niepowodzeniem. Wróć do niej jutro."
+	return {"ok": false, "message": msg, "attempt": att}
+
+
+func register_minigame_attempt_start(mg_id: StringName) -> Dictionary:
+	if not campaign_mode or mg_id == &"":
+		return {"ok": true}
+	var key := get_minigame_attempt_key(mg_id)
+	if minigame_attempts_by_day.has(key):
+		return {"ok": false, "already_registered": true}
+	var rec := {
+		"chapter": campaign.current_chapter,
+		"day": campaign.day_number,
+		"day_key": campaign.get_day_key(),
+		"minigame_id": String(mg_id),
+		"status": "started",
+		"result": {},
+		"started_at": Time.get_datetime_string_from_system(false, true),
+	}
+	minigame_attempts_by_day[key] = rec
+	state_changed.emit()
+	return {"ok": true, "attempt": rec}
+
+
+func finalize_minigame_attempt(mg_id: StringName, res: Dictionary) -> void:
+	if not campaign_mode or mg_id == &"":
+		return
+	var key := get_minigame_attempt_key(mg_id)
+	if not minigame_attempts_by_day.has(key):
+		register_minigame_attempt_start(mg_id)
+	var rec: Dictionary = minigame_attempts_by_day[key]
+	rec["status"] = "completed"
+	rec["result"] = {
+		"success": bool(res.get("success", false)),
+		"tier": int(res.get("tier", 3)),
+		"tier_label": String(res.get("tier_label", "")),
+		"score": int(res.get("score", 0)),
+	}
+	minigame_attempts_by_day[key] = rec
+	state_changed.emit()
+
+
+func mark_minigame_abandoned(mg_id: StringName) -> void:
+	if not campaign_mode or mg_id == &"":
+		return
+	var key := get_minigame_attempt_key(mg_id)
+	if minigame_attempts_by_day.has(key):
+		var rec: Dictionary = minigame_attempts_by_day[key]
+		if String(rec.get("status", "")) == "started":
+			rec["status"] = "abandoned"
+			minigame_attempts_by_day[key] = rec
+			state_changed.emit()
+
+
+# --- ETAP 2 + Kronika: Wspólne rozliczenie nagrody i wpisu Kroniki ------------
+
+func process_minigame_reward_and_chronicle(res: Dictionary) -> Dictionary:
+	var mg_id := StringName(String(res.get("minigame_id", "")))
+	var tier := int(res.get("tier", 3))
+	var day_key := campaign.get_day_key()
+	var eff_in: Dictionary = res.get("effects", {}) if res.get("effects") is Dictionary else {}
+
+	finalize_minigame_attempt(mg_id, res)
+
+	var reward := rewards.evaluate_and_claim(mg_id, tier, day_key, eff_in)
+	if bool(reward.get("claimed", false)):
+		_apply_reward_effects(reward)
+
+	# Rzeczywiste postacie uczestniczące w minigrze (zero przypisywania nieobecnych!)
+	var m_ids: Array[String] = []
+	var m_names: Array[String] = []
+	for mid_s in res.get("assigned_members", []):
+		var mid := StringName(String(mid_s))
+		var mem := get_member(mid)
+		if mem != null:
+			m_ids.append(String(mid))
+			m_names.append(mem.short_name)
+
+	if mg_id != &"radio_unitra":
+		chronicle.record_minigame_outcome(res, reward, campaign.day_number, campaign.current_chapter, m_ids, m_names)
+	state_changed.emit()
+	return reward
+
+
+func _apply_reward_effects(reward: Dictionary) -> void:
+	var reff: Dictionary = reward.get("effects", {}) if reward.get("effects") is Dictionary else {}
+	if int(reff.get("trust_delta", 0)) != 0:
+		relationships.change_resident_trust(int(reff["trust_delta"]))
+		trust_changed.emit(relationships.resident_trust)
+	if int(reff.get("building_delta", 0)) != 0:
+		change_building_condition(int(reff["building_delta"]))
+	if float(reff.get("suspicion_delta", 0.0)) != 0.0:
+		add_suspicion(float(reff["suspicion_delta"]), String(reward.get("name", "Bonus")))
+	if int(reff.get("parts_delta", 0)) != 0:
+		resources.add("parts", int(reff["parts_delta"]))
+	if int(reff.get("thermos_delta", 0)) != 0:
+		thermoses += int(reff["thermos_delta"])
+	var rkey := String(reff.get("res_key", ""))
+	var ramt := int(reff.get("res_amount", 0))
+	if rkey != "" and ramt != 0:
+		resources.add(rkey, ramt)
+	if reff.has("npc_affinity") and reff["npc_affinity"] is Dictionary:
+		for rid in reff["npc_affinity"]:
+			var delta_v := int(reff["npc_affinity"][rid])
+			if delta_v != 0:
+				relationships.change_npc_affinity(StringName(String(rid)), delta_v, String(reward.get("name", "Bonus")))
+	resources_changed.emit()
+
+
+## Jednorazowe wydarzenie wieczorne z naprawy rury: darmowy obiad u Pani Halinki!
+func accept_halinka_dinner() -> Dictionary:
+	if not rewards.has_pending_dinner_invite():
+		return {"ok": false, "message": "Zaproszenie na obiad u Pani Halinki zostało już wykorzystane."}
+	rewards.mark_dinner_invite_used()
+	relationships.change_npc_affinity(&"halinka", 10, "Domowy obiad i kompot")
+	relationships.change_resident_trust(3)
+	var rested_name := "Ekipa Komitetu"
+	var rested_id := "grandma"
+	for m in members:
+		if progression.is_resting(m.id):
+			progression.wake_from_rest(m.id)
+			rested_name = m.short_name
+			rested_id = String(m.id)
+			break
+	chronicle.record_dinner_event(campaign.day_number, campaign.current_chapter, rested_name, rested_id)
+	trust_changed.emit(relationships.resident_trust)
+	state_changed.emit()
+	return {
+		"ok": true,
+		"message": "Domowy obiad i kompot u Pani Halinki! +10 relacja z Halinką, +3 Zaufania, %s odzyskuje pełnię sił!" % rested_name,
+	}
 
 
 func get_investigation_progress() -> Dictionary:

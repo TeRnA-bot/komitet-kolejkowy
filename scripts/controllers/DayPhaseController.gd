@@ -8,6 +8,7 @@ extends Node2D
 enum TargetMode { NONE, SWAP, ABILITY }
 enum QueueStage { PRE_DELIVERY, DELIVERY, SELLING }
 enum DifficultyTier { CALM, TOUGH, CRISIS }
+enum DeliveryScenario { SMALL, NORMAL, HOLIDAY, DELAYED, INCOMPLETE, CRISIS }
 
 signal log_message(text: String, category: StringName)
 signal hint_requested(text: String)
@@ -15,6 +16,39 @@ signal targeting_changed(prompt: String)
 signal selection_changed(unit: Unit)
 signal stage_changed(new_stage: int)
 signal level_ended(result: Dictionary)
+
+const DELIVERY_SCENARIOS := {
+	DeliveryScenario.SMALL: {
+		"name": "Mała dostawa",
+		"stock_delta": -4, "extra_citizens": 0, "time_delta": -10.0, "patience_delta": 0.0, "free_thermos": 0, "tier": DifficultyTier.TOUGH,
+		"desc": "Ograniczona partia z chłodni — trzeba szybko zająć czołówkę!",
+	},
+	DeliveryScenario.NORMAL: {
+		"name": "Zwykła dostawa",
+		"stock_delta": 0, "extra_citizens": 0, "time_delta": 0.0, "patience_delta": 0.0, "free_thermos": 0, "tier": DifficultyTier.CALM,
+		"desc": "Standardowa poranna kolejka przed PSS Społem.",
+	},
+	DeliveryScenario.HOLIDAY: {
+		"name": "Dostawa przedświąteczna",
+		"stock_delta": 8, "extra_citizens": 2, "time_delta": 15.0, "patience_delta": -5.0, "free_thermos": 0, "tier": DifficultyTier.TOUGH,
+		"desc": "Więcej porcji przed świętem, ale ogromny tłok na chodniku!",
+	},
+	DeliveryScenario.DELAYED: {
+		"name": "Opóźniona dostawa",
+		"stock_delta": 2, "extra_citizens": 1, "time_delta": 20.0, "patience_delta": -10.0, "free_thermos": 0, "tier": DifficultyTier.TOUGH,
+		"desc": "Ciężarówka spóźniła się — dłuższe otwarcie, ale szyk startuje bardziej zmęczony.",
+	},
+	DeliveryScenario.INCOMPLETE: {
+		"name": "Dostawa niepełna",
+		"stock_delta": -3, "extra_citizens": 1, "time_delta": 0.0, "patience_delta": 0.0, "free_thermos": 1, "tier": DifficultyTier.TOUGH,
+		"desc": "Brakuje części skrzynek; kierowniczka oddaje 1 Termos na przeprosiny.",
+	},
+	DeliveryScenario.CRISIS: {
+		"name": "Dostawa kryzysowa",
+		"stock_delta": -4, "extra_citizens": 3, "time_delta": 0.0, "patience_delta": -6.0, "free_thermos": 0, "tier": DifficultyTier.CRISIS,
+		"desc": "Deficyt towaru, częstsze patrole MO i aktywna konkurencja z Bloku nr 16!",
+	},
+}
 
 const DIFFICULTY_INFO := {
 	DifficultyTier.CALM: {
@@ -119,15 +153,17 @@ var selected_unit: Unit = null
 var target_mode: TargetMode = TargetMode.NONE
 var target_source: Unit = null
 
-# Kolejka 2.0 (v0.8): 3 etapy, trudność, aktywne role Wujka/Sąsiada i reakcje na 17 wydarzeń
+# Kolejka 2.0 (v1.0): 6 scenariuszy dostaw, 3 etapy, role wszystkich 5 postaci i reakcje na wydarzenia
 var queue_stage: QueueStage = QueueStage.PRE_DELIVERY
 var difficulty_tier: DifficultyTier = DifficultyTier.CALM
+var delivery_scenario: DeliveryScenario = DeliveryScenario.NORMAL
 var current_delivery_twist: Dictionary = {}
 var talk_cooldown := 0.0
 var negotiate_cooldown := 0.0
 var counter_shove_cooldown := 0.0
 var uncle_cooldown := 0.0
 var uncle_fast_cash_left := 0.0
+var uncle_break_delay_left := 0.0
 var neighbor_cooldown := 0.0
 var backroom_bonus_ready := false
 var _delivery_truck_sprite: Sprite2D = null
@@ -145,19 +181,31 @@ func _ready() -> void:
 	level = GameState.level
 
 	time_left = level.time_limit
-	# Dobór poziomu trudności dostawy (Spokojna / Trudna / Kryzysowa) z dnia kampanii lub ustawień!
+	# Dobór jednego z 6 scenariuszy dostawy (Sekcja 6.4 v1.0) wg dnia kampanii!
 	var day_n := GameState.campaign.day_number if GameState.campaign_mode else 1
 	var diff_opt := int(GameState.get_minigame_difficulty()) if GameState.has_method("get_minigame_difficulty") else 1
-	if day_n >= 5 or diff_opt >= 2:
-		difficulty_tier = DifficultyTier.CRISIS
-	elif day_n >= 3 or diff_opt == 1:
-		difficulty_tier = DifficultyTier.TOUGH
+	if not GameState.campaign_mode:
+		delivery_scenario = DeliveryScenario.CRISIS if diff_opt >= 2 else (DeliveryScenario.NORMAL if diff_opt == 1 else DeliveryScenario.NORMAL)
 	else:
-		difficulty_tier = DifficultyTier.CALM
+		var day_map := [
+			DeliveryScenario.NORMAL,     # Dzień 1
+			DeliveryScenario.SMALL,      # Dzień 2
+			DeliveryScenario.DELAYED,    # Dzień 3
+			DeliveryScenario.INCOMPLETE, # Dzień 4
+			DeliveryScenario.HOLIDAY,    # Dzień 5
+			DeliveryScenario.CRISIS,     # Dzień 6
+			DeliveryScenario.CRISIS,     # Dzień 7
+		]
+		delivery_scenario = day_map[clampi(day_n - 1, 0, day_map.size() - 1)]
+	var sc_info: Dictionary = DELIVERY_SCENARIOS[delivery_scenario]
+	difficulty_tier = sc_info["tier"]
 	var dinfo: Dictionary = DIFFICULTY_INFO[difficulty_tier]
 
-	stock = maxi(10, level.starting_stock + int(dinfo.get("stock_bonus", 0)))
+	stock = maxi(10, level.starting_stock + int(sc_info.get("stock_delta", 0)))
 	max_stock = stock
+	time_left = maxf(60.0, level.time_limit + float(sc_info.get("time_delta", 0.0)))
+	if int(sc_info.get("free_thermos", 0)) > 0:
+		GameState.thermoses += int(sc_info["free_thermos"])
 	queue.capacity = level.queue_capacity
 	queue_path.visible_slots = level.queue_capacity
 	zone_overlay.queue_path = queue_path
@@ -189,8 +237,8 @@ func _ready() -> void:
 	if not units.is_empty():
 		select_unit(units[0])
 
-	log_event("ETAP A (Przed dostawą): %s · %s · %s (%d szt.)." % [
-		String(dinfo["name"]), level.title, level.goods_name, stock
+	log_event("ETAP A (Przed dostawą): %s · %s · %s (%d szt.). %s" % [
+		String(sc_info["name"]), level.title, level.goods_name, stock, String(sc_info["desc"])
 	], &"event")
 	hint_once(&"start", "Etap A: ustaw szyk startowy (Zamień / Rezerwa / Stołek), a potem rozpocznij przyjazd dostawy!")
 
@@ -217,6 +265,7 @@ func _process(delta: float) -> void:
 	negotiate_cooldown = maxf(0.0, negotiate_cooldown - delta)
 	counter_shove_cooldown = maxf(0.0, counter_shove_cooldown - delta)
 	uncle_cooldown = maxf(0.0, uncle_cooldown - delta)
+	uncle_break_delay_left = maxf(0.0, uncle_break_delay_left - delta)
 	neighbor_cooldown = maxf(0.0, neighbor_cooldown - delta)
 	if uncle_fast_cash_left > 0.0:
 		uncle_fast_cash_left = maxf(0.0, uncle_fast_cash_left - delta)
@@ -471,40 +520,65 @@ func counter_shove() -> bool:
 	return true
 
 
-## ETAP 5.3 – Rola Wujka z wąsem w kolejce: naprawa wagi i szybsza obsługa + wydłużenie otwarcia!
+## ETAP 5.3 / 6.3 – Rola Wujka z wąsem: rozmowa z kierowniczką, skrócenie i opóźnianie przerwy technicznej (+35s) + kasa +20%!
 func uncle_support_action() -> bool:
 	if finished or queue_stage != QueueStage.SELLING or uncle_cooldown > 0.0:
 		return false
 	uncle_cooldown = 28.0
 	uncle_fast_cash_left = 18.0
+	uncle_break_delay_left = 35.0
 	time_left += 12.0
 	var ended_break := day_events.end_break_early()
 	if ended_break:
-		log_event("Wujek z wąsem naprawił wagę! Koniec przerwy technicznej, kasa +20% szybciej (18 s) i +12 s czasu otwarcia!", &"good")
+		log_event("Wujek z wąsem przekonał kierowniczkę! Koniec przerwy technicznej (opóźnienie kolejnej na 35 s), kasa +20% i +12 s czasu!", &"good")
 	else:
-		log_event("Wujek z wąsem wyregulował wagę przy ladzie: kasa +20% szybciej przez 18 s i +12 s do zamknięcia!", &"good")
-	FloatingText.spawn(effects_node, Vector2(495, 134), "WUJEK: +12s / KASA +20%!", Palette.PATIENCE_HIGH)
+		log_event("Wujek z wąsem porozmawiał z kierowniczką: brak przerw technicznych przez 35 s, kasa +20% (18 s) i +12 s czasu!", &"good")
+	FloatingText.spawn(effects_node, Vector2(495, 134), "WUJEK: BEZ PRZERW 35s!", Palette.PATIENCE_HIGH)
 	if AudioManager != null:
 		AudioManager.play_click()
 	return true
 
 
-## ETAP 5.3 – Rola Sąsiada ze stołkiem w kolejce: dorzuca zapasowy stołek i wzmacnia najzmęczoną osobę!
+## ETAP 5.3 / 6.3 – Rola Sąsiada ze stołkiem: podmienia zmęczoną jednostkę bez utraty miejsca w kolejce (+1 Stołek)!
 func neighbor_support_action() -> bool:
 	if finished or queue_stage != QueueStage.SELLING or neighbor_cooldown > 0.0:
 		return false
 	neighbor_cooldown = 26.0
 	GameState.stools += 1
 	GameState.resources_changed.emit()
-	GameState.add_suspicion(3.0, "Sąsiad dostawia zapasowy stołek w szyku")
+	GameState.add_suspicion(3.0, "Sąsiad podmienia zmęczoną osobę na stołku")
 	var tired: Unit = null
 	for u in get_queued_units():
 		if tired == null or u.patience < tired.patience:
 			tired = u
+	var fresh_reserve: Unit = null
+	for u in units:
+		if u.state == Unit.State.RESERVE and not u.on_errand and u.fatigue_left <= 0.0 and u.get_patience_ratio() >= 0.75:
+			fresh_reserve = u
+			break
+	if tired != null and fresh_reserve != null and tired.get_patience_ratio() < 0.72:
+		# Rzeczywista podmiana zmęczonej jednostki bez utraty jej numeru w kolejce!
+		var slot_idx := queue.index_of(tired)
+		if slot_idx >= 0:
+			queue.replace_member_at(slot_idx, fresh_reserve)
+			tired.set_state(Unit.State.RESERVE)
+			tired.heal_patience(22.0)
+			tired.position = _get_reserve_position(tired)
+			fresh_reserve.set_state(Unit.State.QUEUED)
+			fresh_reserve.flash(Palette.AMBER_LAMP)
+			_sync_positions(true)
+			FloatingText.spawn(effects_node, fresh_reserve.position + Vector2(0, -24), "PODMIANA BEZ UTRATY #%d!" % (slot_idx + 1), Palette.AMBER_LAMP)
+			log_event("Sąsiad ze stołkiem podmienił %s na %s dokładnie na miejscu #%d (bez utraty kolejki, +1 Stołek)!" % [
+				tired.display_name, fresh_reserve.display_name, slot_idx + 1
+			], &"good")
+			if AudioManager != null:
+				AudioManager.play_stamp()
+			return true
 	if tired != null:
-		tired.heal_patience(18.0)
-		FloatingText.spawn(effects_node, tired.position + Vector2(0, -24), "SĄSIAD: +1 STOŁEK / +18!", Palette.AMBER_LAMP)
-		log_event("Sąsiad dostawił zapasowy stołek (+1 Stołek) i odciążył %s (+18 Cierpliwości, +3 Podejrzeń)!" % tired.display_name, &"good")
+		tired.heal_patience(24.0)
+		tired.flash(Palette.AMBER_LAMP)
+		FloatingText.spawn(effects_node, tired.position + Vector2(0, -24), "SĄSIAD: +1 STOŁEK / +24!", Palette.AMBER_LAMP)
+		log_event("Sąsiad dostawił stołek (+1 Stołek) i odciążył %s (+24 Cierpliwości, +3 Podejrzeń)!" % tired.display_name, &"good")
 	else:
 		log_event("Sąsiad dostawił zapasowy składany stołek (+1 Stołek, +3 Podejrzeń)!", &"good")
 	if AudioManager != null:
@@ -512,7 +586,7 @@ func neighbor_support_action() -> bool:
 	return true
 
 
-## ETAP 5.1 – Realne wyliczanie zapasów i szacunków z rzeczywistego tempa obsługi!
+## ETAP 5.1 / 6.2 – Realne wyliczanie zapasów, klientów przed ladą i szacunków z rzeczywistego tempa obsługi!
 func get_stock_estimate() -> Dictionary:
 	var avg_per_client := 2.0
 	if level != null:
@@ -526,11 +600,25 @@ func get_stock_estimate() -> Dictionary:
 		"current": stock,
 		"max": max_stock,
 		"issued": stock_issued,
+		"clients_before_counter": queue.size(),
 		"est_clients_left": est_clients,
 		"est_depletion_sec": est_sec,
 		"time_left": time_left,
 		"avg_per_client": avg_per_client,
+		"scenario_name": String(DELIVERY_SCENARIOS[delivery_scenario]["name"]),
 	}
+
+
+func apply_delivery_scenario(scenario: DeliveryScenario) -> void:
+	delivery_scenario = scenario
+	var sc_info: Dictionary = DELIVERY_SCENARIOS[scenario]
+	difficulty_tier = sc_info["tier"]
+	stock = maxi(8, level.starting_stock + int(sc_info.get("stock_delta", 0)))
+	max_stock = stock
+	time_left = maxf(60.0, level.time_limit + float(sc_info.get("time_delta", 0.0)))
+	if float(sc_info.get("patience_delta", 0.0)) < 0.0:
+		for u in units:
+			u.change_patience(float(sc_info["patience_delta"]))
 
 
 ## ETAP 4 – Zwraca stan aktywnej osłony Babci dla paska HUD!
@@ -1187,6 +1275,14 @@ func _schedule_next_arrival() -> void:
 
 
 func _on_event_started(title: String, description: String) -> void:
+	if uncle_break_delay_left > 0.0 and day_events != null and day_events.is_serving_paused():
+		day_events.end_break_early()
+		log_event("Wujek z wąsem opóźnił przerwę techniczną (%s) — kasa działa dalej!" % title, &"good")
+		FloatingText.spawn(effects_node, Vector2(490, 128), "WUJEK OPÓŹNIŁ PRZERWĘ!", Palette.PATIENCE_HIGH)
+		return
+	# Animacja reakcji kolejki przy wydarzeniu (błysk i poruszenie jednostek w szyku!)
+	for u in get_queued_units():
+		u.flash(Palette.AMBER_LAMP)
 	log_event("%s: %s" % [title, description], &"event")
 
 

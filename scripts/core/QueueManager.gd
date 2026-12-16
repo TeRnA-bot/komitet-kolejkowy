@@ -72,6 +72,14 @@ func replace_member(old_member: QueueMember, new_member: QueueMember) -> bool:
 	return true
 
 
+func replace_member_at(index: int, new_member: QueueMember) -> bool:
+	if index < 0 or index >= members.size() or new_member == null or has(new_member):
+		return false
+	members[index] = new_member
+	queue_changed.emit()
+	return true
+
+
 func swap_members(a: QueueMember, b: QueueMember) -> bool:
 	var ia := index_of(a)
 	var ib := index_of(b)

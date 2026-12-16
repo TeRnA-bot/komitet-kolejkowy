@@ -27,12 +27,14 @@ const JOKES_BY_CATEGORY := {
 		{"id": &"n3", "text": "„Uszczelka z dętki od Wigry trzyma lepiej niż fabryczna!”"},
 		{"id": &"n4", "text": "„Klucz trzynastka, młotek i kawałek drutu — pełne wyposażenie spółdzielni.”"},
 		{"id": &"n5", "text": "„Pan Mietek mówi, że w Maluchu najważniejsze to nie gasić, jak już zapalił.”"},
+		{"id": &"n6", "text": "„Wujek twierdzi, że na pace Żuka wszystko się zmieści. Kierowca postanowił tego nie komentować.”"},
 	],
 	&"konflikty": [
-		{"id": &"c1", "text": "Sąsiadka: „Mieszkam tu od '72, wiem jak blok działa!” — Sąsiad: „Właśnie widać: od '72 nie działa winda!”"},
+		{"id": &"c1", "text": "Sąsiadka: „Ja tu mieszkam od siedemdziesiątego drugiego!” — Sąsiad: „No właśnie widać. Od siedemdziesiątego drugiego nie działa winda!”"},
 		{"id": &"c2", "text": "„W wielkiej płycie jak sąsiad kichnie na drugim, na czwartym mówią na zdrowie.”"},
 		{"id": &"c3", "text": "„Z Bloku 16 znowu mówią, że mają lepszy trzepak. Akurat!”"},
 		{"id": &"c4", "text": "„Kłótnia o suszarnię trwa od listopada, a klucz i tak ma dozorca.”"},
+		{"id": &"c5", "text": "ZEBRANIE: „Wszystkie głosy za. Jeden przeciw. Jeden nie wie, po co przyszedł.”"},
 	],
 	&"administracja": [
 		{"id": &"a1", "text": "PLAKAT: „ZEBRANIE MIESZKAŃCÓW W SPRAWIE USTALENIA TERMINU NASTĘPNEGO ZEBRANIA.”"},
@@ -40,6 +42,7 @@ const JOKES_BY_CATEGORY := {
 		{"id": &"a3", "text": "„Wniosek rozpatrzono pozytywnie z realizacją w przyszłej pięciolatce.”"},
 		{"id": &"a4", "text": "„Bez dwóch pieczątek nawet miotła w piwnicy nie ma mocy urzędowej.”"},
 		{"id": &"a5", "text": "„Inspektor Krawczyk sprawdził protokół z kontroli poprzedniej kontroli.”"},
+		{"id": &"a6", "text": "RADIO: „Informujemy, że zakończenie prac konserwacyjnych windy zostało przesunięte z powodu trwających prac konserwacyjnych.”"},
 	],
 	&"podworko": [
 		{"id": &"p1", "text": "„Dywan wytrzepany z taką siłą, że gołębie przeniosły się na Blok 16.”"},
@@ -91,7 +94,26 @@ const POSTER_SLOGANS := [
 	"KOMITET BLOKU 14 PRZYPOMINA: STOŁEK BEZ WŁAŚCICIELA PRZECHODZI NA WŁASNOŚĆ KOLEJKI.",
 ]
 
+## 11.3 / 15 – Kontekstowe sytuacje humorystyczne PRL 1984 z lokacją, rolami, warunkiem i cooldownem!
+const CONTEXTUAL_EVENTS := [
+	{"id": &"ctx_elevator_72", "location": &"block_flats", "roles": [&"retiree", &"halinka"], "condition": &"", "cooldown_sec": 45.0,
+	 "text": "„Ja tu mieszkam od siedemdziesiątego drugiego!” — „No właśnie widać. Od siedemdziesiątego drugiego nie działa winda!”"},
+	{"id": &"ctx_queue_what", "location": &"grocery_shop", "roles": [&"shopkeeper", &"elder_kiosk", &"worker"], "condition": &"", "cooldown_sec": 40.0,
+	 "text": "„A co rzucili?” — „Nie wiem, ale kolejka już jest.”"},
+	{"id": &"ctx_poster_meeting", "location": &"cellar_hq", "roles": [&"janitor", &"inspector"], "condition": &"", "cooldown_sec": 50.0,
+	 "text": "PLAKAT NA KLATCE: „ZEBRANIE MIESZKAŃCÓW W SPRAWIE USTALENIA TERMINU NASTĘPNEGO ZEBRANIA.”"},
+	{"id": &"ctx_shop_stock", "location": &"grocery_shop", "roles": [&"shopkeeper"], "condition": &"", "cooldown_sec": 45.0,
+	 "text": "„Towar jest. Ale nie wiadomo, czy będzie do sprzedaży.”"},
+	{"id": &"ctx_radio_elevator", "location": &"kiosk", "roles": [&"elder_kiosk", &"retiree"], "condition": &"", "cooldown_sec": 55.0,
+	 "text": "RADIO: „Zakończenie prac konserwacyjnych windy zostało przesunięte z powodu trwających prac konserwacyjnych.”"},
+	{"id": &"ctx_zuk_uncle", "location": &"garages", "roles": [&"mechanic", &"zdzislaw"], "condition": &"", "cooldown_sec": 50.0,
+	 "text": "„Wujek twierdzi, że wszystko się zmieści na pace Żuka. Kierowca postanowił tego nie komentować.”"},
+	{"id": &"ctx_meeting_vote", "location": &"cellar_hq", "roles": [&"halinka", &"retiree"], "condition": &"meeting_success", "cooldown_sec": 60.0,
+	 "text": "„Wszystkie głosy za. Jeden przeciw. Jeden nie wie, po co przyszedł.”"},
+]
+
 var _recent_ids: Array[StringName] = []
+var _cooldown_until: Dictionary = {} # StringName -> float
 var _rng := RandomNumberGenerator.new()
 
 
@@ -101,6 +123,32 @@ func _init() -> void:
 
 func reset() -> void:
 	_recent_ids.clear()
+	_cooldown_until.clear()
+
+
+func pick_structured_joke(location_id: StringName, role: StringName, story_flags: Dictionary = {}, now_sec: float = 0.0) -> Dictionary:
+	var cands: Array[Dictionary] = []
+	for item in CONTEXTUAL_EVENTS:
+		var jid: StringName = item["id"]
+		if _recent_ids.has(jid):
+			continue
+		if float(_cooldown_until.get(jid, -1.0)) > now_sec:
+			continue
+		var cond: StringName = item["condition"]
+		if cond != &"" and not bool(story_flags.get(cond, false)):
+			continue
+		var loc_match: bool = (location_id == &"" or StringName(item["location"]) == location_id)
+		var role_arr: Array = item["roles"]
+		var role_match: bool = (role == &"" or role_arr.has(role))
+		if loc_match or role_match:
+			cands.append(item)
+	if cands.is_empty():
+		return {}
+	var chosen: Dictionary = cands[_rng.randi() % cands.size()]
+	var cid: StringName = chosen["id"]
+	_remember(cid)
+	_cooldown_until[cid] = now_sec + float(chosen["cooldown_sec"])
+	return chosen.duplicate(true)
 
 
 func get_total_joke_count() -> int:
